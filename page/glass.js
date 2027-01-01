@@ -4,11 +4,10 @@ const glass = (() => {
   const { rooms, plain, fetchScript, redraw } = town
   const sheet = document.getElementById('sheet'), pane = document.getElementById('glass')
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const SEEN = ['sheet', 'folk', 'fair', 'calm', 'tooth', 'fill', 'dusk', 'air', 'ridge', 'chart', 'was']
+  const SEEN = ['sheet', 'folk', 'fair', 'calm', 'tooth', 'fill', 'dusk', 'air', 'chart', 'was']
   const COMING = 2300
   const FAR = 1.3
-  const SHARE = { fill: .25, dusk: .5, air: .5 }
-  const charted = r => !r.bare || r.name === 'west1' || r.name === 'east1'
+  const SHARE = { fill: .5, dusk: .5, air: .5 }
   const people = document.createElement('canvas').getContext('2d')
   let gl = null, dead = false, soon = null, book = null
   let bags = {}, tools = new Map(), broken = new Set()
@@ -57,12 +56,6 @@ const glass = (() => {
     gl.bindTexture(gl.TEXTURE_2D, b.skin)
     gl.generateMipmap(gl.TEXTURE_2D)
   }
-  function ridges() {
-    const from = plain(book.ridge), v = new DataView(from.buffer, from.byteOffset, from.byteLength), all = new Float32Array(from.length / 2)
-    for (let i = 0; i < all.length; i++) all[i] = v.getUint16(i * 2, true) / 1000 - 10
-    bags.ridge = { skin: skin(0, 0) }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, all.length / 8, 2, 0, gl.RGBA, gl.FLOAT, all)
-  }
   function cut() {
     const w = Math.round(sheet.width * fine), h = Math.round(sheet.height * fine)
     if (bags.sheet && w === W && h === H && bags.sheet.w === sheet.width && bags.sheet.h === sheet.height) return
@@ -74,7 +67,6 @@ const glass = (() => {
     bags.folk = bag(sheet.width, sheet.height)
     bags.fair = bag(hw, hh)
     bags.calm = bag(hw, hh, true)
-    if (!bags.ridge) ridges()
     if (!bags.tooth) { bags.tooth = bag(512, 512, true, gl.REPEAT); pass('tooth', bags.tooth); shrink(bags.tooth) }
   }
 
@@ -121,7 +113,7 @@ const glass = (() => {
   function ask(name) {
     let all = true
     for (const kind of book.styles[name].charts) for (const r of rooms) {
-      if (!charted(r) || r.far >= 0.4) continue
+      if (r.far >= 0.4) continue
       const c = (r.charts ??= {})[kind] ??= {}
       if (!c.state) { c.state = 'coming'; fetchScript({ src: `page/${r.name}-${kind}.js`, size: 1e5, came: () => c.state !== 'coming', lost: () => { c.state = 'lost' } }) }
       if (!r.far && !c.skin && c.state !== 'lost') all = false
@@ -138,14 +130,13 @@ const glass = (() => {
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND)
     for (const r of rooms) {
-      if (!charted(r)) continue
       const c = r.charts?.[kind]
       if (!c?.skin) continue
       if (r.far > FAR) { gl.deleteTexture(c.skin); delete r.charts[kind]; continue }
       if (r.far > 0) continue
       const lit = calm ? 1 : Math.min(1, (now - (c.lit ??= now)) / 1100), k = shot.zoom / sheet.width, l = shot.zoom / sheet.height
-      const x = shot.x / sheet.width + r.x * k, up = r.foot, y = shot.y / sheet.height + up * l
-      pass('hang', to, { chart: c.skin, lit: lit * lit * (3 - 2 * lit), place: [x, y, x + r.w * k, y + (r.y + r.h - up) * l] })
+      const x = shot.x / sheet.width + r.x * k, y = shot.y / sheet.height + r.y * l
+      pass('hang', to, { chart: c.skin, lit: lit * lit * (3 - 2 * lit), place: [x, y, x + r.w * k, y + r.h * l] })
       if (lit < 1) requestAnimationFrame(redraw)
     }
     gl.disable(gl.BLEND)
@@ -263,6 +254,6 @@ const glass = (() => {
     },
     get broken() { return !!choice && !untouched(choice) && (dead || broken.has(choice.style)) },
     get busy() { return !!choice && !untouched(choice) && laid !== choice.style && !this.broken },
-    get lit() { const kinds = book.styles[choice.style].charts, now = performance.now(); return rooms.every(r => r.far > .01 || kinds.every(k => { if (!charted(r)) return true; const c = r.charts?.[k]; return c?.state === 'lost' || c?.skin && now - c.lit > 1200 })) }
+    get lit() { const kinds = book.styles[choice.style].charts, now = performance.now(); return rooms.every(r => r.far > .01 || kinds.every(k => { const c = r.charts?.[k]; return c?.state === 'lost' || c?.skin && now - c.lit > 1200 })) }
   }
 })()
