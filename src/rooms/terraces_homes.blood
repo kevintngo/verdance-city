@@ -4,9 +4,10 @@ const TR_LOW_SEAT: f32 = 0.26
 const TR_LOW_TABLE: f32 = 0.42
 const TR_SORTER_TALL: [f32; 2] = [1.38, 1.48]
 
-fn tr_l_sorter(i: u64) -> TrSpot { if i == 0 { tr_spot(1.6, 0.0, -2.0, 0.2) } else { tr_spot(2.5, 0.0, -1.98, -0.3) } }
-fn tr_l_grinder() -> TrSpot { tr_spot(3.9, 0.0, -2.5, -0.2) }
-fn tr_l_child() -> TrSpot { tr_spot(0.72, 0.0, -1.0, 0.95) }
+const TR_SHIFT: f32 = 0.25
+fn tr_l_sorter(i: u64) -> TrSpot { if i == 0 { tr_spot(1.6 + TR_SHIFT, 0.0, -1.85, 0.2) } else { tr_spot(2.5 + TR_SHIFT, 0.0, -1.83, -0.3) } }
+fn tr_l_grinder() -> TrSpot { tr_spot(4.25, 0.0, -2.5, -0.2) }
+fn tr_l_child() -> TrSpot { tr_spot(0.85, 0.0, -1.0, 0.95) }
 
 fn tr_pick(i: u64) -> V3 { let s = TALL / TR_SORTER_TALL[i]; if i == 0 { v3(-0.12, TR_LOW_TABLE * s + 0.11, 0.27) } else { v3(-0.06, TR_LOW_TABLE * s + 0.12, 0.27) } }
 fn tr_drop(i: u64) -> V3 { let s = TALL / TR_SORTER_TALL[i]; if i == 0 { v3(0.12, TR_LOW_TABLE * s + 0.24, 0.25) } else { v3(0.17, TR_LOW_TABLE * s + 0.13, 0.24) } }
@@ -74,33 +75,31 @@ fn Kit.tr_living(mut k: Kit, m: TrLooks) {
     let home = k.tr_enter(TR_LIVING)
     let b = TR_LIVING.local()
     let z = -b.deep
-    let wall = k.tr_plaster(hex(0xeab4a4))
-    let ceil = k.tr_plaster(hex(0xf2dccb))
-    k.tr_room(b, Shell { wall, wall_dye: 0, floor: m.deck, ceil, ceil_dye: 0, frame: 0, fill: 1.0 },
-        [Win { x: 3.78, y: 1.02, w: 0.8, h: 0.82, brow: .Round, cols: 2, rows: 2, view: 1 }], 3)
-    k.tr_dado(b, 0.75, m.adobe, 0)
-    k.tr_larder(m, 3.78, z, 0.55)
+    let wall = k.tr_plaster(hex(0xf0d2b4))
+    let ceil = k.tr_plaster(hex(0xf4e2cc))
+    k.tr_room(b, Shell { wall, wall_dye: 0, floor: m.deck, ceil, ceil_dye: 0, frame: 0, fill: 1.15 },
+        [Win { x: 4.15, y: 1.02, w: 0.8, h: 0.82, brow: .Round, cols: 2, rows: 2, view: 1 }], 3)
+    k.tr_dado(b, 0.75, m.adobe, TR_PAINT)
+    k.tr_larder(m, 4.15, z, 0.55)
 
-    k.tr_tray_rack(0.22, 1.15, z + 0.04, 0.42, 4)
-    k.tr_pot(m, 0.45, 1.76, z + 0.25, 0.9, 0, TR_TILE)
-    k.tr_pot(m, 0.85, 1.76, z + 0.25, 0.8, 4, OATMEAL)
+    k.tr_tray_rack(0.3, 1.3, z + 0.04, 0.42, 4)
+    k.tr_pot(m, 0.6, 1.76, z + 0.25, 0.9, 0, TR_TILE)
 
-    k.tr_box(m.blush, 0, 1.3, 0.0, z, 3.0, 0.28, z + 0.5)
-    k.tr_box(m.zellige, 0, 1.3, 0.08, z + 0.5, 3.0, 0.2, z + 0.51)
-    k.pillow(2.15, 0.27, z + 0.27, 1.64, 0.44, 0.08, FABRIC, TR_SAGE3)
-    k.bolster(2.75, 0.33, z + 0.16, 0.34, 0.12, -0.15, FABRIC, SAFFRON)
-    k.bolster(1.5, 0.33, z + 0.16, 0.32, 0.12, 0.15, m.quilt, 0)
-    k.tr_winnow(2.05, 0.35, z + 0.3, 0.17, 1)
-    k.tr_hanging(2.15, 1.72, z + 0.02, 0.95, 0.8, [MADDER, SAFFRON, TR_CREAM, TR_TILE])
+    let o = TR_SHIFT
+    k.tr_box(m.blush, 0, 1.3 + o, 0.0, z, 3.0 + o, 0.28, z + 0.5)
+    k.tr_box(m.zellige, 0, 1.3 + o, 0.08, z + 0.5, 3.0 + o, 0.2, z + 0.51)
+    k.pillow(2.15 + o, 0.27, z + 0.27, 1.64, 0.44, 0.08, FABRIC, TR_PAINT)
+    k.bolster(2.75 + o, 0.33, z + 0.16, 0.34, 0.12, -0.15, FABRIC, SAFFRON)
+    k.tr_hanging(2.15 + o, 1.85, z + 0.02, 1.1, 0.95, [TR_TILE, SAFFRON, TR_CREAM, TR_OCHRE])
     k.use(m.wood, 0)
-    k.rod(v3(1.25, 2.12, z + 0.45), v3(3.05, 2.12, z + 0.45), 0.03, 8)
-    for x in [1.35f32, 2.95] { k.rod(v3(x, 2.12, z), v3(x, 2.12, z + 0.5), 0.025, 6) }
+    k.rod(v3(1.25 + o, 2.3, z + 0.45), v3(3.05 + o, 2.3, z + 0.45), 0.03, 8)
+    for x in [1.35f32, 2.95] { k.rod(v3(x + o, 2.3, z), v3(x + o, 2.3, z + 0.5), 0.025, 6) }
     for i in 0..7 {
-        let p = v3(1.42 + 0.245 * f(i), 2.08, z + 0.47)
+        let p = v3(1.42 + o + 0.245 * f(i), 2.26, z + 0.47)
         match i % 3 {
-            0 => k.tr_chili_string(p, 0.55 + 0.1 * f(i % 2), 1.25)
-            1 => k.tr_date_bunch(p, 1.2, i == 4)
-            _ => k.tr_braid(p, 6, if i == 2 { IVORY } else { MULBERRY }, 0.04)
+            0 => k.tr_chili_string(p, 0.6 + 0.12 * f(i % 2), 1.35)
+            1 => k.tr_date_bunch(p, 1.25, i == 4)
+            _ => k.tr_braid(p, 6, if i == 2 { IVORY } else { TR_OCHRE }, 0.045)
         }
     }
 
@@ -109,15 +108,21 @@ fn Kit.tr_living(mut k: Kit, m: TrLooks) {
     k.tr_preserves(0.05, 1.45, ys[2], 0.18, 1.5)
     k.tr_pots(m, 0.05, 1.45, ys[1], 0.18, 0.95, false)
     for i in 0..3 { k.tr_winnow(0.28 + 0.47 * f(i), ys[0], 0.18, 0.14, i) }
-    k.tr_plant(m, 0.35, 1.0, 0.17, 0.6, 0)
-    k.tr_plant(m, 1.1, 1.0, 0.17, 0.6, 3)
-    k.use(m.wood, 0); k.rod(v3(0.0, 1.75, 0.12), v3(1.6, 1.75, 0.12), 0.02, 6)
-    for i in 0..4 { k.tr_chili_string(v3(0.2 + 0.4 * f(i), 1.72, 0.13), 0.32 + 0.08 * f(i % 2), 0.85) }
+    k.use(m.wood, 0); k.rod(v3(0.0, 1.8, 0.12), v3(1.6, 1.8, 0.12), 0.02, 6)
+    for i in 0..4 { k.tr_chili_string(v3(0.2 + 0.4 * f(i), 1.77, 0.13), 0.36 + 0.08 * f(i % 2), 0.9) }
     k.at = e
 
-    k.rug(0.95, -2.4, 3.3, -0.55, 0.012, m.rug, INDIGO, 16)
+    e = k.put(shift(o, 0.0, 0.15))
+    k.rug(0.95, -2.4, 3.3, -0.6, 0.012, m.rug, TR_UMBER, 16)
     let t = TR_LOW_TABLE
-    e = k.tr_at(2.0, 0.0, -1.42, 0.0); k.tr_sort_table(1.8, 0.82, t); k.at = e
+    let g0 = k.tr_at(2.0, 0.0, -1.42, 0.0); k.tr_sort_table(1.8, 0.82, t); k.at = g0
+    k.tr_chili_heap(v3(1.85, t, -1.22), 0.26, 0.16, 0.12, 56, 0.15)
+    k.tr_date_heap(v3(2.45, t, -1.25), 0.2, 0.14, 0.09, 50, 1.3, TR_DATES)
+    k.tr_winnow(1.33, t, -1.25, 0.17, 2)
+    for i in 0..3 { k.tr_pomegranate(v3(1.95 + 0.11 * f(i % 2), t + 0.055, -1.68 + 0.1 * f(i / 2)), 0.055, i) }
+    for j in 0..2 { for i in 0..9 { let u = f(i) / 8.0; k.tr_chili(v3(1.6 + 0.55 * f(j) + 0.04 * sin(u * 3.0), t + 0.02 - max(u - 0.4, 0.0) * 0.45, -1.22 + min(u, 0.4) * 0.6), v3(if i % 2 == 0 { 0.8 } else { -0.8 }, -0.2 - u, 0.5), 0.13, TR_CHILIS[(i + j) % 6]) } }
+    k.at = e
+
     for i in 0..2 { e = k.tr_on(tr_l_sorter(i)); k.tr_stool(TR_LOW_SEAT, NUT); k.at = e }
     let p0 = tr_under_hand(0, tr_pick(0))
     k.tr_winnow(p0.x, t, p0.z + 0.03, 0.15, 0)
@@ -126,11 +131,6 @@ fn Kit.tr_living(mut k: Kit, m: TrLooks) {
     let d1 = tr_under_hand(1, tr_drop(1))
     k.bowl(d1.x, t, d1.z, 0.1, TR_TILE, 0)
     k.tr_date_heap(v3(d1.x, t + 0.06, d1.z), 0.07, 0.07, 0.02, 10, 1.0, TR_DATES)
-    k.tr_chili_heap(v3(1.85, t, -1.22), 0.24, 0.15, 0.1, 48, 0.14)
-    k.tr_date_heap(v3(2.45, t, -1.25), 0.2, 0.14, 0.09, 50, 1.3, TR_DATES)
-    k.tr_winnow(1.33, t, -1.25, 0.17, 2)
-    for i in 0..3 { k.tr_pomegranate(v3(1.95 + 0.11 * f(i % 2), t + 0.055, -1.68 + 0.1 * f(i / 2)), 0.055, i) }
-    for j in 0..2 { for i in 0..9 { let u = f(i) / 8.0; k.tr_chili(v3(1.6 + 0.55 * f(j) + 0.04 * sin(u * 3.0), t + 0.02 - max(u - 0.4, 0.0) * 0.45, -1.22 + min(u, 0.4) * 0.6), v3(if i % 2 == 0 { 0.8 } else { -0.8 }, -0.2 - u, 0.5), 0.13, TR_CHILIS[(i + j) % 6]) } }
 
     let g = tr_l_grinder()
     let w = g.ahead(0.36, 0.0)
@@ -145,22 +145,23 @@ fn Kit.tr_living(mut k: Kit, m: TrLooks) {
     k.hamper(cp.x, 0.0, cp.z, 0.17, 0.2, false)
     k.tr_date_heap(v3(cp.x, 0.18, cp.z), 0.14, 0.14, 0.05, 24, 1.2, TR_APRICOTS)
 
-    k.tr_harvest_crate(3.4, 0.0, -1.2, 0.52, 0.28, -0.2, 0)
-    k.tr_harvest_crate(4.1, 0.0, -1.5, 0.48, 0.28, 0.1, 1)
-    k.tr_harvest_crate(4.1, 0.28, -1.52, 0.44, 0.24, -0.1, 2)
-    k.open_sack(3.95, 0.0, -0.9, 0.16, 0.32, OATMEAL, MAPLE)
-    k.tr_harvest_crate(0.6, 0.0, -2.3, 0.5, 0.3, 0.2, 1)
-    k.tr_pot(m, 1.02, 0.0, -2.45, 1.8, 0, 0)
-    k.tr_winnow(2.7, 0.02, -0.72, 0.22, 0)
-    k.tr_winnow(1.5, 0.02, -0.72, 0.2, 4)
+    k.tr_harvest_crate(3.75, 0.0, -1.15, 0.52, 0.28, -0.2, 0)
+    k.tr_harvest_crate(4.45, 0.0, -1.5, 0.48, 0.28, 0.1, 1)
+    k.tr_harvest_crate(4.45, 0.28, -1.52, 0.44, 0.24, -0.1, 2)
+    k.open_sack(4.4, 0.0, -0.85, 0.16, 0.32, OATMEAL, MAPLE)
+    k.tr_harvest_crate(0.7, 0.0, -2.3, 0.5, 0.3, 0.2, 1)
+    k.tr_pot(m, 1.2, 0.0, -2.45, 1.8, 0, 0)
+    k.tr_winnow(2.95, 0.02, -0.6, 0.22, 0)
+    k.pumpkin(0.45, 0.0, -1.75, 0.16, 0.5, TR_OCHRE2)
 
-    k.tr_fill(v3(1.9, b.y1 - 0.76, -1.6), 2.2, 3.6)
-    k.tr_fill(v3(3.7, 1.5, -1.8), 1.8, 3.0)
-    k.tr_fill(v3(0.8, 1.3, -1.8), 1.4, 3.0)
+    k.tr_fill(v3(2.2, b.y1 - 0.8, -1.5), 2.6, 3.8)
+    k.tr_fill(v3(4.1, 1.5, -1.8), 1.8, 3.0)
+    k.tr_fill(v3(0.9, 1.3, -1.8), 1.4, 3.0)
     k.at = home
 }
 
-const TR_SORTER0: u64 = 6
+const TR_SORTER0: u64 = 0
+const TR_WORK: f32 = 0.60
 fn Stage.tr_dress_sorters(mut s: Stage) needs { std.tasks.Tasks } {
     let a = elder(3)
     let _ = s.dress((Body { tall: TR_SORTER_TALL[0], ..a.0 }, Wear { apron: OATMEAL, ..a.1 }))

@@ -1,0 +1,64 @@
+namespace town
+
+const TR_BOUG0: u32 = 188
+const TR_BOUG1: u32 = 189
+const TR_BOUG2: u32 = 179
+const TR_PAINT: u32 = 170
+const TR_PLUM: u32 = 225
+const TR_LILAC: u32 = 232
+const TR_GOLD: u32 = 236
+const TR_BOUGS: [u32; 5] = [TR_BOUG2, TR_BOUG0, TR_BOUG0, TR_BOUG1, TR_BOUG1]
+
+const TR_WARM_COURSES: [u32; 10] = [0xc4705e, 0xdc9440, 0xd48a78, 0xa8503c, 0xe4b09a, 0xbc665c, 0xd0863e, 0x94443a, 0xd8a08a, 0xb25e58]
+
+fn tr_tint(mut paints: Vec<V3>, at: u32, c: u32) { paints[at.to_u64()] = hex(c) }
+
+fn tr_warm_pigments(mut paints: Vec<V3>) {
+    for i in 0..TR_COURSES { tr_tint(mut paints, TR_EARTH0 + i.to_u32(), TR_WARM_COURSES[i]) }
+    let sages: [u32; 5] = [0xc2c48c, 0x9aa66e, 0x788a58, 0x5a7048, 0x40543c]
+    let leaves: [u32; 5] = [0xc4c870, 0x9cae56, 0x789446, 0x58783c, 0x3e5a34]
+    for i in 0..5 {
+        tr_tint(mut paints, TR_SAGE0 + i.to_u32(), sages[i])
+        tr_tint(mut paints, TR_LEAF0 + i.to_u32(), leaves[i])
+    }
+    tr_tint(mut paints, TR_PAINT, 0x6c7d60)
+    tr_tint(mut paints, TR_STRAW0, 0xe8c888)
+    tr_tint(mut paints, TR_STRAW1, 0xd4a45a)
+    tr_tint(mut paints, TR_STRAW2, 0xb07e48)
+    tr_tint(mut paints, TR_OLIVE1, 0x7c7a3e)
+    tr_tint(mut paints, TR_AGAVE1, 0x6c9480)
+    tr_tint(mut paints, TR_AGAVE2, 0x4c7468)
+    tr_tint(mut paints, TR_ROSE, 0xc87468)
+    tr_tint(mut paints, TR_BLUSH, 0xeeb4a6)
+    tr_tint(mut paints, TR_OCHRE, 0xdc9844)
+    tr_tint(mut paints, TR_MAUVE, 0xa4627a)
+    tr_tint(mut paints, TR_BOUG0, 0xc23a72)
+    tr_tint(mut paints, TR_BOUG1, 0x9a2a60)
+    tr_tint(mut paints, TR_BOUG2, 0xdc6a94)
+    tr_tint(mut paints, TR_MEADOW2, 0xa0a462)
+    tr_tint(mut paints, TR_PLUM, 0x74506a)
+    tr_tint(mut paints, TR_KALE, 0x5c8a62)
+    tr_tint(mut paints, TR_WALL2, 0xe0ae94)
+    tr_tint(mut paints, TR_MOSSY, 0x8a9a54)
+    tr_tint(mut paints, TR_OCHRE2, 0xdc8a34)
+    tr_tint(mut paints, TR_LILAC, 0x9a6aa8)
+    tr_tint(mut paints, TR_GOLD, 0xe8a83a)
+    tr_tint(mut paints, TR_TOMATO, 0xd0442c)
+}
+
+fn Room.tr_wash(mut r: Room, look: u32, c: u32) { r.looks[look.to_u64()].wash = hex(c) }
+
+fn Room.tr_warm(mut r: Room, m: TrLooks) {
+    tr_warm_pigments(mut r.paints)
+    r.tr_wash(m.cob, 0xd48470)
+    r.tr_wash(m.blush, 0xf2b8a6)
+    r.tr_wash(m.stone, 0xb87c70)
+    r.tr_wash(m.clay, 0xc4603e)
+    r.tr_wash(m.tile, 0xae4630)
+    r.tr_wash(m.pave, 0xd2967a)
+    r.tr_wash(m.loam, 0x8e5e48)
+    r.tr_wash(m.drystone, 0xc88c72)
+    r.tr_wash(m.sward, 0xa8ae68)
+    r.tr_wash(m.path, 0xe0b898)
+    r.graded(v3(0.86, 1.08, 1.06), 1.16, 1.12)
+}

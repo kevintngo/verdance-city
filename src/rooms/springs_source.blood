@@ -1,0 +1,94 @@
+namespace town
+
+fn tr_vent() -> V3 { TR_TARNS[0].on(0.25, -1.05).add(v3(0.0, 0.75, 0.0)) }
+
+fn tr_crag_r(x: f32, y: f32) -> f32 {
+    let v = tr_vent()
+    let dx = (x - v.x) / 0.62
+    let dy = (y - v.y + 0.1) / if y > v.y - 0.1 { 0.55 } else { 1.6 }
+    sqrt(dx * dx + dy * dy) + 0.08 * noise2(x * 2.0, y * 2.0, 91)
+}
+
+fn tr_crag_top(x: f32) -> f32 {
+    let v = tr_vent()
+    v.y + through([v2(-3.0, -2.4), v2(-2.3, -1.5), v2(-1.7, -0.75), v2(-1.25, -0.45), v2(-0.95, 0.3), v2(-0.5, 0.8), v2(0.0, 1.0), v2(0.45, 1.12), v2(0.9, 0.85), v2(1.2, 0.35), v2(1.55, 0.05), v2(1.9, -0.8), v2(2.3, -2.0), v2(2.7, -3.0)], x - v.x)
+}
+
+fn tr_crag_z(x: f32, y: f32) -> f32 {
+    let v = tr_vent()
+    let dx = x - v.x
+    let rough = 0.22 * noise2(x * 1.1, y * 1.2, 71) + 0.08 * noise2(x * 3.0, y * 2.6, 72) + 0.06 * sin(y * 7.0 + x)
+    let side = 0.22 * dx * dx + 0.5 * step(1.2, 2.6, abs(dx))
+    let r = tr_crag_r(x, y)
+    let den = 0.9 * sqrt(sat(1.0 - r * r * 0.9)) * step(1.12, 0.95, r)
+    let brow = 0.25 * step(1.8, 1.1, r) * step(v.y - 0.3, v.y + 0.4, y)
+    let lean = 0.35 * max(y - v.y, 0.0)
+    v.z + 0.15 + rough - side + brow - den - lean
+}
+
+fn Kit.tr_source(mut k: Kit, m: TrLooks) {
+    let v = tr_vent()
+    let src = TR_TARNS[0]
+    let cliff = m.cliff
+    let hollow = m.hollow
+    let trav = m.trav
+    let x0 = v.x - 3.0
+    let x1 = v.x + 2.7
+    let low = v.y - 3.6
+    let g = k.since()
+    k.skin(90, 70, { u, w =>
+        let x = mix(x0, x1, u)
+        let y = mix(low, tr_crag_top(x), w)
+        let r = tr_crag_r(x, y)
+        let flow = noise2(x * 5.0, y * 0.8, 93)
+        if r < 1.02 { (hollow, if r < 0.55 + flow * 0.25 { TR_GLOOM } else if r < 0.85 + flow * 0.2 { 0u32 } else { TR_MAUVE }) }
+        else if abs(x - v.x) < 0.75 + flow * 0.4 && y < v.y + 0.1 { (trav, tr_trav_tone(x * 1.5, 0.4 + (v.y - y))) }
+        else { (cliff, 0u32) }
+    }, { u, w => let x = mix(x0, x1, u); v2(x, mix(low, tr_crag_top(x), w)) }, { u, w =>
+        let x = mix(x0, x1, u)
+        let top = tr_crag_top(x) + 0.1 * noise2(x * 3.0, 3.0, 74)
+        let y = mix(low, top, min(w / 0.9, 1.0))
+        let over = max(w - 0.9, 0.0) / 0.1
+        v3(x, y - 0.3 * over * over, tr_crag_z(x, y) - 1.2 * over)
+    })
+    k.tr_stratify(g.tris, m.cliff, 1.3, 2.0, TR_CLIFF0)
+    k.tag(g, MELTS)
+    for q in [v3(1.45, -0.95, 0.5), v3(-1.6, -1.0, 0.5), v3(1.3, -1.55, 0.42)] {
+        let x = v.x + q.x
+        let y = v.y + q.y
+        k.tr_rock(m, v3(x, y, tr_crag_z(x, y) + 0.2), v3(q.z, q.z * 0.8, q.z * 0.8), if q.x > 1.7 { TR_MAUVE } else { 0 })
+    }
+
+    for i in 0..7 {
+        let a = mix(0.5, PI - 0.5, (f(i) + k.dice.roll()) / 7.0)
+        let x = v.x + cos(a) * 0.62 * 0.95
+        let y = v.y - 0.1 + sin(a) * 0.55 * 0.95 + 0.05
+        let z = tr_crag_z(x, y) + 0.12
+        let l = k.dice.span(0.1, 0.3) * (0.5 + sin(a))
+        let r = k.dice.span(0.035, 0.07)
+        k.use(m.trav, if i % 3 == 0 { TR_TRAV2 } else { TR_TRAV1 })
+        k.turned(x, y - l, z, [v2(0.0, 0.0), v2(r * 0.35, l * 0.45), v2(r, l), v2(r * 1.4, l + 0.2)], 8)
+    }
+    let sz = tr_crag_z(v.x, v.y)
+    k.use(m.dim, 0); k.ball(v3(v.x, v.y + 0.03, sz + 0.08), v3(0.2, 0.14, 0.1), 10)
+    k.tr_rill(m, v.x, v.y, sz + 0.15, src.level(sz + 0.95), 0.34, 0.8)
+    for i in 0..4 {
+        let x = v.x + [-0.85f32, -0.55, 0.6, 0.9][i]
+        let z = tr_crag_z(x, src.c.y) + 0.15
+        let h = 0.45 + 0.35 * abs(sin(f(i) * 1.7))
+        k.use(m.trav, if i % 2 == 0 { TR_TRAV2 } else { TR_TRAV3 })
+        k.turned(x, src.c.y - 0.3, z, [v2(0.3, 0.0), v2(0.22, 0.4), v2(0.12, 0.3 + h * 0.7), v2(0.0, 0.45 + h)], 14)
+    }
+    for q in [v3(-1.45, 0.0, 0.5), v3(-1.0, 0.0, 0.4), v3(1.4, 0.0, 0.45), v3(0.75, 0.0, 0.3), v3(-2.0, 0.0, 0.45)] {
+        let x = v.x + q.x
+        let y = tr_crag_top(x)
+        k.shrub(x, y - 0.15, tr_crag_z(x, y) - 0.2, q.z, TR_GREENS, 0)
+    }
+    for dx in [-0.95f32, 1.05] {
+        let x = v.x + dx
+        let y = tr_crag_top(x) - 0.08
+        k.tr_swag(x, y, tr_crag_z(x, y) + 0.25, 0.5, 0.9, 0)
+    }
+    let s = k.dice.seed()
+    k.fern_crown(v3(v.x - 0.2, tr_crag_top(v.x - 0.2) - 0.05, tr_crag_z(v.x - 0.2, tr_crag_top(v.x - 0.2)) - 0.3), 0.6, 9, 1.0, s)
+}

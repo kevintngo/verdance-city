@@ -1,0 +1,58 @@
+namespace town
+
+fn sw_pool_x(j: u64, z: f32) -> f32 { sw_pool_w(j) - SW_SPLAY * z }
+
+fn Kit.sw_well_pool(mut k: Kit) {
+    let e = sw_pool_x(0, SW_LEDGE)
+    let eb = sw_back_w(0)
+    k.use(SW_PAVE, 0)
+    k.solid([v2(-e, SW_LEDGE), v2(e, SW_LEDGE), v2(eb, SW_WELL_Z), v2(-eb, SW_WELL_Z)], SW_WELL - 0.3, SW_QUAY)
+    k.use(SW_TRIM, 0)
+    k.box(-e, SW_QUAY - 0.07, SW_LEDGE - 0.12, e, SW_QUAY + 0.006, SW_LEDGE + 0.03)
+    k.use(SW_FLANK2, 0)
+    for s in [-1.0f32, 1.0] { k.sw_flank(0, s, 0.0, SW_WELL - 0.1, SW_QUAY, 0.0, SW_LEDGE) }
+    k.use(SW_STEP, 0)
+    k.box(-0.7, SW_WELL - 0.2, SW_LEDGE, 0.7, SW_QUAY - 0.08, SW_LEDGE + 0.30)
+
+    k.use(SW_POOL3, 0)
+    k.sw_flank_fill(0, 0.0, SW_WELL, 0.0, SW_LEDGE)
+    k.use(SW_POOL2, 0)
+    k.sw_level([v2(clamp_(q.x, -2.1, 2.1), clamp_(q.y, SW_LEDGE + 0.05, -0.08)) for q in blob2(0.0, -1.7, 2.0, 1.35, 0.10, 5)], SW_WELL + 0.002)
+    k.use(SW_POOL, 0)
+    k.sw_level(blob2(-0.2, -2.0, 1.3, 0.7, 0.14, 8), SW_WELL + 0.004)
+    for j in 1..3 {
+        k.use(if j == 1 { SW_SUNK } else { SW_SUNK2 }, 0)
+        let y = SW_WELL + 0.012 - 0.003 * f(j)
+        let zb = SW_LEDGE + 0.30 * f(j) + 0.12
+        k.sw_flank_fill(0, 0.0, y, zb, SW_LEDGE)
+        k.touch([v3(-e + 0.2, y + 0.004, zb), v3(e - 0.2, y + 0.004, zb)], 2.0, 1, 2, 0.5 - 0.15 * f(j))
+    }
+    k.sw_ripples(-1.9, 1.9, SW_WELL + 0.016, SW_LEDGE + 0.8, -0.15)
+    for i in 0..15 { k.glint(v3(k.dice.span(-1.7, 1.7), SW_WELL + 0.03, k.dice.span(SW_LEDGE + 0.6, -0.3)), 0.2, 2.0, 1) }
+
+    let tones_: [u32; 4] = [SW_SHEEN, SW_POOL, SW_POOL2, SW_POOL3]
+    let cuts: [f32; 4] = [0.0, 0.05, 0.30, 0.62]
+    for j in 0..SW_SUNK_N {
+        let w = sw_pool_w(j)
+        for i in 0..4 {
+            let hi = min(sw_pool_y(j), SW_WELL - cuts[i])
+            let lo = sw_pool_y(j + 1)
+            if hi <= lo { continue }
+            k.use(tones_[i], 0)
+            let ph = f(i) * 1.7
+            let edge = SW_WELL - cuts[i] < sw_pool_y(j) && i > 1
+            k.sheet(20, 1, { u, v => let x = mix(-w, w, u); v3(x, mix(lo, hi + if edge { 0.04 * noise2(x * 1.5, ph, 3) } else { 0.0 }, v), 0.01 + 0.003 * f(i)) })
+        }
+    }
+    for j in 1..SW_SUNK_N {
+        let w = sw_pool_w(j - 1)
+        k.touch([v3(-w + 0.05, sw_pool_y(j), 0.03), v3(w - 0.05, sw_pool_y(j), 0.03)], 1.5, 9, 2, 0.3)
+        k.use(if j < 3 { SW_SUNK } else { SW_SUNK2 }, 0)
+        for s in [-1.0f32, 1.0] { k.sw_pane(s * w, s * sw_pool_w(j), sw_pool_y(j), sw_pool_y(j) + 0.045, 0.025) }
+    }
+    for i in 0..5 { let x = -1.2 + 0.55 * f(i) + k.dice.sway(0.1); k.touch([v3(x, SW_WELL - 0.1, 0.035), v3(x + 0.12, SW_WELL - 0.4, 0.035), v3(x + 0.2, SW_WELL - 0.7, 0.035)], 4.0, 1, 3, 0.16) }
+}
+
+fn Kit.sw_flank_fill(mut k: Kit, i: u64, off: f32, y: f32, z0: f32, z1: f32) {
+    k.flat([v3(sw_fx(i, -1.0, z0, off), y, z0), v3(sw_fx(i, 1.0, z0, off), y, z0), v3(sw_fx(i, 1.0, z1, off), y, z1), v3(sw_fx(i, -1.0, z1, off), y, z1)])
+}

@@ -27,18 +27,27 @@ const TR_TRAV0: u32 = 184
 const TR_TRAV1: u32 = 185
 const TR_TRAV2: u32 = 186
 const TR_TRAV3: u32 = 187
-const TR_BERRY: u32 = 188
-const TR_BERRY2: u32 = 189
 const TR_TILE: u32 = 190
 const TR_WOOD: u32 = 191
 const TR_CREAM: u32 = 192
 const TR_SAND: u32 = 193
-const TR_DARK: u32 = 194
 const TR_RUST: u32 = 195
 const TR_GLOOM: u32 = 196
 const TR_EARTH0: u32 = 197
 const TR_CLIFF0: u32 = 207
-
+const TR_LEAF0: u32 = 217
+const TR_LEAF1: u32 = 218
+const TR_LEAF2: u32 = 219
+const TR_LEAF3: u32 = 220
+const TR_LEAF4: u32 = 221
+const TR_MEADOW2: u32 = 224
+const TR_KALE: u32 = 226
+const TR_WALL2: u32 = 229
+const TR_MOSSY: u32 = 230
+const TR_OCHRE2: u32 = 231
+const TR_AQUA4: u32 = 233
+const TR_RUSTY: u32 = 235
+const TR_TOMATO: u32 = 237
 const TR_PIGMENTS: [u32; 37] = [
     0xc9cba6, 0xa8b08a, 0x8a9774, 0x6c7d60, 0x4f6050,
     0xe6cc94, 0xcfa868, 0xae8452, 0xa09c62, 0x7c7c4c,
@@ -54,7 +63,7 @@ const TR_PIGMENTS: [u32; 37] = [
 const TR_COURSES: u64 = 10
 const TR_COURSE_H: [f32; 10] = [0.24, 0.11, 0.30, 0.15, 0.09, 0.26, 0.17, 0.12, 0.22, 0.14]
 const TR_COURSE_SUM: f32 = 1.80
-const TR_COURSE_C: [u32; 10] = [0xc4705e, 0xdc9440, 0xd48a78, 0xa8503c, 0xe4b09a, 0xbc665c, 0xd0863e, 0x94443a, 0xd8a08a, 0xb25e58]
+const TR_COURSE_C: [u32; 10] = [0xc67762, 0xd58e4e, 0xd08872, 0xb4624b, 0xdba188, 0xc17060, 0xce854d, 0xa75a4a, 0xd3967e, 0xba6b5e]
 const TR_CLIFF_C: [u32; 10] = [0xa8605a, 0xbc7c5c, 0xb47468, 0x8e4c48, 0xc48e7c, 0x9c5a5c, 0xb07454, 0x7e4244, 0xb88274, 0x96545a]
 
 fn tr_pigments(mut paints: Vec<V3>) {
@@ -62,13 +71,12 @@ fn tr_pigments(mut paints: Vec<V3>) {
     for c in TR_PIGMENTS { paints.push(hex(c)) }
     for c in TR_COURSE_C { paints.push(hex(c)) }
     for c in TR_CLIFF_C { paints.push(hex(c)) }
+    for c in [0xc6cc8cu32, 0xa6b274, 0x86985e, 0x687c50, 0x4c5e44, 0x9a6e54, 0xb6b686, 0xa4aa7a, 0x8e4a4a, 0x72907a, 0xcfa184, 0xbf8f76, 0xdcb898, 0x93a06c, 0xc98446, 0x5f7a58, 0x3aa6b8, 0x2f93aa, 0xc98a5e, 0xe2c48a, 0xc0503a, 0xdcc0a0] { paints.push(hex(c)) }
 }
 
 const TR_SAGES: [u32; 5] = [TR_SAGE0, TR_SAGE1, TR_SAGE2, TR_SAGE3, TR_SAGE4]
-const TR_OLIVES: [u32; 5] = [TR_STRAW0, TR_SAGE1, TR_OLIVE0, TR_OLIVE1, TR_SAGE4]
 const TR_DRY: [u32; 5] = [TR_STRAW0, TR_STRAW1, TR_STRAW1, TR_STRAW2, TR_STRAW2]
-const TR_SHADES: [u32; 5] = [TR_SAGE1, TR_SAGE2, TR_SAGE3, TR_SAGE4, TR_SAGE4]
-
+const TR_LEAVES: [u32; 5] = [TR_LEAF0, TR_LEAF1, TR_LEAF2, TR_LEAF3, TR_LEAF4]
 @derive(Copy)
 struct TrVert { p: V3, n: V3, g: V2, h: f32 }
 fn tr_vlerp(a: TrVert, b: TrVert, t: f32) -> TrVert { TrVert { p: a.p.lerp(b.p, t), n: a.n.lerp(b.n, t), g: a.g.lerp(b.g, t), h: mix(a.h, b.h, t) } }

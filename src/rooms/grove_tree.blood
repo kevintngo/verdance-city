@@ -1,0 +1,145 @@
+namespace town
+
+fn gr_trunk_line() -> Vec<V3> {
+    let foot = gr_tree_foot()
+    curve([foot.add(v3(0.0, -0.3, 0.0)), foot.add(v3(-0.03, 0.7, 0.0)), foot.add(v3(-0.14, 1.5, 0.0)), foot.add(v3(-0.1, 2.2, -0.04)), foot.add(v3(0.0, 2.8, -0.1)), foot.add(v3(0.1, 3.3, -0.14))], 8)
+}
+
+fn gr_girth(v: f32) -> f32 { through([v2(0.0, 1.1), v2(0.1, 0.88), v2(0.25, 0.72), v2(0.45, 0.68), v2(0.62, 0.68), v2(0.78, 0.6), v2(0.9, 0.45), v2(1.0, 0.25)], v) }
+
+fn gr_bark_r(a: f32, v: f32) -> f32 {
+    let flute = (1.0 - step(0.0, 0.34, v)) * 0.28 * power(0.5 + 0.5 * cos(a * 6.0 + 0.4), 2.0)
+    let twist = 0.07 * cos(a * 4.0 + v * 3.0) + 0.035 * cos(a * 7.0 - v * 5.0)
+    let dv = (v - 0.36) * 13.0
+    let knot = 0.06 * std.f32.exp(-dv * dv) * power(max(cos(a - 0.9), 0.0), 3.0)
+    gr_girth(v) * (1.0 + flute + twist + knot)
+}
+
+fn gr_bark_at(line: [V3], a: f32, v: f32, lift: f32) -> V3 {
+    let r = gr_bark_r(a, v) + lift
+    through3(line, v).add(v3(cos(a) * r, 0.0, sin(a) * r * 0.92))
+}
+
+fn Kit.gr_trunk(mut k: Kit) {
+    let foot = gr_tree_foot()
+    let line = gr_trunk_line()
+    let n = line.len()
+    k.skin(48, n - 1, { _, _ => (GR_BARK, 0) }, { u, v => v2(u * 4.2 + 0.08 * sin(v * 8.0), v * 5.6) }, { u, v => gr_bark_at(line, u * TAU, v, 0.0) })
+    for i in 0..6 {
+        let a = (f(i) * TAU - 0.4) / 6.0
+        let o = v3(cos(a), 0.0, sin(a) * 0.72)
+        let reach_ = 1.6 + 0.2 * sin(f(i) * 2.3)
+        let bend = v3(-o.z, 0.0, o.x).mul(0.2 * gr_sign(i))
+        k.use(GR_BARK, 0)
+        let _ = k.gr_bough([foot.go(o, 0.45).add(v3(0.0, 0.9, 0.0)), foot.go(o, 0.92).add(v3(0.0, 0.28, 0.0)), foot.go(o, 1.28).add(bend).add(v3(0.0, 0.06, 0.0)), foot.go(o, reach_).add(bend.mul(1.4)).add(v3(0.0, -0.1, 0.0))], 0.32, 0.05, 12)
+    }
+    let d = dice(91)
+    for c in 0..13 {
+        let a0 = mix(0.25, 2.9, (f(c) + d.span(0.2, 0.8)) / 13.0)
+        let v = d.span(0.1, 0.3)
+        while v < 0.62 {
+            let len = d.span(0.06, 0.16)
+            let ph = d.span(0.0, 6.0)
+            if d.roll() < 0.75 {
+                k.touch([gr_bark_at(line, a0 + 0.035 * sin(ph + f(j) * 1.3) + (v + len * f(j) / 5.0) * 0.5, v + len * f(j) / 5.0, 0.012) for j in 0..6], 2.2, 7, 1, 0.55)
+            }
+            v += len + d.span(0.03, 0.12)
+        }
+    }
+}
+
+fn Kit.gr_reach_limb(mut k: Kit, from: V3, m: GrMass, z0: f32, r: f32) {
+    let entry = -PI * 0.5 - clamp_(m.x * 0.12, -0.6, 0.6)
+    let lz = z0 + m.dz - 0.2
+    let gate = gr_at(m.x + cos(entry) * m.rx * 0.75, m.y + sin(entry) * m.ry * 0.75, lz)
+    let hub = gr_at(m.x + cos(entry) * m.rx * 0.2, m.y + sin(entry) * m.ry * 0.25, lz)
+    let mid = from.lerp(gate, 0.5).add(v3((gate.x - from.x) * 0.1, -0.1, 0.0))
+    k.use(GR_BARK, 0)
+    let _ = k.gr_bough([from, mid, gate, hub], r, r * 0.5, 12)
+    for i in 0..3 {
+        let a = entry + PI + (f(i) - 1.0) * 0.95 + k.dice.sway(0.2)
+        let e = gr_at(m.x + cos(a) * m.rx * 0.62, m.y + sin(a) * m.ry * 0.6, lz + 0.1)
+        let s0 = if i == 1 { hub } else { gate.lerp(hub, 0.6) }
+        k.gr_limb([s0, s0.lerp(e, 0.5).add(v3(0.0, 0.12, 0.0)), e], r * 0.5, 0.03, 5, 8)
+    }
+}
+
+fn Kit.gr_great_tree(mut k: Kit) {
+    let foot = gr_tree_foot()
+    let fs = gr_seen(foot)
+    let x = fs.x
+    let y = fs.y
+    let z = foot.z
+    k.dice = dice(55)
+    k.gr_trunk()
+    let ms = gr_masses()
+    let rest = gr_rest()
+    let rs = gr_seen(rest)
+    let low = k.gr_leader([v3(x + 0.05, y + 0.8, z - 0.15), v3(x - 0.7, y + 1.8, z + 0.05), v3(rs.x, rs.y, rest.z), v3(x - 3.1, y + 3.05, z + 0.3), v3(-3.7, 6.7, z + 0.2), v3(-4.2, 7.0, z)], 0.42, 0.1, 0)
+    let high = k.gr_leader([v3(x, y + 1.3, z - 0.15), v3(x + 0.7, y + 2.4, z - 0.1), v3(x + 1.7, y + 3.5, z), v3(2.4, 7.6, z + 0.3), v3(3.0, 8.3, z + 0.3)], 0.42, 0.16, 0)
+    let mid = k.gr_leader([v3(x - 0.05, y + 1.5, z - 0.1), v3(x + 0.25, y + 3.2, z - 0.15), v3(x + 0.9, y + 4.7, z - 0.1), v3(1.6, 9.4, z - 0.3), v3(1.0, 12.4, z - 1.0)], 0.46, 0.1, 2)
+    let far_ = k.gr_leader([v3(x - 0.05, y + 1.6, z - 0.2), v3(x - 0.55, y + 3.1, z - 0.3), v3(-0.9, 7.8, z - 0.2), v3(-1.9, 9.8, z - 0.6), v3(-2.6, 11.8, z - 1.2)], 0.44, 0.1, 2)
+    k.gr_reach_limb(through3(mid, 0.55), ms[2], z, 0.26)
+    k.gr_reach_limb(through3(far_, 0.55), ms[3], z, 0.24)
+    k.gr_reach_limb(through3(mid, 0.42), ms[4], z, 0.26)
+    k.gr_reach_limb(through3(high, 0.6), ms[5], z, 0.24)
+    k.gr_reach_limb(through3(high, 0.7), ms[6], z, 0.22)
+    k.gr_reach_limb(through3(mid, 0.75), ms[0], z, 0.18)
+    k.gr_reach_limb(through3(far_, 0.75), ms[1], z, 0.18)
+    k.gr_reach_limb(through3(low, 0.62), ms[7], z, 0.2)
+    k.gr_reach_limb(through3(far_, 0.5), ms[8], z, 0.22)
+    k.gr_reach_limb(through3(low, 0.8), ms[10], z, 0.14)
+    k.gr_reach_limb(through3(mid, 0.45), ms[11], z, 0.16)
+    k.gr_reach_limb(through3(far_, 0.42), ms[12], z, 0.18)
+
+    for i in 0..ms.len() { k.gr_mass(ms[i], z, 300 + i.to_u32() * 17) }
+    k.dice = dice(91)
+
+    let tip = gr_cast_at(GR_C_LADDER).point(GR_PICK)
+    let ts = gr_seen(tip)
+    let a = through3(low, 0.62)
+    let over = tip.add(v3(-0.12, 0.4, -0.1))
+    k.gr_lobe(GrLobe { x: ts.x - 0.95, y: ts.y + 0.6, z: tip.z - 0.3, rx: 0.7, ry: 0.45, tone: 0.22, hue: -0.2 })
+    let _ = k.gr_laden([a, a.lerp(over, 0.5).add(v3(0.0, 0.2, 0.0)), over, over.add(v3(-0.9, -0.3, 0.15))], 0.12, 3, 0.2, 0.8)
+    k.use(GR_TWIG, 0)
+    k.rod(over, tip.add(v3(0.0, 0.1, 0.03)), 0.013, 4)
+    k.gr_kaki(tip.add(v3(0.0, 0.05, 0.04)), 0.11, GR_KAKI[1])
+
+    let goal = gr_pole_goal()
+    let gs = gr_seen(goal)
+    let c = through3(high, 0.75)
+    let hang_ = goal.add(v3(0.0, 0.45, -0.1))
+    k.gr_lobe(GrLobe { x: gs.x + 0.3, y: gs.y + 0.55, z: goal.z - 0.45, rx: 0.8, ry: 0.45, tone: 0.3, hue: 0.3 })
+    let _ = k.gr_laden([c, c.lerp(hang_, 0.55).add(v3(0.0, 0.25, 0.0)), hang_, hang_.add(v3(0.85, -0.15, 0.0))], 0.12, 3, 0.2, 0.8)
+    k.use(GR_TWIG, 0)
+    k.rod(hang_, goal.add(v3(0.0, 0.15, 0.05)), 0.015, 4)
+    k.gr_kaki(goal.add(v3(0.0, 0.08, 0.08)), 0.14, GR_KAKI[1])
+    k.gr_hang_kaki(goal.add(v3(0.32, 0.2, 0.05)), 0.13, 2)
+    k.gr_hang_kaki(goal.add(v3(-0.3, 0.28, 0.0)), 0.13, 1)
+}
+
+fn Kit.gr_laden(mut k: Kit, pts: [V3], r0: f32, n: u64, hue: f32, leafy: f32) -> Vec<V3> {
+    let line = curve(pts, 6)
+    let g = 1.0 / gr_size(pts[pts.len() - 1].z)
+    k.use(GR_BARK, 0)
+    k.tube(line, [mix(r0, 0.018, power(f(i) / f(line.len() - 1), 0.8)) for i in 0..line.len()], 9)
+    let long: f32 = 0.0
+    for i in 1..line.len() { long += line[i].sub(line[i - 1]).len() }
+    let m = umax((long / g * 7.0 * leafy).to_u64(), 4)
+    for i in 0..m {
+        let u = mix(0.4, 1.0, (f(i) + k.dice.roll()) / f(m))
+        let p = through3(line, u)
+        let q = gr_seen(p)
+        let colors = gr_turned(gr_turning(q.x, q.y) + hue)
+        if i % 3 == 0 { k.clump(p.add(v3(0.0, 0.05, -0.08)), v3(k.dice.sway(0.3), 0.5, 1.0).norm(), 0.42 * g, GR_LEAF, gr_tone(colors, 0.6), gr_tone(colors, 0.85)) }
+        for j in 0..3 {
+            k.use(GR_LEAF, gr_tone(colors, k.dice.span(0.3, 0.8)))
+            k.gr_spray(p.add(v3(0.0, 0.0, 0.05 * f(j))), v3(k.dice.sway(1.0), k.dice.span(-0.7, 0.6), 0.3).norm(), v3(0.0, 0.45, 1.0).norm(), 0.15 * g, 4)
+        }
+    }
+    for i in 0..n {
+        let p = through3(line, mix(0.7, 1.0, (f(i) + k.dice.span(0.2, 0.8)) / f(n)))
+        k.gr_hang_kaki(p.add(v3(k.dice.sway(0.05), -0.22 * g, 0.16 * g)), 0.12 * g, 1 + (i % 2))
+    }
+    line
+}

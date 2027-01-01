@@ -4,19 +4,14 @@ const WF_X0: f32 = 0.90
 const WF_X1: f32 = 5.34
 const WF_CX: f32 = 3.12
 const WF_HALF: f32 = 2.22
-const WF_FLOOR: f32 = 0.30
-const WF_CEIL: f32 = 2.86
-const WF_LOFT: f32 = 3.12
-const WF_EAVE: f32 = 4.20
-const WF_PEAK: f32 = 7.10
+const WF_FLOOR: f32 = 0.26
+const WF_CEIL: f32 = 2.72
+const WF_EAVE: f32 = 2.86
+const WF_PEAK: f32 = 5.05
 const WF_DEEP: f32 = 3.2
-const WF_WING: f32 = -1.20
-const WF_WING_Z: f32 = -0.75
-
-const WF_TOP: f32 = 18.0
+const WF_HOME: V3 = V3 { x: -8.30, y: 0.0, z: 0.0 }
 
 const WF_LOGS: u32 = 152
-const WF_CLAD: u32 = 153
 const WF_HEWN: u32 = 154
 const WF_SOD: u32 = 155
 const WF_PASTURE: u32 = 156
@@ -25,26 +20,19 @@ const WF_STONES: u32 = 158
 const WF_LIME: u32 = 159
 const WF_LINING: u32 = 160
 const WF_DIRT: u32 = 161
-const WF_GREYWOOD: u32 = 162
 const WF_HAY: u32 = 163
 const WF_IRONWORK: u32 = 164
 const WF_WHEATFIELD: u32 = 165
-const WF_SAILCLOTH: u32 = 166
 const WF_BURLAP: u32 = 167
 const WF_GINGHAM: u32 = 169
 const WF_TILE: u32 = 171
 const WF_FLOORWOOD: u32 = 173
 const WF_FLAGS: u32 = 174
-const WF_BELT: u32 = 176
 const WF_SIGNAL: u32 = 177
-const WF_SHAKES: u32 = 179
 const WF_ENDGRAIN: u32 = 180
 const WF_DARK: u32 = 181
-const WF_FARHILL: u32 = 182
-const WF_STRAWCLOTH: u32 = 183
 const WF_CELLWALL: u32 = 184
 const WF_PAINTWOOD: u32 = 185
-const WF_SOILBED: u32 = 186
 const WF_STRIPE: u32 = 187
 const WF_SOD2: u32 = 188
 const WF_SOD3: u32 = 189
@@ -55,8 +43,8 @@ fn Kit.wf_stuff(mut k: Kit) {
     let _ = k.stuff(Look { lay: .Plank, w: 4.0, h: 0.17, bevel: 0.014, pale: 0.9, mixed: 0.18, motley: 0.9, rough: 0.10, wash: v3(0.70, 0.48, 0.26), pitch: 7.0, ink: 7, most: 0.6, upright: true })
     let _ = k.stuff(Look { pale: 0.82, rough: 0.14, motley: 0.4, wash: v3(0.50, 0.30, 0.17), ember: v3(0.42, 0.52, 0.36), pitch: 6.5, ink: 7, most: 0.66, least: 0.06 })
     let _ = k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.35, wash: v3(0.60, 0.56, 0.20), lined: false, ink: 6, edge: 6, line: 0.7, most: 0.6 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.12, wash: v3(0.72, 0.64, 0.28), lined: false, ink: 6, edge: 6, line: 0.6, most: 0.5 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.12, wash: v3(0.84, 0.70, 0.32), lined: false, ink: 7, edge: 6, line: 0.5, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.12, wash: v3(0.66, 0.66, 0.30), lined: false, ink: 6, edge: 6, line: 0.6, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.12, wash: v3(0.76, 0.71, 0.34), lined: false, ink: 7, edge: 6, line: 0.5, most: 0.5 })
     let _ = k.stuff(Look { lay: .Cobble, w: 0.30, h: 0.20, bevel: 0.04, pale: 0.88, mixed: 0.2, motley: 1.0, rough: 0.15, wash: v3(0.78, 0.68, 0.56), pitch: 7.5, ink: 11, most: 0.62 })
     let _ = k.stuff(Look { pale: 1.0, rough: 0.06, wash: v3(0.97, 0.84, 0.60), pitch: 8.0, ink: 16, line: 0.9, tinted: true, most: 0.28 })
     let _ = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.18, bevel: 0.008, pale: 1.0, mixed: 0.12, motley: 0.5, rough: 0.04, wash: v3(0.88, 0.64, 0.36), pitch: 8.0, ink: 7, most: 0.36, upright: true })
@@ -68,7 +56,7 @@ fn Kit.wf_stuff(mut k: Kit) {
     let _ = k.stuff(Look { pale: 1.02, rough: 0.0, wash: v3(1.0, 0.90, 0.68), pitch: 7.0, ink: 7, tinted: true, line: 0.8, crease: 0.5, thin: 0.6, most: 0.4 })
     let _ = k.stuff(Look { pale: 0.95, rough: 0.12, along: true, wash: v3(0.76, 0.64, 0.46), pitch: 5.0, ink: 7, line: 0.8, crease: 0.4, most: 0.55 })
     let _ = k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.3, wash: v3(0.58, 0.42, 0.28), pitch: 7.0, ink: 7, most: 0.6 })
-    let _ = k.print(.Gingham, 0.05, 0.05, CREAM, SAFFRON, PERSIMMON, PERSIMMON)
+    let _ = k.print(.Gingham, 0.05, 0.05, CREAM, OCHRE, MUSTARD, OCHRE)
     let _ = k.print(.Harlequin, 0.14, 0.14, CREAM, HEATHER, SAFFRON, SIENNA)
     let _ = k.tiling(.Tiles, 0.12, 0.12, OATMEAL, TERRACOTTA, TERRACOTTA, 0)
     let _ = k.print(.Bands, 0.5, 0.6, SIENNA, CREAM, MULBERRY, SAFFRON)
@@ -95,8 +83,8 @@ fn Kit.wf_stuff(mut k: Kit) {
 
 const WF_SODGREENS: [u32; 6] = [GINKGO, SUNLEAF, OCHRE, LICHEN, OLIVE, MOSS]
 const WF_TREEGREENS: [u32; 5] = [GINKGO, SUNLEAF, OCHRE, OLIVE, MOSS]
-const WF_GOLDTREE: [u32; 5] = [GINKGO, SAFFRON, MARIGOLD, PERSIMMON, SIENNA]
-const WF_BLOOMS: [u32; 5] = [SAFFRON, CREAM, GINKGO, HEATHER, PERSIMMON]
+const WF_GOLDTREE: [u32; 5] = [GINKGO, SAFFRON, MARIGOLD, OCHRE, SIENNA]
+const WF_BLOOMS: [u32; 4] = [SAFFRON, CREAM, GINKGO, IVORY]
 
 fn wf_at(x: f32, y: f32, z: f32, turn: f32, s: f32) -> Xf { shift(x, y, z).then(turn_y(turn)).then(scale(s, s, s)) }
 
@@ -127,12 +115,6 @@ fn Kit.wf_hewn(mut k: Kit, a: V2, b: V2, w: f32, z0: f32, z1: f32) {
         let m = p.lerp(q, 0.5).add(n.mul(k.dice.sway(0.01)))
         k.touch([v3(p.x, p.y, z1 + 0.004), v3(m.x, m.y, z1 + 0.004), v3(q.x, q.y, z1 + 0.004)], 1.4, 7, 1, 0.7)
     }
-}
-
-fn Kit.wf_pole(mut k: Kit, a: V3, b: V3, r0: f32, r1: f32) {
-    let m = a.lerp(b, 0.5).add(v3(k.dice.sway(r0 * 0.4), k.dice.sway(r0 * 0.3), k.dice.sway(r0 * 0.3)))
-    k.tube([a, m, b], [r0, (r0 + r1) * 0.52, r1], 7)
-    k.ball(b, v3(r1, r1 * 0.6, r1), 6)
 }
 
 fn Kit.wf_drum(mut k: Kit, a: V3, b: V3, r: f32, sides: u64) {
@@ -212,17 +194,5 @@ fn wf_ahead(p: V3, turn: f32, reach: f32) -> V3 { v3(p.x + sin(turn) * reach, p.
 fn wf_frame(p: V3, turn: f32) -> Xf { stand_at(p.x, p.y, p.z, turn) }
 
 fn Kit.wf_disc(mut k: Kit, c: V3, r: f32, t: f32) { k.prism(ring2(c.x, c.y, r, umax(umin((r * 160.0).to_u64(), 28), 10)), c.z - t, c.z) }
-
-fn Kit.wf_lump(mut k: Kit, c: V3, r: V3, boxy: f32, wob: f32) {
-    let ph = k.dice.roll() * 6.0
-    k.sheet(16, 10, { u, v =>
-        let a = -u * TAU
-        let b = (v - 0.5) * PI
-        let q = v3(wf_spow(cos(b), boxy) * wf_spow(cos(a), boxy), wf_spow(sin(b), boxy), wf_spow(cos(b), boxy) * wf_spow(sin(a), boxy))
-        let w = 1.0 + wob * sin(a * 3.0 + ph + b * 2.0) * cos(b)
-        c.add(q.per(r).mul(w))
-    })
-}
-fn wf_spow(x: f32, p: f32) -> f32 { if x < 0.0 { -power(-x, p) } else { power(x, p) } }
 
 fn Kit.wf_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }

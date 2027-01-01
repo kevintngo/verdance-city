@@ -38,23 +38,6 @@ pub fn Kit.rotor(mut k: Kit, r: f32, t: f32, blade: u32, tip: u32) {
     k.use(look, dye)
 }
 
-pub fn Kit.wind_turbine(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, r: f32, tip: u32) {
-    let look = k.look
-    let dye = k.dye
-    let w = max(tall * 0.022, 0.04)
-    k.use(ENAMEL, 0)
-    k.turned(x, y, z, [v2(w * 1.5, 0.0), v2(w * 1.2, tall * 0.1), v2(w * 0.7, tall)], 18)
-    let back = k.put(shift(x, y + tall, z).then(turn_y(-0.35)))
-    let n = max(r * 0.09, w)
-    k.ball(v3(0.0, 0.0, -n * 0.6), v3(n, n, n * 2.4), 16)
-    k.at = back
-    k.use(STEEL, CHARCOAL)
-    k.turned(x, y, z, [v2(w * 2.2, 0.0), v2(w * 2.2, w), v2(w * 1.4, w * 1.4)], 16)
-    let hub = shift(x, y + tall, z).then(turn_y(-0.35)).point(v3(0.0, 0.0, n * 1.9))
-    k.spinner(SPIN_ROTOR, hub, r, 1.0, -0.35, 0, tip)
-    k.use(look, dye)
-}
-
 pub fn Kit.egg_rotor(mut k: Kit, r: f32, h: f32, t: f32, one: u32, two: u32) {
     let look = k.look
     let dye = k.dye
@@ -70,18 +53,6 @@ pub fn Kit.egg_rotor(mut k: Kit, r: f32, h: f32, t: f32, one: u32, two: u32) {
         k.use(STEEL, CHARCOAL)
         k.rod(v3(0.0, h * 0.5, 0.0), v3(cos(a + 0.25) * r, h * 0.5, sin(a + 0.25) * r), max(r * 0.02, 0.008), 5)
     }
-    k.use(look, dye)
-}
-
-pub fn Kit.vawt(mut k: Kit, x: f32, y: f32, z: f32, mast: f32, r: f32, h: f32, one: u32, two: u32) {
-    let look = k.look
-    let dye = k.dye
-    k.use(STEEL, CHARCOAL)
-    let w = max(r * 0.07, 0.02)
-    k.rod(v3(x, y, z), v3(x, y + mast + h + 0.05, z), w, 8)
-    k.turned(x, y + mast - 0.25, z, [v2(w, 0.0), v2(w * 2.6, 0.05), v2(w * 2.6, 0.2), v2(w, 0.25)], 14)
-    k.ball(v3(x, y + mast + h + 0.06, z), v3(w * 1.8, w * 1.8, w * 1.8), 10)
-    k.spinner(SPIN_EGG, v3(x, y + mast, z), r, h, 0.0, one, two)
     k.use(look, dye)
 }
 
@@ -106,7 +77,6 @@ pub fn Kit.paddle_wheel(mut k: Kit, r: f32, wide: f32, t: f32) {
     k.at = back
     k.use(look, dye)
 }
-pub fn Kit.water_wheel(mut k: Kit, c: V3, r: f32, wide: f32) { k.spinner(SPIN_PADDLE, c, r, wide, 0.0, 0, 0) }
 
 pub fn Kit.fan_rotor(mut k: Kit, r: f32, t: f32, paint: u32) {
     let look = k.look
@@ -121,7 +91,6 @@ pub fn Kit.fan_rotor(mut k: Kit, r: f32, t: f32, paint: u32) {
     k.ball(V3 {}, v3(r * 0.14, r * 0.14, r * 0.1), 10)
     k.use(look, dye)
 }
-pub fn Kit.fan(mut k: Kit, c: V3, r: f32, turn: f32, paint: u32) { k.spinner(SPIN_FAN, c, r, 1.0, turn, paint, 0) }
 
 pub fn Kit.gear(mut k: Kit, r: f32, t: f32, paint: u32) {
     let look = k.look
@@ -132,39 +101,5 @@ pub fn Kit.gear(mut k: Kit, r: f32, t: f32, paint: u32) {
     for i in 0..n * 4 { let a = (f(i) / 4.0 + t * 3.0) / f(n) * TAU; let q = if i % 4 == 1 || i % 4 == 2 { r } else { r * 0.84 }; ring.push(v2(cos(a) * q, sin(a) * q)) }
     let holes: Vec<Vec<V2>> = [ring2(cos((f(i) * 3.0 + t * 3.0) / f(n) * TAU) * r * 0.5, sin((f(i) * 3.0 + t * 3.0) / f(n) * TAU) * r * 0.5, r * 0.16, 10) for i in 0..4]
     k.plate(ring, holes, -0.03, 0.03)
-    k.use(look, dye)
-}
-pub fn Kit.turning_gear(mut k: Kit, c: V3, r: f32, paint: u32) { k.spinner(SPIN_GEAR, c, r, 1.0, 0.0, paint, 0) }
-
-pub fn Kit.sky_turbine(mut k: Kit, c: V3, r: f32, anchor: V3, skin_: u32) {
-    let look = k.look
-    let dye = k.dye
-    let back = k.put(shift(c.x, c.y, c.z).then(turn_y(-1.05)).then(turn_x(-0.22)))
-    let long = r * 2.3
-    k.skin(40, 48, { _, v => (CANVAS, if v > 0.56 && v < 0.94 { KHAKI } else { skin_ }) }, { u, v => v2(u * r * 6.0, v * long * 2.0) }, { u, v =>
-        let a = u * TAU
-        let g = v * TAU
-        let along_ = cos(g)
-        let puff = 1.0 + 0.22 * abs(sin((along_ + 1.0) * PI * 2.5))
-        let tube_ = r * (0.17 + 0.06 * along_) * puff
-        let q = r + 0.06 * r * along_ + sin(g) * tube_ * (0.55 + 0.45 * sqrt(abs(sin(g))))
-        v3(cos(a) * q, sin(a) * q, along_ * long * 0.5)
-    })
-    for i in 0..3 {
-        let e = k.put(turn_z(PI * 0.5 + f(i) * TAU / 3.0))
-        k.use(CANVAS, skin_)
-        k.sheet(8, 8, { u, v =>
-            let lead = mix(long * 0.05, -long * 0.42, u)
-            let trail = mix(-long * 0.48, -long * 0.62, u)
-            v3(mix(r * 1.10, r * 2.3, u), 0.05 * r * sin(v * PI) * (1.0 - u * 0.6), mix(lead, trail, v))
-        })
-        k.at = e
-    }
-    k.use(STEEL, CHARCOAL)
-    for i in 0..3 { let a = f(i) * TAU / 3.0; k.rod(v3(0.0, 0.0, 0.4 * r), v3(cos(a) * r * 0.9, sin(a) * r * 0.9, 0.3 * r), 0.015 * r + 0.005, 5) }
-    k.spinner(SPIN_FAN, v3(0.0, 0.0, 0.5 * r), r * 0.80, 1.0, 0.0, SLATEBLUE, 0)
-    k.at = back
-    let tie = c.add(v3(-r * 0.3, -r * 1.1, 0.0))
-    k.cable(anchor, tie, 0.25)
     k.use(look, dye)
 }

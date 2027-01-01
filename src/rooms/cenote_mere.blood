@@ -1,0 +1,185 @@
+namespace town
+
+fn dm_surface_tone(p: V3) -> f32 {
+    let dx = (p.x - DM_POOL.x) / 1.5
+    let dz = (p.z - DM_POOL.z) / 1.25
+    let r2 = dx * dx + dz * dz
+    let edge = sqrt(dm_sq2(p.x - DM_PIT_X) + dm_sq2(p.z / DM_DEEPER)) / 4.1
+    0.20 + 0.60 * std.f32.exp(-r2) + 0.22 * std.f32.exp(-r2 * 0.25) - 0.18 * step(0.7, 1.0, edge) + 0.06 * noise2(p.x * 1.2, p.z * 5.0, 21)
+}
+
+const DM_BASIN_N: u64 = 240
+
+fn dm_shores() -> V2 { v2(dm_pit_at(PI, DM_SEA).x, dm_pit_at(0.0, DM_SEA).x) }
+
+fn dm_basin_depth(u: f32) -> f32 {
+    let base = through([v2(0.000, 0.00), v2(0.012, 0.16), v2(0.035, 0.36), v2(0.065, 0.52), v2(0.100, 0.60), v2(0.135, 0.66), v2(0.155, 0.90), v2(0.180, 1.08), v2(0.230, 1.18), v2(0.280, 1.24), v2(0.315, 1.42), v2(0.360, 1.57), v2(0.430, 1.66), v2(0.490, 1.62), v2(0.550, 1.74), v2(0.620, 1.75), v2(0.690, 1.68), v2(0.750, 1.58), v2(0.790, 1.46), v2(0.825, 1.32), v2(0.865, 1.26), v2(0.895, 1.16), v2(0.910, 0.98), v2(0.930, 0.86), v2(0.955, 0.74), v2(0.978, 0.48), v2(0.993, 0.20), v2(1.000, 0.00)], u)
+    let rough = 0.05 * noise2(u * 22.0, 1.0, 401) + 0.02 * noise2(u * 70.0, 2.0, 402)
+    max(base + rough * sat(base * 4.0), 0.0)
+}
+
+fn dm_basin_table() -> Vec<f32> { [dm_basin_depth(f(i) / f(DM_BASIN_N)) for i in 0..DM_BASIN_N + 1] }
+
+fn dm_basin_at(t: [f32], sh: V2, x: f32) -> f32 {
+    let s = clamp_((x - sh.x) / (sh.y - sh.x), 0.0, 0.99999) * f(DM_BASIN_N)
+    let i = s.to_u64()
+    mix(t[i], t[i + 1], s - f(i))
+}
+
+fn dm_deep_light(x: f32, y: f32) -> f32 {
+    let t = sat((DM_SEA - y) / 1.8)
+    std.f32.exp(-dm_sq2((x - DM_POOL.x - 0.1 - 0.25 * t) / 1.8))
+}
+
+fn dm_deep_tone(x: f32, y: f32) -> f32 {
+    let t = sat((DM_SEA - y) / 1.9)
+    let q = v2(x - 0.2 * t, DM_SUN1.y - 0.05)
+    let ray = dm_beam_at(v2(q.x + (DM_SUN1.x - DM_POOL.x), q.y)) * (1.0 - 0.7 * t)
+    0.56 - 0.24 * t + 0.20 * dm_deep_light(x, y) - 0.10 * step(2.2, 4.0, abs(x - DM_PIT_X)) + 0.16 * ray + 0.04 * noise2(x * 1.5, y * 6.0, 22)
+}
+
+fn dm_sunk_tone(x: f32, y: f32, lift: f32) -> u32 {
+    let t = sat((DM_SEA - y) / 1.8)
+    dm_tone(DM_R_BED, 0.48 - 0.22 * t + 0.26 * dm_deep_light(x, y) + lift + 0.06 * noise2(x * 3.0, y * 5.0, 23))
+}
+
+fn dm_sunk_pt(o: V2, side: f32, a: f32, b: f32) -> V2 { v2(o.x + side * a, o.y - b) }
+
+fn Kit.dm_sunk_fill(mut k: Kit, ring: [V2], z: f32, dye: u32, g: DmKarst) {
+    k.use(g.wash, dye)
+    k.dm_face(ring, z)
+}
+
+fn Kit.dm_sunk_ledge(mut k: Kit, o: V2, side: f32, long: f32, tall: f32, lift: f32, z: f32, g: DmKarst, seed: u32) {
+    let d = dice(seed)
+    let n: u64 = 18
+    let ph = d.roll() * 9.0
+    let lip: Vec<V2> = []
+    let rear: Vec<V2> = []
+    let cap: f32 = 0.24
+    for i in 0..n + 1 {
+        let u = f(i) / f(n)
+        let a = long * u
+        let b = 0.10 * u * u + 0.05 * noise2(a * 2.2 + ph, 0.0, seed) + 0.015 * noise2(a * 9.0, ph, seed) + 0.07 * power(u, 8.0)
+        lip.push(dm_sunk_pt(o, side, a, b))
+        rear.push(dm_sunk_pt(o, side, a - 0.12 * power(u, 3.0), b - cap * (1.0 - 0.75 * power(u, 6.0)) * (1.0 + 0.5 * noise2(a * 1.8 + ph, 5.0, seed)) + 0.03 * noise2(a * 4.5 + ph, 3.0, seed)))
+    }
+    let tip = lip[n]
+    let s = min(tall, 0.6)
+    let nose: Vec<V2> = [tip.add(v2(side * 0.07, -0.05)), tip.add(v2(side * 0.10, -0.13)), tip.add(v2(side * 0.05, -0.20)), tip.add(v2(side * 0.06, -0.26)), tip.add(v2(side * -0.08, -0.32)), tip.add(v2(side * -0.20, -0.34 - s * 0.3))]
+    let foot: Vec<V2> = [dm_sunk_pt(o, side, long - 0.22, 0.55 + tall * 0.5), dm_sunk_pt(o, side, long - 0.30, 0.75 + tall * 0.8), dm_sunk_pt(o, side, long + 0.05, 1.0 + tall + 0.6), dm_sunk_pt(o, side, 0.0, 1.0 + tall + 0.6)]
+    let body: Vec<V2> = [q for q in lip]
+    for q in nose { body.push(q) }
+    for q in foot { body.push(q) }
+    let mid = dm_sunk_pt(o, side, long * 0.7, 0.3)
+    k.dm_sunk_fill(body, z, dm_sunk_tone(mid.x, mid.y, lift), g)
+    let under: Vec<V2> = [dm_sunk_pt(o, side, 0.0, 0.22)]
+    for i in 2..n - 2 { under.push(lip[i].add(v2(0.0, -0.16 - 0.05 * noise2(f(i) * 0.4, ph, seed)))) }
+    under.push(nose[4]); under.push(nose[5])
+    for q in foot { under.push(q) }
+    k.dm_sunk_fill(under, z + 0.001, dm_sunk_tone(mid.x, mid.y, lift - 0.12), g)
+    let shade: Vec<V2> = [nose[4], nose[5], foot[0], foot[1], foot[2], dm_sunk_pt(o, side, long - 0.8, 1.0 + tall + 0.6), tip.add(v2(side * -0.6, -0.45))]
+    k.dm_sunk_fill(shade, z + 0.002, dm_sunk_tone(mid.x, mid.y, lift - 0.22), g)
+    let top: Vec<V2> = [q for q in rear]
+    top.push(nose[0].lerp(tip, 0.6))
+    for i in 0..n + 1 { top.push(lip[n - i]) }
+    k.dm_sunk_fill(top, z + 0.003, dm_sunk_tone(mid.x, o.y, lift + 0.26), g)
+    k.touch([v3(lip[i].x, lip[i].y, z + 0.006) for i in 5..11], 2.2, 14, 3, 0.55)
+    k.touch([v3(lip[i].x, lip[i].y, z + 0.006) for i in 12..n + 1], 2.4, 14, 3, 0.65)
+    for j in 0..5 {
+        let i = 4 + (d.roll() * 12.0).to_u64()
+        let q = lip[i].add(v2(0.0, -0.01))
+        let l = d.span(0.08, 0.2)
+        k.touch([v3(q.x, q.y, z + 0.006), v3(q.x + d.sway(0.03), q.y - l * 0.5, z + 0.006), v3(q.x + d.sway(0.04), q.y - l, z + 0.006)], 1.6, 9, 0, 0.45)
+    }
+    k.touch([v3(q.x, q.y, z + 0.006) for q in nose], 1.8, 9, 3, 0.5)
+    for j in 0..4 {
+        let a = long * d.span(0.3, 0.75)
+        let b = d.span(0.25, 0.3 + tall)
+        let l = d.span(0.2, 0.45)
+        k.touch([v3(o.x + side * (a + l * f(m) / 3.0), o.y - b - 0.015 * f(m) + d.sway(0.01), z + 0.006) for m in 0..4], 1.6, 9, 3, 0.4)
+    }
+}
+
+fn Kit.dm_sunk_stone(mut k: Kit, c: V2, r: V2, z: f32, lift: f32, g: DmKarst, seed: u32) {
+    let ring = blob2(c.x, c.y, r.x, r.y, 0.18, seed)
+    k.dm_grid(24, 6, g.wash, { u, v =>
+        let q = ring[umin((u * 48.0 + 0.5).to_u64(), 48) % 48].lerp(c, v)
+        v3(q.x, q.y, z)
+    }, { p, _, _, _ => dm_sunk_tone(p.x, p.y, lift + 0.30 * (p.y - c.y) / r.y - 0.06 * (p.x - c.x) / r.x) })
+}
+
+fn Kit.dm_cenote_water(mut k: Kit, g: DmKarst) {
+    let d = dice(606)
+    k.dm_grid(140, 80, g.wash, { u, v => v3(mix(-5.2, 5.2, u), DM_SEA, -5.6 * v - 0.004) }, { p, _, _, _ =>
+        if sqrt(dm_sq2(p.x - DM_PIT_X) + dm_sq2(p.z / DM_DEEPER)) > 5.1 { 0 } else { dm_tone(DM_R_WATER, dm_surface_tone(p)) }
+    })
+    k.look = g.wash
+    for i in 0..200 {
+        let a = d.span(0.02, PI - 0.02)
+        let r = 3.9 * sqrt(d.roll())
+        let p = v3(DM_PIT_X + cos(a) * r, DM_SEA + 0.004 + 0.00005 * f(i), -sin(a) * r * DM_DEEPER - 0.05)
+        let t = dm_surface_tone(p)
+        k.dye = dm_tone(DM_R_WATER, t + if i % 3 == 0 { -0.12 } else { 0.14 })
+        k.dm_dab(p, d.span(0.12, 0.5), d.span(0.02, 0.05))
+    }
+    for i in 0..44 {
+        let p = v3(DM_POOL.x + d.sway(1.3), DM_SEA + 0.018, DM_POOL.z + d.sway(1.1))
+        k.dye = dm_tone(DM_R_WATER, d.span(0.85, 1.0))
+        k.dm_dab(p, d.span(0.06, 0.28), d.span(0.015, 0.035))
+    }
+    for i in 0..10 { k.glint(v3(DM_POOL.x + d.sway(1.8), DM_SEA + 0.03, d.span(-3.0, -0.2)), d.span(0.12, 0.3), 2.2, 1) }
+
+    let sh = dm_shores()
+    let t = dm_basin_table()
+    k.dm_grid(DM_BASIN_N, 40, g.wash, { u, v =>
+        let x = mix(sh.x - 0.1, sh.y + 0.1, u)
+        v3(x, DM_SEA - v * (dm_basin_at(t, sh, clamp_(x, sh.x + 0.05, sh.y - 0.05)) + 0.2), -0.04)
+    }, { p, _, _, _ => dm_tone(DM_R_DEEP, dm_deep_tone(p.x, p.y)) })
+    k.use(g.wash, dm_tone(DM_R_WATER, 0.6))
+    k.flat([v3(sh.x - 0.1, DM_SEA, 0.0), v3(sh.y + 0.1, DM_SEA, 0.0), v3(sh.y + 0.1, DM_SEA, -0.05), v3(sh.x - 0.1, DM_SEA, -0.05)])
+
+    k.dm_grid(160, 16, g.wash, { u, v =>
+        let x = mix(sh.x, sh.y, u)
+        let a = through([v2(-4.2, 0.3), v2(-2.6, 0.7), v2(-1.8, 0.95), v2(-1.2, 1.25), v2(-0.4, 1.40), v2(0.5, 1.45), v2(1.3, 1.35), v2(2.0, 1.15), v2(2.8, 0.9), v2(4.2, 0.4)], x) + 0.05 * noise2(x * 2.5, 0.0, 45)
+        let fl = dm_basin_at(t, sh, x) + 0.15
+        v3(x, DM_SEA - mix(min(a, fl), fl, v), -0.0305)
+    }, { p, _, _, v => dm_sunk_tone(p.x, p.y, 0.14 - 0.12 * v) })
+    for b in dm_beams() {
+        if b.3 < 0.5 { continue }
+        let x = DM_SUN1.x + b.1 + 0.05
+        let l = min(0.8 + 0.6 * b.3, dm_basin_at(t, sh, x + 0.2))
+        for i in 0..3 {
+            let w = b.2 * (0.85 - 0.26 * f(i))
+            let ll = l * (1.0 - 0.2 * f(i))
+            let z = -0.034 + 0.001 * f(i)
+            k.dm_grid(1, 10, g.wash, { u, v => v3(x + 0.2 * ll * v + (u * 2.0 - 1.0) * w * (1.0 - 0.7 * v), DM_SEA - ll * v, z) },
+                { p, _, _, v => dm_tone(DM_R_DEEP, dm_deep_tone(p.x, p.y) + (0.08 + 0.07 * f(i)) * (1.0 - 0.6 * v)) })
+        }
+    }
+    k.dm_sunk_ledge(v2(sh.x - 0.3, DM_SEA - 0.40), 1.0, 2.2, 0.8, 0.08, -0.028, g, 51)
+    k.dm_sunk_ledge(v2(-4.3, DM_SEA - 1.02), 1.0, 3.6, 0.6, 0.0, -0.020, g, 52)
+    k.dm_sunk_ledge(v2(sh.y + 0.3, DM_SEA - 0.72), -1.0, 2.5, 0.8, 0.04, -0.024, g, 53)
+    for q in [(0.55f32, 1.62f32, 0.34f32, 0.22f32), (1.05, 1.68, 0.18, 0.13), (-0.15, 1.62, 0.20, 0.14), (0.15, 1.68, 0.11, 0.08)] {
+        k.dm_sunk_stone(v2(q.0, DM_SEA - q.1), v2(q.2, q.3), -0.012, -0.04, g, d.seed())
+    }
+    k.look = g.wash
+    for i in 0..50 {
+        let x = d.span(sh.x + 0.5, sh.y - 0.5)
+        let y = DM_SEA - 0.05 - 0.6 * power(d.roll(), 1.5)
+        if DM_SEA - y > dm_basin_at(t, sh, x) - 0.1 { continue }
+        k.dye = dm_tone(DM_R_DEEP, dm_deep_tone(x, y) + 0.12)
+        k.dm_dab2(v3(x, y, -0.038), d.span(0.1, 0.35), d.span(0.008, 0.016))
+    }
+    for c in [v2(-2.75, 0.46), v2(-1.35, 1.06), v2(2.5, 0.78), v2(0.95, 1.62)] {
+        for j in 0..6 {
+            let y0 = DM_SEA - c.y
+            let h = min(d.span(0.25, 0.6), c.y - 0.1)
+            let x = c.x + d.sway(0.14)
+            let ph = d.roll() * TAU
+            k.use(g.soft, dm_tone(DM_R_WEED, d.span(0.3, 0.8)))
+            k.sheet(1, 8, { u, v => v3(x + 0.06 * sin(v * 5.0 + ph) * v + (u - 0.5) * 0.07 * sin(PI * (0.1 + 0.88 * v)), y0 + v * h, -0.010 + 0.0005 * f(j)) })
+        }
+    }
+    k.faint_mark([v3(mix(sh.x + 0.02, sh.y - 0.02, f(i) / 40.0), DM_SEA + 0.006 * sin(f(i) * 1.3), 0.03) for i in 0..41], 2.6, 1, 0.85)
+}

@@ -5,6 +5,7 @@ fn Kit.gr_held_kaki(mut k: Kit, p: V3, r: f32, c: u32) {
     k.use(CASK, WALNUT)
     k.rod(p.add(v3(-r * 0.5, r * 1.05, 0.02)), p.add(v3(r * 0.5, r * 1.05, 0.02)), r * 0.14, 4)
 }
+
 fn Kit.gr_held_string(mut k: Kit, top: V3, n: u64, r: f32, sway_: f32, cure: f32) {
     let gap = r * 3.0
     let dir = v3(sway_, -1.0, 0.0).norm()
@@ -12,62 +13,9 @@ fn Kit.gr_held_string(mut k: Kit, top: V3, n: u64, r: f32, sway_: f32, cure: f32
     for i in 0..n { k.gr_held_kaki(top.go(dir, 0.14 + gap * f(i) + r), r, gr_tone(GR_DRIED, cure + 0.12 * sin(f(i) * 2.3 + top.x * 9.0))) }
 }
 
-fn Kit.gr_sorter(mut k: Kit, who: Who, t: f32, place: Xf, h: f32, c: u32, c2: u32) {
-    let y = h * TALL / who.body.tall
-    let u = gr_fract(t)
-    let lift = between_(u, 0.12, 0.88, 0.2)
-    let across = step(0.35, 0.7, u) - step(0.9, 1.0, u)
-    let a = v3(-0.14, y + 0.08, 0.30)
-    let b = v3(0.10, y + 0.08, 0.30)
-    let mid = v3(-0.06, y + 0.30, 0.24)
-    let hand = a.lerp(b, across).lerp(mid, lift * (1.0 - 0.6 * across) * 0.9 + 0.1 * lift)
-    let other = v3(0.16, y + 0.07, 0.27).add(v3(0.03 * sin(t * TAU * 2.0), 0.0, 0.02 * cos(t * TAU * 2.0)))
-    let p = Pose { chest: v3(0.25 * (across - 0.5) * lift - 0.1, 0.16 - 0.08 * lift, 0.0), head: v3(0.2 * (across - 0.5), 0.16 - 0.1 * lift, 0.05 * lift), face: if lift > 0.7 { .Glad } else { .Down }, ..planted(t) }.arms(
-        gr_grab(other, v3(-0.3, -0.4, 0.85), v3(0.0, -1.0, 0.2)),
-        gr_grab(hand, v3(0.3, mix(-0.4, 0.5, lift), 0.8), v3(0.5, mix(-0.8, 0.6, lift), 0.0)))
-    let (q, back) = k.gr_actor(who, p, place)
-    if u > 0.1 && u < 0.86 { k.gr_held_fruit(grip_at(q, 1).add(v3(0.0, 0.035, 0.02)), 0.05, c, false) }
-    k.use(PETAL, c2)
-    k.ball(v3(other.x, y + 0.045, 0.31), v3(0.048, 0.045, 0.048), 10)
-    k.gr_done(back)
-}
-
-fn Kit.gr_peeler(mut k: Kit, who: Who, t: f32, place: Xf, h: f32) {
-    let y = h * TALL / who.body.tall
-    let w = sin(t * TAU * 3.0)
-    let c = v3(0.02, y + 0.17, 0.27)
-    let p = Pose { chest: v3(0.0, 0.12, 0.0), head: v3(0.05 * sin(t * TAU), 0.2, 0.0), face: .Down, ..planted(t) }.arms(
-        gr_grab(c.add(v3(0.05, -0.02, 0.0)), v3(-0.6, 0.3, 0.7), v3(-0.6, 0.6, 0.0)),
-        gr_grab(c.add(v3(-0.09, 0.02 + 0.025 * w, 0.03)), v3(0.7, 0.2, 0.6), v3(0.5, -0.3, -0.6)))
-    let (q, back) = k.gr_actor(who, p, place)
-    let f0 = grip_at(q, 0).add(v3(-0.04, 0.03, 0.01))
-    k.gr_held_kaki(f0, 0.055, GR_DRIED[0])
-    let g = grip_at(q, 1)
-    k.use(CASK, WALNUT)
-    k.rod(g.add(v3(-0.03, -0.01, 0.0)), g.add(v3(0.03, 0.01, 0.0)), 0.01, 5)
-    k.use(STEEL, SILVER)
-    k.rod(g.add(v3(0.03, 0.01, 0.0)), g.add(v3(0.10, 0.03, 0.0)), 0.007, 4)
-    let len = 0.06 + 0.16 * gr_fract(t)
-    k.use(PETAL, PERSIMMON)
-    k.tube([f0.add(v3(0.02 * sin(f(i) * 1.3), -0.03 - len * f(i) / 6.0, 0.05)) for i in 0..7], [0.009], 4)
-    k.gr_done(back)
-}
-
-fn Kit.gr_hanger(mut k: Kit, who: Who, t: f32, place: Xf, top: f32, knead: bool) {
+fn Kit.gr_hanger(mut k: Kit, who: Who, t: f32, place: Xf, top: f32) {
     let s = TALL / who.body.tall
     let hi = top * s
-    if knead {
-        let g = heave(t * 2.0)
-        let c = v3(0.0, 0.98 - 0.12 * heave(t), 0.27)
-        let p = Pose { chest: v3(0.0, 0.02, 0.0), head: v3(0.0, -0.08, 0.04), face: .Calm, ..planted(t) }.arms(
-            gr_hold(c.add(v3(0.075 - 0.02 * g, 0.0, 0.0)), v3(-0.3, 0.5, 0.8), v3(-1.0, 0.0, 0.0), v3(1.0, -0.8, 0.0)),
-            gr_hold(c.add(v3(-0.075 + 0.02 * g, 0.0, 0.0)), v3(0.3, 0.5, 0.8), v3(1.0, 0.0, 0.0), v3(1.0, -0.8, 0.0)))
-        let back = k.gr_actor(who, p, place).1
-        let n = umax(((hi - 0.55) / 0.2).to_u64(), 3)
-        k.gr_held_string(v3(0.0, hi, 0.29), n, 0.066 * s, 0.015 * sin(t * TAU * 2.0), 0.45)
-        k.gr_done(back)
-        return
-    }
     let up = between_(t, 0.1, 0.9, 0.25)
     let hand = v3(-0.03, mix(0.9, min(hi - 0.06, 1.22), up), 0.27)
     let low = v3(0.07, mix(0.62, 0.82, up), 0.28)
@@ -86,7 +34,7 @@ fn Kit.gr_poler(mut k: Kit, who: Who, t: f32, place: Xf, goal_w: V3) {
     let g = heave(t)
     let jig = 0.03 * sin(t * TAU * 4.0) * between_(t, 0.35, 0.65, 0.1)
     let rear = v3(-0.10, 0.62 + 0.05 * g, 0.16)
-    let tipp = goal.add(v3(jig, -0.35 * (1.0 - g), -0.1 * (1.0 - g)))
+    let tipp = goal.add(v3(jig, -0.08 - 0.18 * (1.0 - g), -0.06 * (1.0 - g)))
     let e = tipp.sub(rear).norm()
     let fore = rear.go(e, 0.36)
     let p = Pose { hips: v3(0.0, -0.01, -0.02), chest: v3(0.15, -0.06, 0.0), head: v3(0.0, -0.32, 0.0), foot_l: v3(0.09, ANKLE, 0.12), foot_r: v3(-0.09, ANKLE, -0.12), face: .Glad, ..planted(t) }.arms(
@@ -95,8 +43,8 @@ fn Kit.gr_poler(mut k: Kit, who: Who, t: f32, place: Xf, goal_w: V3) {
     let (q, back) = k.gr_actor(who, p, place)
     let a = grip_at(q, 1)
     let d = tipp.sub(a).norm()
-    k.use(BAMBOO, 0)
-    k.rod(a.go(d, -0.5), tipp, 0.016, 6)
+    k.use(k.stuff(Look { pale: 1.1, rough: 0.0, wash: v3(0.80, 0.64, 0.40), lined: false, ink: 16, edge: 16, line: 0.35, most: 0.1 }), 0)
+    k.rod(a.go(d, -0.5), tipp, 0.026, 8)
     k.use(WICKER, 0)
     k.turned(tipp.x, tipp.y - 0.12, tipp.z, [v2(0.0, 0.0), v2(0.05, 0.02), v2(0.09, 0.14), v2(0.08, 0.14), v2(0.0, 0.08)], 14)
     k.use(STEEL, CHARCOAL)
@@ -120,38 +68,15 @@ fn Kit.gr_porter(mut k: Kit, who: Who, t: f32, place: Xf, rise: f32, run: f32, c
     k.gr_done(back)
 }
 
-fn Kit.gr_tipper(mut k: Kit, who: Who, t: f32, place: Xf, c: u32) {
-    let g = between_(t, 0.15, 0.85, 0.2)
-    let ctr = v3(0.0, mix(0.72, 0.86, g), mix(0.26, 0.32, g))
-    let (l, r) = gr_both(ctr, 0.19, v3(-0.1, mix(0.1, -0.5, g), 1.0), v3(-1.0, 0.2, 0.0))
-    let p = Pose { chest: v3(0.0, 0.05 + 0.15 * g, 0.0), head: v3(0.0, 0.15 * g, 0.0), hips: v3(0.0, -0.02, 0.0), face: .Glad, ..planted(t) }.arms(l, r)
+fn Kit.gr_catcher(mut k: Kit, who: Who, t: f32, place: Xf, c: u32) {
+    let g = between_(t, 0.1, 0.75, 0.2)
+    let ctr = v3(0.0, mix(0.72, 1.02, g), mix(0.27, 0.30, g))
+    let (l, r) = gr_both(ctr, 0.17, v3(-0.1, 0.5, 0.8), v3(-1.0, 0.3, 0.0))
+    let p = Pose { hips: v3(0.0, 0.01 * g, -0.02), chest: v3(0.0, -0.08 * g, 0.0), head: v3(0.1 * sin(t * TAU), mix(0.1, -0.3, g), 0.0), tip: v2(-0.2 * g, -0.2 * g), face: .Glad, ..planted(t) }.arms(l, r)
     let (q, back) = k.gr_actor(who, p, place)
     let m = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
-    let fr = shift(m.x, m.y, m.z + 0.03).then(turn_x(1.0 * g)).then(shift(0.0, -0.09, 0.0))
-    k.gr_held_crate(fr, c, t < 0.6)
-    if t > 0.3 && t < 0.8 {
-        for i in 0..6 {
-            let u = gr_fract((t - 0.3) * 3.0 + f(i) * 0.37)
-            let o = fr.point(v3(-0.1 + 0.04 * f(i), 0.17, 0.13))
-            k.use(PETAL, if i % 3 == 0 { LICHEN } else { c })
-            k.ball(o.add(v3(0.0, -0.32 * u * u, 0.3 * u)), v3(0.045, 0.042, 0.045), 8)
-        }
-    }
-    k.gr_done(back)
-}
-
-fn Kit.gr_stacker(mut k: Kit, who: Who, t: f32, place: Xf, h: f32) {
-    let y = h * TALL / who.body.tall
-    let g = heave(t)
-    let ctr = v3(-0.12, 0.62, 0.26).lerp(v3(0.06, min(y + 0.08, 0.95), 0.34), g).add(v3(0.0, 0.08 * sin(PI * g), 0.0))
-    let (l, r) = gr_both(ctr, 0.17, v3(-0.1, 0.0, 1.0), v3(-1.0, 0.4, 0.0))
-    let p = Pose { chest: v3(mix(-0.3, 0.15, g), mix(0.2, 0.1, g), 0.0), head: v3(mix(-0.15, 0.1, g), 0.12, 0.0), hips: v3(0.0, -0.03 * (1.0 - g), 0.0), face: .Calm, ..planted(t) }.arms(l, r)
-    let (q, back) = k.gr_actor(who, p, place)
-    let m = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
-    let b = k.put(shift(m.x, m.y, m.z + 0.04).then(turn_y(mix(-0.3, 0.15, g))))
-    k.use(PETAL, GR_POMACE[2])
-    k.gr_pillow(V3 {}, v3(0.17, 0.06, 0.15), 1.0)
-    for i in 0..6 { k.use(PETAL, if i % 2 == 0 { GR_APPLES[1] } else { GR_PEARS[1] }); k.ball(v3(-0.12 + 0.05 * f(i), 0.02 * gr_sign(i), 0.148), v3(0.02, 0.012, 0.01), 5) }
-    k.at = b
+    k.hamper(m.x, m.y - 0.1, m.z + 0.03, 0.17, 0.17, false)
+    k.use(PETAL, c)
+    for i in 0..7 { let a = f(i) * 2.4; let d = 0.1 * sqrt(f(i) / 7.0); k.ball(v3(m.x + cos(a) * d, m.y + 0.07 + 0.04 * (1.0 - d * 10.0), m.z + 0.03 + sin(a) * d), v3(0.05, 0.045, 0.05), 8) }
     k.gr_done(back)
 }

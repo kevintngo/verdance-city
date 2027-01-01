@@ -17,8 +17,8 @@ pub fn at_dusk(move room: Room, dim: f32) -> Chart needs { std.tasks.Tasks } {
     let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
     let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
     let spots = look_once(scene.all, scene.tris, room.looks, fr)
-    join_chart(mut spots, room.looks, fr)
-    verge_chart(mut spots, fr)
+    let veil = veil_of(room.shape, spots, room.looks, fr)
+    veil.cut(mut spots, fr)
     let ghosts = guest(room.ghosts)
     let glows = light_all(scene, ghosts, fr, spots, 40)
     let kind = Vec.filled<f32>(glows.len(), 0.0)
@@ -29,7 +29,8 @@ pub fn at_dusk(move room: Room, dim: f32) -> Chart needs { std.tasks.Tasks } {
         let lk = room.looks[s.look.to_u64()]
         let what = lies(s.look, lk)
         kind[i] = what
-        lit[i] = glows[i].plain
+        let climb = step(0.05, 0.6, 1.0 - f(i / fr.w) / f(fr.h))
+        lit[i] = v3(glows[i].plain.x * mix(0.72, 1.1, climb), glows[i].plain.y, 0.0)
         if what >= 0.5 { lit[i] = v3(0.5, 0.5, 0.0); continue }
         if lk.glow > 0.0 {
             let p = fr.at(f(i % fr.w) + 0.5, f(i / fr.w) + 0.5, s.deep)
@@ -134,8 +135,8 @@ pub fn in_weather(name: str, move room: Room, dim: f32) -> Chart needs { std.tas
     let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
     let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
     let spots = look_once(scene.all, scene.tris, room.looks, fr)
-    join_chart(mut spots, room.looks, fr)
-    verge_chart(mut spots, fr)
+    let veil = veil_of(room.shape, spots, room.looks, fr)
+    veil.cut(mut spots, fr)
     let looks = room.looks
     let high = v3(-0.42, 0.84, 0.35).norm()
     let found = Vec.filled<V3>(fr.w * fr.h, V3 {})
@@ -155,7 +156,7 @@ pub fn in_weather(name: str, move room: Room, dim: f32) -> Chart needs { std.tas
             if !warm && s.flat.y > 0.10 && (lk.glow <= 0.0 || lk.daylit) && lk.lay != Lay.Water && s.look != FOAM {
                 let hold = drift_hold(name, p, fr.east / dim)
                 if hold > 0.0 {
-                    let open = scene.open_above(p.go(s.flat, 0.012), 0.45, 14, drift_reach(p), mut d)
+                    let open = scene.open_above(p.go(s.flat, 0.012), 0.45, 14, DRIFT_REACH, mut d)
                     snow = step(0.14, 0.42, s.flat.y) * step(0.30, 0.80, open) * hold
                 }
             }
@@ -163,7 +164,7 @@ pub fn in_weather(name: str, move room: Room, dim: f32) -> Chart needs { std.tas
             for k in 0..6 {
                 let z = mix(min(p.z + 0.05, 0.0), min(max(p.z, 0.0), 0.0), (f(k) + d.roll()) / 6.0)
                 let q = if p.z >= -0.05 { p.go(to, -0.10 - 0.8 * f(k) / 6.0) } else { p.go(to, (z - p.z) / to.z) }
-                air += scene.open_above(q, 0.12, 2, drift_reach(p), mut d) / 6.0
+                air += scene.open_above(q, 0.12, 2, DRIFT_REACH, mut d) / 6.0
             }
             let top: f32 = 0.0
             let face = s.flat.dot(high)
@@ -197,6 +198,8 @@ pub fn in_weather(name: str, move room: Room, dim: f32) -> Chart needs { std.tas
     let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
     for i in 0..fair.len() {
         let edge = max(0.5 + fair[i] / 22.0, 0.15)
+        let k0 = veil.kept(i % fr.w, i / fr.w)
+        if edge > 0.5 && k0 < 0.9 { edge = mix(0.45, edge, step(0.4, 0.9, k0)) }
         if edge < 0.5 && spots[i].deep >= 0.0 && lies(spots[i].look, looks[spots[i].look.to_u64()]) == 0.65 { edge = (edge - 0.36) * 3.5 }
         out[i * 4] = (sat(edge) * 255.0 + 0.5).to_u8()
         out[i * 4 + 1] = (sat(air[i]) * 255.0 + 0.5).to_u8()

@@ -27,83 +27,6 @@ fn Kit.gr_basket(mut k: Kit, p: V3, r: f32, one: u32, two: u32) {
     }
 }
 
-fn Kit.gr_steps(mut k: Kit, h: f32) {
-    k.use(CASK, NUT)
-    for s in [-1.0f32, 1.0] {
-        k.rod(v3(s * 0.34, -0.05, -0.55), v3(s * 0.22, h, -0.08), 0.026, 6)
-        k.rod(v3(s * 0.30, -0.05, 0.55), v3(s * 0.22, h, 0.10), 0.024, 6)
-        k.rod(v3(s * 0.29, h * 0.4, -0.36), v3(s * 0.27, h * 0.4, 0.37), 0.014, 5)
-    }
-    k.rod(v3(-0.28, h * 0.3, 0.41), v3(0.28, h * 0.3, 0.41), 0.016, 5)
-    k.rod(v3(-0.25, h * 0.65, 0.26), v3(0.25, h * 0.65, 0.26), 0.016, 5)
-    for i in 1..4 {
-        let t = f(i) / 4.0
-        let w = mix(0.34, 0.22, t)
-        let z = mix(-0.55, -0.08, t)
-        k.box(-w, h * t - 0.03, z - 0.06, w, h * t, z + 0.06)
-    }
-    k.use(CASK, 0)
-    k.box(-0.25, h - 0.04, -0.13, 0.25, h, 0.15)
-}
-
-fn Kit.gr_cask(mut k: Kit, r: f32, h: f32) {
-    let prof: Vec<V2> = [v2(r * (0.82 + 0.18 * sin(f(i) / 8.0 * PI)), h * f(i) / 8.0) for i in 0..9]
-    k.use(CASK, 0)
-    k.lathe(prof, 20)
-    k.use(GR_HEARTWOOD, NUT)
-    k.lathe([v2(r * 0.82, h), v2(r * 0.76, h - 0.02), v2(0.0, h - 0.02)], 20)
-    k.lathe([v2(0.0, 0.02), v2(r * 0.82, 0.0)], 16)
-    for i in 0..10 { let a = f(i) / 10.0 * TAU; k.faint_mark([v3(cos(a) * q.x * 1.005, q.y, sin(a) * q.x * 1.005) for q in prof], 1.1, 7, 0.6) }
-    k.use(STEEL, CHARCOAL)
-    for t in [0.12f32, 0.3, 0.7, 0.88] { let q = r * (0.82 + 0.18 * sin(t * PI)) + 0.008; k.lathe([v2(q, h * t - 0.02), v2(q, h * t + 0.02)], 20) }
-}
-
-fn Kit.gr_jug(mut k: Kit, p: V3, s: f32, c: u32) {
-    k.use(CHINA, c)
-    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(0.07 * s, 0.0), v2(0.11 * s, 0.08 * s), v2(0.10 * s, 0.16 * s), v2(0.045 * s, 0.22 * s), v2(0.05 * s, 0.27 * s), v2(0.0, 0.26 * s)], 16)
-    k.tube(curve([p.add(v3(0.04, 0.23, 0.0).mul(s)), p.add(v3(0.13, 0.22, 0.0).mul(s)), p.add(v3(0.10, 0.12, 0.0).mul(s))], 4), [0.012 * s], 5)
-}
-
-fn Kit.gr_bucket(mut k: Kit, p: V3, r: f32, fill: u32) {
-    k.use(CASK, 0)
-    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(r * 0.75, 0.0), v2(r, r * 1.5), v2(r * 0.9, r * 1.5), v2(r * 0.85, r * 1.2)], 16)
-    k.use(STEEL, CHARCOAL)
-    k.turned(p.x, p.y + r * 1.1, p.z, [v2(r * 0.95, 0.0), v2(r * 0.97, r * 0.12)], 16)
-    k.tube([p.add(v3(cos(f(i) / 10.0 * PI) * r, r * 1.5 + sin(f(i) / 10.0 * PI) * r * 0.9, 0.0)) for i in 0..11], [0.007], 4)
-    k.use(if fill == 0 { GR_POND } else { PAINTED }, fill)
-    k.turned(p.x, p.y + r * 1.25, p.z, [v2(r * 0.88, 0.0), v2(0.0, 0.0)], 16)
-}
-
-fn Kit.gr_lying_cask(mut k: Kit, c: V3, r: f32, h: f32, turn: f32, tap: bool) {
-    let b = k.put(gr_place(c, turn).then(shift(0.0, 0.0, -h * 0.5)).then(turn_x(PI * 0.5)))
-    let prof: Vec<V2> = [v2(r * (0.82 + 0.18 * sin(f(i) / 6.0 * PI)), h * f(i) / 6.0) for i in 0..7]
-    k.use(GR_STAVE, [0u32, 0, CEDAR, 0, NUT][(k.dice.roll() * 4.99).to_u64()])
-    k.lathe(prof, 18)
-    k.use(GR_IRONW, 0)
-    for t in [0.14f32, 0.32, 0.68, 0.86] { let q = r * (0.82 + 0.18 * sin(t * PI)) + 0.01; k.lathe([v2(q, h * t - 0.022), v2(q, h * t + 0.022)], 18) }
-    k.use(GR_HEARTWOOD, [0u32, ASHWOOD, NUT][(k.dice.roll() * 2.99).to_u64()])
-    k.lathe([v2(r * 0.83, h), v2(r * 0.76, h - 0.025), v2(0.0, h - 0.025)], 18)
-    for j in 0..3 { let x = (f(j) - 1.0) * r * 0.36; let e = sqrt(max(r * r * 0.55 - x * x, 0.0)); k.faint_mark([v3(x, h - 0.02, -e), v3(x, h - 0.02, e)], 1.1, 7, 0.6) }
-    k.at = b
-    if tap {
-        let m = k.put(gr_place(c, turn))
-        k.use(GR_OAKW, 0)
-        k.rod(v3(0.0, -r * 0.45, h * 0.5 - 0.03), v3(0.0, -r * 0.45, h * 0.5 + 0.12), 0.022, 6)
-        k.rod(v3(0.0, -r * 0.45, h * 0.5 + 0.10), v3(0.0, -r * 0.45 - 0.07, h * 0.5 + 0.10), 0.016, 6)
-        k.rod(v3(-0.04, -r * 0.45 + 0.05, h * 0.5 + 0.07), v3(0.04, -r * 0.45 + 0.05, h * 0.5 + 0.07), 0.012, 5)
-        k.at = m
-    }
-}
-
-fn Kit.gr_tub(mut k: Kit, p: V3, r: f32, h: f32, fill: u32) {
-    k.use(GR_STAVE, 0)
-    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(r * 0.86, 0.0), v2(r, h), v2(r * 0.92, h), v2(r * 0.88, h * 0.7)], 20)
-    k.use(GR_IRONW, 0)
-    for t in [0.2f32, 0.75] { let q = r * mix(0.86, 1.0, t) + 0.01; k.turned(p.x, p.y + h * t, p.z, [v2(q, -0.02), v2(q + 0.004, 0.02)], 20) }
-    k.use(GR_RIPE, fill)
-    k.turned(p.x, p.y + h * 0.82, p.z, [v2(r * 0.92, 0.0), v2(0.0, 0.0)], 20)
-}
-
 fn Kit.gr_crop_crate(mut k: Kit, p: V3, turn: f32, crop: u64) {
     let b = k.put(gr_place(p, turn))
     k.gr_crate(0.50, 0.26, 0.36)
@@ -123,50 +46,19 @@ fn Kit.gr_crate_stack(mut k: Kit, p: V3, turn: f32, n: u64, crop: u64) {
     }
 }
 
-fn Kit.gr_fruit_heap(mut k: Kit, c: V3, rx: f32, rz: f32, high: f32, crop: u64, other: u64) {
-    k.use(GR_MASS, gr_crop(crop, 0.99))
-    k.ball(c, v3(rx * 0.9, high * 0.9, rz * 0.9), 12)
-    let n = (rx * rz * 260.0).to_u64() + 8
-    for i in 0..n {
-        let a = f(i) * 2.4
-        let q = sqrt((f(i) + 0.5) / f(n))
-        let y = high * sqrt(max(1.0 - q * q, 0.0))
-        k.gr_crop_fruit(c.add(v3(cos(a) * rx * q, max(y, 0.04), sin(a) * rz * q)), 0.058, if i % 4 == 0 { other } else { crop })
-    }
-}
-
-fn Kit.gr_trestle(mut k: Kit, w: f32, d: f32, h: f32) {
-    k.use(GR_PALEW, 0)
-    k.box(-w * 0.5, h - 0.05, -d * 0.5, w * 0.5, h, d * 0.5)
-    k.use(GR_OAKW, 0)
-    for s in [-1.0f32, 1.0] {
-        let x = s * (w * 0.5 - 0.25)
-        for m in [-1.0f32, 1.0] { k.strut(v3(x, -0.05, m * d * 0.45), v3(x, h - 0.05, m * d * 0.2), 0.06, 0.06) }
-        k.strut(v3(x, h - 0.09, -d * 0.45), v3(x, h - 0.09, d * 0.45), 0.07, 0.06)
-    }
-    k.strut(v3(-w * 0.5 + 0.2, h * 0.4, 0.0), v3(w * 0.5 - 0.2, h * 0.4, 0.0), 0.06, 0.05)
-}
-
-fn Kit.gr_handcart(mut k: Kit, crop: u64) {
-    k.use(GR_OAKW, 0)
-    for s in [-1.0f32, 1.0] {
-        k.cart_wheel(0.0, 0.32, s * 0.42, 0.32, 10)
-        k.strut(v3(-0.6, 0.42, s * 0.3), v3(1.15, 0.50, s * 0.26), 0.05, 0.05)
-        k.strut(v3(0.5, 0.45, s * 0.28), v3(0.55, 0.0, s * 0.28), 0.04, 0.04)
-    }
-    k.use(GR_IRONW, 0)
-    k.rod(v3(0.0, 0.32, -0.45), v3(0.0, 0.32, 0.45), 0.025, 6)
-    k.use(GR_BOARD, 0)
-    k.box(-0.62, 0.42, -0.34, 0.55, 0.47, 0.34)
-    for s in [-1.0f32, 1.0] { k.box(-0.62, 0.47, s * 0.34 - 0.02, 0.55, 0.66, s * 0.34 + 0.02) }
-    k.box(-0.64, 0.47, -0.34, -0.60, 0.66, 0.34)
-    k.box(0.53, 0.47, -0.34, 0.57, 0.66, 0.34)
-    k.gr_fruit_heap(v3(-0.03, 0.60, 0.0), 0.52, 0.28, 0.2, crop, 2)
-}
-
-fn Kit.gr_lean_ladder(mut k: Kit, a: V3, b: V3, side: V3) {
+fn Kit.gr_ladder(mut k: Kit, a: V3, t: V3, over: f32) {
+    let e = t.sub(a)
+    let len = e.len()
+    let d = e.norm()
+    let side = v3(-d.z, 0.0, d.x).norm()
+    let top = t.go(d, over)
     k.use(CASK, NUT)
-    for s in [-1.0f32, 1.0] { k.rod(a.go(side, s * 0.24), b.go(side, s * 0.17), 0.025, 6) }
-    let n = (b.sub(a).len() / 0.28).to_u64()
-    for i in 1..n { let t = f(i) / f(n); let w = mix(0.24, 0.17, t); let p = a.lerp(b, t); k.rod(p.go(side, -w), p.go(side, w), 0.016, 5) }
+    for s in [-1.0f32, 1.0] { k.rod(a.go(side, s * 0.3).add(v3(0.0, -0.05, 0.0)), top.go(side, s * 0.2), 0.036, 6) }
+    let n = ((len + over) / 0.3).to_u64()
+    for i in 1..n {
+        let g = f(i) / f(n)
+        let p = a.lerp(top, g)
+        let w = mix(0.3, 0.2, g)
+        k.rod(p.go(side, -w), p.go(side, w), 0.022, 5)
+    }
 }

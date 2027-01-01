@@ -1,0 +1,264 @@
+namespace town
+
+pub const AS_IS: u8 = 0
+pub const MELTS: u8 = 1
+pub const STANDS_FREE: u8 = 2
+pub const HUSHED: u8 = 3
+
+pub struct Vignette {
+    pub on: bool = false
+    pub edge: Vec<V2> = []
+    pub soft: f32 = 0.5
+    pub melt: f32 = 1.8
+    pub ragged: f32 = 1.0
+    pub earthy: bool = true
+    pub open: bool = false
+    pub focus: V2 = V2 {}
+    pub reach: V2 = V2 { x: 6.0, y: 6.0 }
+    pub hush: f32 = 0.35
+    pub far: f32 = 0.0
+    pub seed: u32 = 1
+    pub empty: Vec<[f32; 4]> = []
+    pub spare: Vec<[f32; 4]> = []
+    pub cropped: bool = false
+}
+
+pub fn vignette(move edge: Vec<V2>, focus: V2, reach: V2) -> Vignette { Vignette { on: true, edge, focus, reach } }
+
+pub fn eased(p: [V2], times: u64) -> Vec<V2> {
+    let cur: Vec<V2> = [q for q in p]
+    for _ in 0..times {
+        let next: Vec<V2> = []
+        for i in 0..cur.len() {
+            let a = cur[i]
+            let b = cur[(i + 1) % cur.len()]
+            next.push(a.lerp(b, 0.25))
+            next.push(a.lerp(b, 0.75))
+        }
+        cur = next
+    }
+    cur
+}
+
+pub fn Room.bound(mut r: Room, x0: f32, y0: f32, x1: f32, y1: f32) {
+    r.left = -x0
+    r.bottom = -y0
+    r.right = x1
+    r.top = y1
+}
+
+pub fn Room.shaped(mut r: Room, move v: Vignette) {
+    let lo = v2(1.0e9, 1.0e9)
+    let hi = v2(-1.0e9, -1.0e9)
+    for q in v.edge { lo = v2(min(lo.x, q.x), min(lo.y, q.y)); hi = v2(max(hi.x, q.x), max(hi.y, q.y)) }
+    r.bound(lo.x - 0.3, lo.y - 0.3, hi.x + 0.3, hi.y + 0.3)
+    v.on = true
+    r.shape = v
+}
+
+fn within(b: [f32; 4], q: V2) -> bool { q.x >= b[0] && q.y >= b[1] && q.x <= b[2] && q.y <= b[3] }
+
+pub fn Vignette.depth_in(v: Vignette, q: V2) -> f32 {
+    let n = v.edge.len()
+    if n < 3 { return 100.0 }
+    let best: f32 = 1.0e9
+    let inside = false
+    let b = v.edge[n - 1]
+    for i in 0..n {
+        let a = v.edge[i]
+        let e = b.sub(a)
+        let w = q.sub(a)
+        let t = sat(w.dot(e) / max(e.dot(e), 0.000001))
+        let c = w.sub(e.mul(t))
+        best = min(best, c.dot(c))
+        if (a.y > q.y) != (b.y > q.y) && q.x < a.x + (q.y - a.y) / (b.y - a.y) * e.x { inside = !inside }
+        b = a
+    }
+    if inside { sqrt(best) } else { -sqrt(best) }
+}
+
+fn Vignette.brushed(v: Vignette, q: V2) -> f32 {
+    let s = v.seed * 17
+    let broad = noise2(q.x * 0.35, q.y * 0.7, 1700 + s)
+    let lobe = noise2(q.x * 1.1, q.y * 2.6, 1703 + s)
+    let sweep_ = noise2(q.x * 0.55 + q.y * 0.12, q.y * 5.5, 1701 + s)
+    let bristle = noise2(q.x * 2.0, q.y * 18.0, 1702 + s)
+    (0.60 * broad + 0.28 * lobe + 0.45 * sweep_ + 0.20 * bristle) * v.ragged
+}
+
+fn Vignette.cover(v: Vignette, q: V2, d: f32, wide: f32) -> f32 {
+    if d <= 0.0 { return 0.0 }
+    let t = d / max(wide, 0.05)
+    if t > 2.2 { return 1.0 }
+    let u = t + v.brushed(q) * 0.72 * sat(t * 2.0)
+    let lip = step(0.18, 0.40, u)
+    let body = step(0.20, 1.30, u)
+    let pool = 0.07 * std.f32.exp(-(u - 0.40) * (u - 0.40) * 80.0)
+    sat(lip * (0.40 + 0.60 * body) + pool * lip)
+}
+
+fn Vignette.quiet_at(v: Vignette, q: V2, back: f32) -> f32 {
+    let r = v2((q.x - v.focus.x) / max(v.reach.x, 0.1), (q.y - v.focus.y) / max(v.reach.y, 0.1)).len()
+    let h = v.hush * step(0.85, 1.9, r + 0.12 * noise2(q.x * 0.5, q.y * 0.5, 1710 + v.seed))
+    if v.far > 0.0 { h = max(h, 0.75 * step(v.far, v.far + 8.0, back)) }
+    h
+}
+
+fn Vignette.holds(v: Vignette, q: V2) -> bool {
+    for b in v.empty { if within(b, q) { return false } }
+    for b in v.spare { if within(b, q) { return true } }
+    if v.open { return true }
+    v.depth_in(q) > v.soft * 0.6
+}
+
+fn earthy_look(lk: Look, s: Spot) -> bool {
+    if lk.glow > 0.0 && !lk.daylit { return false }
+    if s.look == TURF || s.look == TURF_CUT || s.look == SUBSOIL || s.look == GRAVEL || s.look == LAWN || s.look == EARTH || s.look == FARAWAY { return true }
+    if lk.lay == Lay.Strata { return true }
+    s.flat.y > 0.75 && (lk.lay == Lay.Soil || lk.lay == Lay.Water || lk.lay == Lay.Flags || lk.lay == Lay.Cobble || s.look == PAVERS || s.look == DEEPWATER || s.look == SHALLOWS)
+}
+
+struct Veil { w: u64, h: u64, keep: Vec<f32>, ink: Vec<f32>, hush: Vec<f32>, folk: Vec<bool> }
+
+fn veil_of(v: Vignette, spots: [Spot], looks: [Look], fr: Frame) -> Veil needs { std.tasks.Tasks } {
+    if !v.on { return Veil { w: 0, h: 0, keep: [], ink: [], hush: [], folk: [] } }
+    let w = fr.w / 2
+    let h = fr.h / 2
+    let most = max(v.soft, v.melt) * 2.3
+    let coarse: u64 = 4
+    let cw = w / coarse + 2
+    let ch = h / coarse + 2
+    let field = Vec.filled<f32>(cw * ch, 0.0)
+    std.tasks.par_for_chunks_mut(mut field, cw, { y, mut row =>
+        for x in 0..cw { let q = fr.front(f(x * coarse * 2), f(y * coarse * 2)); row[x] = v.depth_in(v2(q.x, q.y)) }
+    })
+    let both = Vec.filled<V3>(w * h, V3 {})
+    std.tasks.par_for_chunks_mut(mut both, w * 4, { b, mut run =>
+        for i in 0..run.len() {
+            let x = i % w
+            let y = b * 4 + i / w
+            let u = (f(x) + 0.5) / f(coarse)
+            let t = (f(y) + 0.5) / f(coarse)
+            let iu = u.to_u64()
+            let it = t.to_u64()
+            let at = it * cw + iu
+            let d = mix(mix(field[at], field[at + 1], u - f(iu)), mix(field[at + cw], field[at + cw + 1], u - f(iu)), t - f(it))
+            let p = fr.front(f(x * 2) + 1.0, f(y * 2) + 1.0)
+            let q = v2(p.x, p.y)
+            let s = spots[y * 2 * fr.w + x * 2]
+            if s.deep < 0.0 {
+                for o in [1u64, fr.w, fr.w + 1] { let o2 = spots[y * 2 * fr.w + x * 2 + o]; if o2.deep >= 0.0 { s = o2; break } }
+            }
+            let rim = min(min(f(x), f(w - 1 - x)), min(f(y), f(h - 1 - y))) * 2.0 / fr.ppm
+            let guard = if v.cropped { 1.0 } else { step(0.02, 0.25, rim) }
+            if s.deep < 0.0 {
+                let k = if v.open || d > most { 1.0 } else { v.cover(q, d, v.soft) }
+                run[i] = v3(k * guard, v.quiet_at(q, 0.0), -1.0)
+                continue
+            }
+            let back = s.deep - 100.0
+            if s.folk { run[i] = v3(1.0, 0.0, 1.0); continue }
+            let tag = s.tag
+            if tag == AS_IS && v.earthy && !v.open && earthy_look(looks[s.look.to_u64()], s) { tag = MELTS }
+            if tag == AS_IS && v.open { tag = STANDS_FREE }
+            let k: f32 = 1.0
+            if tag != STANDS_FREE && d <= most { k = v.cover(q, d, if tag == MELTS { v.melt } else { v.soft }) }
+            let hush = v.quiet_at(q, back)
+            if tag == HUSHED { hush = max(hush, 0.7) }
+            run[i] = v3(k * guard, hush, 0.0)
+        }
+    })
+    let hush = softened([q.y for q in both], w, h, umax((fr.ppm * 0.06).to_u64(), 1))
+    let keep = [q.x for q in both]
+    let ink = spread_keep(keep, [q.z > -0.5 for q in both], w, h, 4)
+    Veil { w, h, keep, ink, hush, folk: [q.z > 0.5 for q in both] }
+}
+
+fn spread_keep(keep: [f32], solid: [bool], w: u64, h: u64, r: u64) -> Vec<f32> needs { std.tasks.Tasks } {
+    let across = Vec.filled<f32>(w * h, -1.0)
+    std.tasks.par_for_chunks_mut(mut across, w, { y, mut row =>
+        for x in 0..w {
+            if solid[y * w + x] { row[x] = keep[y * w + x]; continue }
+            let best: f32 = -1.0
+            for q in x - umin(x, r)..umin(x + r + 1, w) { if solid[y * w + q] { best = max(best, keep[y * w + q]) } }
+            row[x] = best
+        }
+    })
+    let out = Vec.filled<f32>(w * h, 0.0)
+    std.tasks.par_for_chunks_mut(mut out, w, { y, mut row =>
+        for x in 0..w {
+            if solid[y * w + x] { row[x] = keep[y * w + x]; continue }
+            let best: f32 = -1.0
+            for q in y - umin(y, r)..umin(y + r + 1, h) { best = max(best, across[q * w + x]) }
+            row[x] = if best < 0.0 { keep[y * w + x] } else { best }
+        }
+    })
+    out
+}
+
+fn Veil.cell_at(m: Veil, x: f32, y: f32) -> u64 {
+    umin((max(y, 0.0) * 0.5).to_u64(), m.h - 1) * m.w + umin((max(x, 0.0) * 0.5).to_u64(), m.w - 1)
+}
+
+fn Veil.cut(m: Veil, mut spots: Vec<Spot>, fr: Frame) {
+    if m.w == 0 { return }
+    for y in 0..fr.h { for x in 0..fr.w {
+        if m.keep[umin(y / 2, m.h - 1) * m.w + umin(x / 2, m.w - 1)] <= 0.004 { spots[y * fr.w + x].deep = -1.0 }
+    } }
+}
+
+fn Veil.wash(m: Veil, mut wash: Wash) needs { std.tasks.Tasks } {
+    if m.w == 0 { return }
+    std.tasks.par_for_chunks_mut(mut wash.d, 8192, { b, mut run =>
+        for i in 0..run.len() {
+            let at = b * 8192 + i
+            let h = if m.folk[at] { 0.0 } else { m.hush[at] }
+            let c = run[i]
+            if h > 0.0 { c = calm(c, 1.0 - 0.40 * h).mul(1.0 - 0.35 * h) }
+            run[i] = c.mul(m.keep[at])
+        }
+    })
+}
+
+fn Veil.tone(m: Veil, mut tone: Vec<f32>, fr: Frame) needs { std.tasks.Tasks } {
+    if m.w == 0 { return }
+    std.tasks.par_for_chunks_mut(mut tone, fr.w * 8, { b, mut run =>
+        for i in 0..run.len() {
+            let at = umin((b * 8 + i / fr.w) / 2, m.h - 1) * m.w + umin(i % fr.w / 2, m.w - 1)
+            if m.folk[at] { continue }
+            run[i] = run[i] * (1.0 - 0.75 * m.hush[at]) * step(0.35, 0.95, m.keep[at])
+        }
+    })
+}
+
+fn Veil.thin(m: Veil, move d: Drawing, give: f32) -> Drawing {
+    if m.w == 0 { return d }
+    let out = Drawing.new()
+    let run: Vec<Dab> = []
+    for n in 0..d.strokes.len() {
+        let s = d.strokes[n]
+        let from = s.from.to_u64()
+        let to = from + s.count.to_u64()
+        let mid = d.dabs[(from + to) / 2]
+        let c = m.cell_at(mid.x, mid.y)
+        let h = if m.folk[c] { 0.0 } else { m.hush[c] }
+        let luck = unit(hash(n.to_u32() * 7 + 3))
+        if h > 0.0 && luck < h * give * 0.6 { continue }
+        let gate = 0.30 + 0.35 * unit(hash(n.to_u32() + 91))
+        let weight = 1.0 - 0.45 * h * give
+        run.clear()
+        for i in from..to {
+            let p = d.dabs[i]
+            let k = m.ink[m.cell_at(p.x, p.y)]
+            if k < gate { out.stroke(run, s.ink, s.strong * (1.0 - 0.4 * h * give), s.when); run.clear(); continue }
+            run.push(Dab { w: p.w * weight * mix(0.35, 1.0, step(gate, 1.0, k)), ..p })
+        }
+        out.stroke(run, s.ink, s.strong * (1.0 - 0.4 * h * give), s.when)
+    }
+    out
+}
+
+fn Veil.kept(m: Veil, x: u64, y: u64) -> f32 {
+    if m.w == 0 { return 1.0 }
+    m.keep[umin(y / 2, m.h - 1) * m.w + umin(x / 2, m.w - 1)]
+}

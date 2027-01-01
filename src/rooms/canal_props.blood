@@ -1,0 +1,41 @@
+namespace town
+
+fn Kit.cn_drape(mut k: Kit, x: f32, y: f32, z: f32, w: f32, long: f32, one: u32, two: u32) {
+    for s in [-1.0f32, 1.0] {
+        let l = if s > 0.0 { long } else { long * 0.7 }
+        k.cloth(6, 10, 1.0, 0, { _, v => (FABRIC, if (v * 5.0).to_u64() % 2 == 0 { one } else { two }) }, { u, v =>
+            v3(x + (u - 0.5) * w * (1.0 + 0.08 * v), y + 0.035 - l * v, z + s * (0.04 + 0.02 * v) + 0.012 * sin(u * 13.0) * v)
+        })
+    }
+    k.use(FABRIC, one)
+    k.rod(v3(x - w * 0.5, y + 0.01, z), v3(x + w * 0.5, y + 0.01, z), 0.045, 8)
+}
+
+fn Kit.cn_kitbag(mut k: Kit, p: V3, c: u32) {
+    k.hamper(p.x, p.y, p.z, 0.14, 0.2, true)
+    k.use(FABRIC, c)
+    k.ball(p.add(v3(0.0, 0.19, 0.0)), v3(0.12, 0.06, 0.12), 10)
+    k.use(LEATHER, NUT)
+    for s in [0.0f32, 0.11] { k.ball(p.add(v3(0.26 + s, 0.015, 0.08 + s * 0.3)), v3(0.045, 0.015, 0.11), 8) }
+}
+
+fn Kit.cn_ladder(mut k: Kit, x: f32, y: f32, z: f32) {
+    k.use(CN_PAINT, WHITE)
+    for s in [-0.22f32, 0.22] {
+        k.tube(curve([v3(x + s, -0.3, z + 0.12), v3(x + s, y + 0.2, z + 0.12), v3(x + s, y + 0.42, z + 0.0), v3(x + s, y + 0.38, z - 0.18), v3(x + s, y, z - 0.22)], 4), [0.025], 6)
+    }
+    for i in 0..2 { let h = y - 0.14 - 0.2 * f(i); k.box(x - 0.22, h - 0.015, z + 0.07, x + 0.22, h + 0.015, z + 0.17) }
+}
+
+fn Kit.cn_pool_ladder(mut k: Kit, i: u64, s: f32) {
+    let p = cn_wet(i, s, 1.0)
+    let e = cn_wet(i, s + 0.02, 1.0).sub(cn_wet(i, s - 0.02, 1.0))
+    let b = k.put(stand_at(p.x, p.y, p.z + 0.02, std.f32.atan2(-e.z, e.x)))
+    k.cn_ladder(0.0, CN_QUAY, 0.02)
+    k.at = b
+}
+
+fn Kit.cn_fittings(mut k: Kit) {
+    k.cn_pool_ladder(1, 0.55)
+    k.cn_pool_ladder(2, 0.87)
+}

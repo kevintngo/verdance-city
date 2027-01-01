@@ -34,15 +34,15 @@ fn Kit.cm_sheaf_inlay(mut k: Kit, look_: u32, c: V2, s: f32, z: f32, stem: u32, 
     k.cm_rect(c.x - 0.075 * s, c.y - 0.035 * s, c.x + 0.075 * s, c.y + 0.035 * s, z + 0.012)
 }
 
-fn cm_mirror(p: V2, s: f32) -> V2 { v2(CM_CX + s * p.x, p.y) }
+fn cm_mirror(p: V2, s: f32) -> V2 { v2(s * p.x, p.y) }
 
-fn cm_field_top() -> f32 { cm_apex() + 0.62 }
-fn cm_field_half() -> f32 { CM_HW + 0.24 }
+fn cm_field_top() -> f32 { cm_apex() + 0.72 }
+fn cm_field_half() -> f32 { CM_HW + CM_BAND }
 
 fn cm_in_spandrel(p: V2, margin: f32) -> bool {
-    if p.x > cm_field_half() - margin || p.y > cm_field_top() - margin || p.x < margin * 0.5 { return false }
+    if p.x > cm_field_half() - margin || p.y > cm_field_top() - margin || p.x < margin * 0.5 || p.y < CM_SPRING + margin { return false }
     let r = CM_HW * CM_SHARP
-    p.sub(v2(CM_HW - r, CM_SPRING)).len() > r + 0.25 + margin
+    p.sub(v2(CM_HW - r, CM_SPRING)).len() > r + CM_BAND + 0.26 + margin
 }
 
 fn cm_beside_arch(t: f32, grow: f32) -> V2 { let q = cm_arch(CM_HW, CM_SHARP, t, grow); v2(q.x, CM_SPRING + q.y) }
@@ -68,8 +68,8 @@ fn Kit.cm_braid(mut k: Kit, s: f32, t0: f32, t1: f32, n: u64, z: f32) {
     for i in 0..n {
         let t = t0 + dt * f(i)
         for side in [-1.0f32, 1.0] {
-            k.dye = if i % 3 == 0 { CM_IVORY } else { CM_SAFFRON }
-            k.cm_petal(cm_mirror(cm_beside_arch(t, 0.355), s), cm_mirror(cm_beside_arch(t + dt * 1.5, 0.355 + side * 0.09), s), 0.03, z + 0.001 * f(i % 2))
+            k.dye = if i % 2 == 0 { CM_IVORY } else { CM_SAFFRON }
+            k.cm_petal(cm_mirror(cm_beside_arch(t, CM_BAND + 0.12), s), cm_mirror(cm_beside_arch(t + dt * 1.5, CM_BAND + 0.12 + side * 0.09), s), 0.03, z + 0.001 * f(i % 2))
         }
     }
 }

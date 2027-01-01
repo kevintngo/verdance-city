@@ -28,17 +28,13 @@ pub fn city_paints(mut paints: Vec<V3>) {
 }
 
 pub const SOLAR: u32 = 108
-pub const CEMENT: u32 = 110
 pub const CEMENT_PLAIN: u32 = 111
 pub const GLULAM: u32 = 113
 pub const GLULAM_UP: u32 = 114
 pub const SIDING: u32 = 115
-pub const CLAPBOARD: u32 = 116
 pub const SLATS: u32 = 117
 pub const STEEL: u32 = 118
 pub const ENAMEL: u32 = 119
-pub const CORRUGATED: u32 = 120
-pub const GLAZING: u32 = 121
 pub const WINDOWGLASS: u32 = 122
 pub const TURF: u32 = 123
 pub const TURF_CUT: u32 = 124
@@ -51,19 +47,13 @@ pub const CASCADE: u32 = 130
 pub const DEEPWATER: u32 = 131
 pub const SHALLOWS: u32 = 132
 pub const SCREEN: u32 = 133
-pub const GROWLIGHT: u32 = 134
-pub const BIOGLOW: u32 = 135
-pub const HONEYCOMB: u32 = 138
 pub const HERRINGBONE: u32 = 139
 pub const BAMBOO: u32 = 140
 pub const CANVAS: u32 = 141
 pub const RUBBER: u32 = 142
-pub const CUTAWAY: u32 = 143
 pub const PAVERS: u32 = 144
-pub const THATCH: u32 = 145
 pub const FARAWAY: u32 = 146
 pub const SUBSOIL: u32 = 148
-pub const BRICKWORK: u32 = 149
 pub const VERDIGRIS_ROOF: u32 = 151
 
 pub fn city_looks(mut looks: Vec<Look>) {

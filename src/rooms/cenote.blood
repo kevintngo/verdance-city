@@ -1,0 +1,89 @@
+namespace town
+
+fn dm_cenote_edge() -> Vec<V2> {
+    eased([v2(-3.0, 0.0), v2(3.0, 0.0), v2(4.4, -2.1), v2(5.9, -3.2), v2(7.2, -4.0), v2(7.2, -4.9), v2(6.8, -6.0), v2(6.5, -7.3), v2(6.4, -8.9), v2(5.7, -10.6), v2(4.3, -11.8), v2(2.4, -12.45), v2(0.4, -12.7),
+        v2(-1.8, -12.45), v2(-3.8, -11.85), v2(-5.5, -10.7), v2(-6.3, -8.9), v2(-6.5, -7.3), v2(-6.9, -5.9), v2(-7.4, -4.8), v2(-7.4, -3.9), v2(-6.1, -3.1), v2(-4.7, -2.1)], 2)
+}
+
+fn Kit.dm_crown_green(mut k: Kit, g: DmKarst) {
+    let d = dice(2718)
+    let from = k.tris.len()
+    for q in [(-3.05f32, 0.48f32, -0.6f32), (-3.55, 0.32, -0.45), (-2.6, 0.24, -0.9), (-3.3, 0.32, -1.3)] {
+        let y = dm_top(q.0)
+        k.foliage(v3(q.0, y + q.1 * 0.35, q.2), v3(q.1 * 1.4, q.1 * 0.85, q.1), DM_GREENS, 0.14)
+    }
+    for q in [(0.75f32, 0.16f32, 0.42f32), (1.05, 0.22, 0.5), (2.2, 0.18, 0.55), (2.5, 0.14, 0.45), (1.9, 0.26, 0.4)] {
+        let p = dm_cap(q.0, q.1)
+        let r = q.2
+        k.foliage(p.add(v3(0.0, r * 0.3, 0.0)), v3(r * 1.4, r * 0.8, r), if r > 0.45 { DM_GREENS } else { DM_SHADE }, 0.16)
+    }
+    for a in [0.3f32, 1.2, 1.75, 2.6, 2.95] {
+        let p = dm_wall(a, DM_LIP, -0.10)
+        k.fern_crown(p, d.span(0.42, 0.6), 7, 0.9, d.seed())
+    }
+    for x in [-3.4f32, -3.1, -2.95, -2.65] { k.dm_vine(v3(x, dm_top(x), 0.05), d.span(0.5, 1.2), 0.15, d.sway(0.08), d.seed()) }
+    k.dm_regreen(from)
+    let tufts = k.since()
+    for x in [-5.6f32, -5.3, -4.6, -4.4, 3.6, 3.75, 4.7, 5.0, 5.5] {
+        let y = dm_top(x)
+        for j in 0..7 { k.dm_grass(v3(x + d.sway(0.12), y - 0.03, -0.05 - d.span(0.0, 0.2)), v3(d.sway(0.6), 1.0, 0.1), d.span(0.14, 0.28), 0.045, 0.3, d.pick([DM_GRASS, DM_GRASS2, DM_LEAF1, DM_LEAF2])) }
+    }
+    k.tag(tufts, MELTS)
+    for q in [(-2.55f32, 0.14f32, -0.25f32), (2.75, 0.12, -1.1)] {
+        k.use(g.outer2, 0)
+        k.dm_lump(v3(q.0, dm_top(q.0) + q.1 * 0.2, q.2), v3(q.1 * 1.4, q.1, q.1), d.seed())
+    }
+}
+
+pub fn cenote() -> Room {
+    let k = city_kit("cenote", 211)
+    let g = k.dm_karst()
+    let from = k.since()
+    k.dm_rock_face(g)
+    k.dm_cap_build(g)
+    k.tag(from, MELTS)
+    k.dm_grid(300, 220, g.wash, { u, v => dm_pit_at(u * PI, dm_row(v)) }, { p, n, u, v => dm_wall_tone(p, n, u * PI, dm_row(v)) })
+    k.dm_cenote_water(g)
+    k.dm_cenote_dress(g)
+    k.dm_well(g)
+    k.dm_crown_green(g)
+
+    let fronts: Vec<Front> = [Front { y0: -16.0, y1: 4.0, eye: DM_LOW_EYE, ..under_front(DM_LOW_EYE.y, DM_LOW_EYE.z, v3(1.0, 0.95, 0.95)) }]
+    let room = city_room(k, "cenote", 2.0, fronts)
+    dm_paints(mut room.paints)
+    room.day.buried.push([-6.0, -13.0, 6.0, -4.6])
+    room.graded(v3(1.04, 0.96, 0.96), 1.06, 1.02)
+    let v = vignette(dm_cenote_edge(), v2(0.0, -6.8), v2(6.2, 6.4))
+    v.open = true
+    v.melt = 1.6
+    v.hush = 0.3
+    room.shaped(v)
+    room.bound(-7.6, -12.9, 7.6, -1.2)
+    room
+}
+
+pub fn cenote_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i >= DM_ACTOR.to_u64() && i < 200 {
+        let n = i - DM_ACTOR.to_u64()
+        k.dm_bather(stage.folk[n], dm_bathers()[n], t)
+        return
+    }
+    match i {
+        DM_SHAFTS => k.dm_shafts(t)
+        DM_RIPPLES => k.dm_drips(t)
+        DM_WELL => k.dm_well_run(t)
+        _ => {}
+    }
+}
+
+pub fn cenote_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(211)
+    s.dm_below()
+    s
+}
+
+pub fn cenote_cover(p: V3) -> f32 {
+    if p.z < -0.1 && p.y < DM_LIP - 0.9 && p.y > DM_BED && abs(p.x - dm_pit_c(p.y)) < dm_pit_r(p.y) + 0.6 { return -1.0 }
+    if p.z < -0.1 && p.y <= DM_LIP - 0.1 && p.y >= DM_LIP - 0.9 && abs(p.x - DM_GAP_X) < 1.5 { return 0.0 }
+    1.0
+}

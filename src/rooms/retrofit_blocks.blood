@@ -1,0 +1,98 @@
+namespace town
+
+fn Kit.rf_low_block(mut k: Kit, m: RfLooks) {
+    let b = rf_low()
+    let w0: [f32; 4] = [b.x0 + 0.5, 0.9, b.x0 + 2.5, 2.3]
+    let w1: [f32; 4] = [b.x0 + 3.0, 0.3, b.x1 - 0.35, 2.6]
+    let holes: Vec<[f32; 4]> = [w0, w1]
+    k.rf_tube_box(b, m.warm, m.flank, holes)
+    k.rf_win(m, b, w0, 2, 0)
+    k.rf_brow(w0, b.zf, ASHWOOD)
+    k.rf_trellis(m, w1[0], w1[1], w1[2], w1[3], b.inner(), GINKGO)
+    k.rf_joints(b.x0 + 0.1, 0.1, b.x0 + 2.85, 0.78, b.zf, 1.4, 0.7)
+    k.use(m.cool, 0); k.box(b.x0 + 0.1, -0.5, b.zb + 0.1, b.x1 - 0.1, 0.02, b.zf - 0.1)
+}
+
+fn Kit.rf_link_block(mut k: Kit, m: RfLooks) {
+    let b = rf_link()
+    k.use(m.board, 0); k.box(b.x0 - 0.05, -0.5, b.zb, b.x1 + 0.05, b.y1, b.zf)
+    let d0 = b.x0 + 1.5
+    let d1 = d0 + 1.15
+    k.use(m.concrete, 0); k.box(d0 - 0.14, -0.2, b.zf, d1 + 0.14, 2.4, b.zf + 0.1)
+    k.use(SLATS, DENIM); k.box(d0, 0.1, b.zf + 0.1, d1, 2.25, b.zf + 0.13)
+    k.use(m.glass2, 0); k.rf_rect(d0 + 0.66, 0.9, d0 + 0.96, 2.05, b.zf + 0.135)
+    k.use(STEEL, SILVER); k.box(d0 + 0.14, 0.95, b.zf + 0.13, d0 + 0.18, 1.4, b.zf + 0.19)
+    k.use(m.concrete, 0); k.box(d0 - 0.25, -0.2, b.zf, d1 + 0.25, 0.1, b.zf + 0.5)
+    k.rf_slats(m, b.x0 + 0.2, 0.2, d0 - 0.35, 2.6, b.zf, CEDAR)
+    k.rf_fill(v3(d0, 2.0, b.zf + 1.8), 2.2, 4.5)
+}
+
+fn Kit.rf_shop_block(mut k: Kit, m: RfLooks) {
+    let b = rf_base()
+    let r = rf_makers()
+    k.use(m.concrete, 0)
+    let lean_ = k.at
+    k.at = Xf {}
+    let drift = -RF_SKEW * -b.zb
+    k.box(b.x0, -0.5, b.zb, r.x - 0.06, b.y1, -0.2)
+    k.box(r.x + r.w + 0.06, -0.5, b.zb, r.x + r.w + 0.2, b.y1, -0.2)
+    k.box(r.x - 0.07, r.y + r.h + 0.06, b.zb, r.x + r.w + 0.07, b.y1, -0.2)
+    k.box(r.x - 0.07, -0.5, b.zb, r.x + r.w + 0.07, r.y - 0.1, -0.2)
+    k.box(r.x - 0.07, r.y - 0.1, b.zb, r.x + r.w + 0.07, r.y + r.h + 0.07, -RF_DEEP - 0.7)
+    k.at = lean_
+    k.box(b.x1 - 0.08, -0.5, b.zb, b.x1, b.y1, -0.2)
+    k.box(r.x + r.w + 0.1 - drift, r.y + r.h + 0.07, b.zb, b.x1 - 0.01, b.y1 - 0.005, -0.2)
+    let hole: Vec<Vec<V2>> = [rect2(r.x, r.y, r.x + r.w, r.y + r.h)]
+    k.plate(rect2(b.x0, -0.5, b.x1, b.y1), hole, -0.21, 0.0)
+    k.rf_flank(b, m.flank)
+    let top = r.y + r.h
+    k.at = Xf {}
+    let cx = r.x + 1.95
+    k.use(ENAMEL, RF_COBALT); k.box(cx - 0.55, top - 0.36, -0.3, cx + 0.55, top - 0.08, -0.27)
+    k.use(ENAMEL, RF_CHALK); k.rf_word("REPAIR", cx, top - 0.22, -0.265, 0.13, 0.028)
+    for s in [-0.4f32, 0.4] { k.mark([v3(cx + s, top, -0.28), v3(cx + s, top - 0.08, -0.28)], 1.3, 0) }
+    k.use(m.concrete, 0); k.box(r.x - 0.1, -0.3, -0.05, r.x + r.w + 0.1, r.y - 0.005, 0.35)
+    k.at = lean_
+}
+
+fn Kit.rf_mid_block(mut k: Kit, m: RfLooks) {
+    let b = rf_mid()
+    let z = b.inner()
+    let w0: [f32; 4] = [b.x0 + 0.3, b.y0 + 0.3, b.x0 + 2.9, b.y1 - 0.3]
+    let w1: [f32; 4] = [b.x0 + 3.5, b.y0 + 0.85, b.x0 + 4.5, b.y1 - 0.5]
+    let w2: [f32; 4] = [b.x0 + 4.9, b.y0 + 0.85, b.x1 - 0.4, b.y1 - 0.5]
+    let holes: Vec<[f32; 4]> = [w0, w1, w2]
+    k.rf_tube_box(b, m.concrete, m.flank, holes)
+    k.rf_bay(m, w0[0], w0[0] + 1.75, w0[1], w0[3], z, 2, 1, OCHRE)
+    k.rf_slats(m, w0[0] + 1.75, w0[1], w0[2], w0[3], z, ASHWOOD)
+    k.rf_win(m, b, w1, 1, 3)
+    k.rf_win(m, b, w2, 1, 0)
+    k.rf_joints(b.x0 + 3.1, b.y0 + 0.08, b.x1 - 0.1, b.y0 + 0.72, b.zf, 1.5, 0.7)
+}
+
+fn Kit.rf_high_block(mut k: Kit, m: RfLooks) {
+    let b = rf_high()
+    let w1: [f32; 4] = [b.x1 - 1.45, b.y0 + 0.05, b.x1 - 0.5, b.y0 + 1.75]
+    let holes: Vec<[f32; 4]> = [w1]
+    k.rf_tube_box(b, m.cool, m.flank2, holes)
+    k.rf_trellis(m, w1[0], w1[1], w1[2], w1[3], b.inner(), 0)
+    k.rf_joints(b.x0 + 0.1, b.y0 + 0.1, w1[0] - 0.2, b.y1 - 0.1, b.zf, 0.9, 0.9)
+}
+
+fn rf_mural_box() -> [f32; 4] { let b = rf_tower(); [b.x0 + 0.34, b.y0 + 0.55, b.x1 - 0.34, b.y1 - 0.6] }
+
+fn Kit.rf_tower_block(mut k: Kit, m: RfLooks) {
+    let b = rf_tower()
+    k.use(m.warm, 0)
+    k.box(b.x0, b.y0, b.zb, b.x1, b.y1, b.zf)
+    k.rf_flank(b, m.flank)
+    let q = rf_mural_box()
+    k.rf_big_mural(m, q[0], q[1], q[2], q[3], b.zf + 0.006)
+    k.use(m.concrete, 0)
+    k.box(b.x0 - 0.1, b.y1 - 0.32, b.zb - 0.1, b.x1 + 0.1, b.y1 + 0.1, b.zf + 0.12)
+    k.box(b.x0 - 0.06, b.y0, b.zb - 0.05, b.x1 + 0.06, b.y0 + 0.28, b.zf + 0.1)
+    let base = rf_base()
+    k.use(m.cool, 0)
+    for z in [-0.6f32, -3.0] { k.prism([v2(base.x1 - 0.05, b.y0 - 1.1), v2(b.x1 - 0.15, b.y0 - 0.05), v2(b.x1 - 0.15, b.y0 + 0.02), v2(base.x1 - 0.05, b.y0 + 0.02)], z - 0.15, z + 0.15) }
+    k.rf_wear(b.x0 + 0.2, b.y1 - 0.62, b.x1 - 0.2, b.y1 - 0.34, b.zf + 0.004, 6)
+}

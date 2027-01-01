@@ -18,7 +18,8 @@ fn Kit.sw_reeds(mut k: Kit, x: f32, y: f32, z: f32, r: f32, tall: f32) {
             k.tube([a, a.lerp(b, 0.1), a.lerp(b, 0.9), b], [0.012, 0.028, 0.028, 0.012], 7)
         } else if i % 9 == 4 {
             let tip = p.add(v3(lean, h * 1.15, 0.0))
-            k.mark([p, p.lerp(tip, 0.5), tip], 1.6, 19)
+            k.use(BLADE, KHAKI)
+            k.rod(p, tip, 0.007, 4)
             k.use(STRAW, KHAKI)
             for j in 0..4 { k.leaf(tip.add(v3(0.0, -0.04 * f(j), 0.0)), v3(0.5 + 0.2 * f(j), -0.3 - 0.2 * f(j), 0.2).norm(), v3(0.0, 0.3, 1.0), 0.16, 0.05) }
         } else {
@@ -38,98 +39,9 @@ fn Kit.sw_iris(mut k: Kit, x: f32, y: f32, z: f32, color: u32) {
     }
     for i in 0..3 {
         let tip = v3(x + (f(i) - 1.0) * 0.12, y + k.dice.span(0.5, 0.7), z + 0.05)
-        k.mark([v3(x, y, z), tip], 1.8, 6)
+        k.use(BLADE, JADE)
+        k.rod(v3(x, y, z), tip, 0.008, 4)
         k.bloom(tip, v3(0.0, 0.5, 1.0).norm(), 0.15, color, if color == MUSTARD { RUST } else { MUSTARD }, 6)
-    }
-}
-
-const SW_CRESS: [u32; 5] = [SUNLEAF, LICHEN, ALGAE, CLOVER, FERN]
-
-fn Kit.sw_cress(mut k: Kit, x: f32, y: f32, z: f32, rx: f32, rz: f32) {
-    let n = umax((rx * rz * 1300.0).to_u64(), 10)
-    k.use(CANOPY_SOFT, CLOVER)
-    k.ball(v3(x, y, z), v3(rx * 0.85, 0.09, rz * 0.85), 10)
-    for i in 0..n {
-        let a = k.dice.roll() * TAU
-        let d = sqrt(k.dice.roll())
-        let h = (0.06 + 0.13 * (1.0 - d * d)) * k.dice.span(0.6, 1.2)
-        let p = v3(x + cos(a) * rx * d, y + h, z + sin(a) * rz * d)
-        let out = v3(cos(a * 3.0), 0.0, sin(a * 3.0))
-        k.use(BLADE, tone_of(SW_CRESS, 0.2 + 0.6 * (1.0 - h / 0.22) + 0.2 * cos(a) + k.dice.sway(0.3)))
-        let s = k.dice.span(0.08, 0.12)
-        k.leaf(p.go(out, -s * 0.4), out.add(v3(0.0, 0.25, 0.0)).norm(), v3(out.x * 0.3, 1.0, 0.5).norm(), s, s * 0.85)
-        if i % 23 == 0 {
-            k.use(PETAL, IVORY)
-            for j in 0..3 { k.ball(p.add(v3(0.025 * cos(f(j) * 2.1), 0.06, 0.025 * sin(f(j) * 2.1))), v3(0.016, 0.014, 0.016), 5) }
-        }
-    }
-}
-
-fn Kit.sw_bunch(mut k: Kit, p: V3, d: V3, s: f32) {
-    let a = any_square(d)
-    let b = d.cross(a)
-    k.use(BLADE, PISTACHIO)
-    k.tube([p, p.go(d, 0.12 * s)], [0.022 * s, 0.03 * s], 6)
-    k.use(FABRIC, PERSIMMON)
-    k.rod(p.go(d, 0.05 * s), p.go(d, 0.075 * s), 0.032 * s, 8)
-    for i in 0..16 {
-        let q = f(i) * 2.4
-        let out = a.mul(cos(q)).go(b, sin(q))
-        let way = d.go(out, 0.35 + 0.5 * f(i % 4) / 3.0).norm()
-        k.use(BLADE, SW_CRESS[i % 5])
-        k.leaf(p.go(d, 0.10 * s).go(out, 0.02 * s), way, out.go(way, -out.dot(way)).add(v3(0.0, 0.2, 0.3)).norm(), 0.13 * s, 0.09 * s)
-    }
-}
-
-fn Kit.sw_cress_crate(mut k: Kit, p: V3, turn: f32) {
-    let b = k.put(sw_place(p, turn))
-    k.use(OAK, ASHWOOD)
-    for i in 0..3 {
-        let y = 0.01 + 0.075 * f(i)
-        for s in [-0.15f32, 0.15] { k.box(-0.22, y, s - 0.012, 0.22, y + 0.055, s + 0.012) }
-        for s in [-0.22f32, 0.22] { k.box(s - 0.012, y, -0.15, s + 0.012, y + 0.055, 0.15) }
-    }
-    k.use(OAK, NUT)
-    for s in [-0.21f32, 0.21] { for q in [-0.14f32, 0.14] { k.block(s, 0.0, q, 0.04, 0.24, 0.04) } }
-    k.box(-0.21, 0.0, -0.14, 0.21, 0.12, 0.14)
-    for i in 0..5 { k.sw_bunch(v3(-0.14 + 0.07 * f(i), 0.15 + 0.02 * f(i % 2), -0.08), v3(0.1 * sin(f(i) * 2.0), 0.6, 0.8).norm(), 1.0) }
-    k.at = b
-}
-
-const SW_WILLOW: V3 = V3 { x: -4.45, y: SW_REED2, z: -6.4 }
-
-fn Kit.sw_willow(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, wide: f32, lean: f32) {
-    let d = dice(77)
-    k.use(TREEBARK, 0)
-    let fork = v3(x + lean * 0.4, y + tall * 0.40, z)
-    k.soft_limb([v3(x, y - 0.3, z), v3(x - 0.08, y + tall * 0.14, z), v3(x + lean * 0.1, y + tall * 0.28, z), fork], [0.32, 0.23, 0.20, 0.18], 5, 12)
-    let greens: [u32; 5] = [CELADON, SEA, JADE, FATHOM, MALACHITE]
-    let lobes: [(f32, f32, f32, f32); 6] = [(-0.26, 0.70, 0.1, 0.25), (0.30, 0.74, 0.2, 0.27), (0.0, 0.86, -0.1, 0.30), (-0.10, 0.76, 0.5, 0.24), (0.16, 0.80, -0.5, 0.26), (0.12, 0.66, 0.6, 0.20)]
-    for l in lobes {
-        let e = v3(x + lean + l.0 * wide, y + tall * l.1, z + l.2)
-        let r = l.3 * wide
-        k.use(TREEBARK, 0)
-        k.soft_limb([fork, fork.lerp(e, 0.55).add(v3(d.sway(0.1), 0.25, 0.0)), e], [0.12, 0.07, 0.03], 4, 7)
-        k.foliage(e, v3(r, r * 0.72, r * 0.8), greens, 0.24)
-        let count = (r * 60.0).to_u64()
-        for i in 0..count {
-            let a = d.span(-1.9, 1.9)
-            let top = e.add(v3(sin(a) * r * 0.95, r * d.span(-0.1, 0.45), cos(a) * r * 0.8))
-            let len = tall * d.span(0.12, 0.36)
-            let out = sin(a) * if a < 0.0 { 0.12 } else { 0.22 }
-            let tone = 0.30 + (top.x - x - lean) / wide * 0.7 + (0.8 - l.1) * 1.5 + d.sway(0.18)
-            let n = (len / 0.10).to_u64()
-            let line: Vec<V3> = []
-            for j in 0..n {
-                let t = f(j) / f(n)
-                let p = top.add(v3(out * sqrt(t) + 0.03 * sin(t * 7.0 + a * 9.0), -len * t, 0.08 * sqrt(t)))
-                line.push(p)
-                k.use(BLADE, tone_of(greens, tone + t * 0.25 + d.sway(0.12)))
-                let s: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
-                k.leaf(p, v3(s * 0.4, -1.0, 0.1).norm(), v3(sin(a) * 0.5, 0.4, 1.0).norm(), 0.19 * (1.0 - 0.4 * t), 0.065)
-            }
-            if i % 4 == 0 && line.len() > 2 { k.faint_mark(line, 1.2, 6, 0.5) }
-        }
     }
 }
 
@@ -137,3 +49,12 @@ fn Kit.sw_fern(mut k: Kit, p: V3, s: f32) {
     let seed = k.dice.seed()
     k.fern_crown(p, s, 9, 1.1, seed)
 }
+
+fn Kit.sw_ivy_leaf(mut k: Kit, p: V3, out: V3, tone: f32, s: f32) {
+    k.use(BLADE, tone_of(SW_IVY, tone))
+    let dir = v3(k.dice.sway(1.0), -k.dice.span(0.3, 1.0), 0.0).go(out, 0.4).norm()
+    let nn = out.add(v3(0.0, 0.5, 0.3)).norm()
+    k.leaf(p, dir, nn.go(dir, -nn.dot(dir)).norm(), s, s * 0.8)
+}
+
+const SW_IVY: [u32; 5] = [CELADON, SEA, JADE, MALACHITE, SPRUCE]

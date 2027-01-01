@@ -7,6 +7,7 @@ fn Kit.gr_actor(mut k: Kit, who: Who, p: Pose, place: Xf) -> (Bones, Xf) {
     k.kind = ON_PROP
     (q, k.put(place.then(scale(big, big, big))))
 }
+
 fn Kit.gr_done(mut k: Kit, back: Xf) { k.at = back; k.kind = 0; k.folk = false; k.use(STONE, 0) }
 
 fn gr_hold(at: V3, along: V3, palm: V3, elbow: V3) -> Arm2 {
@@ -14,14 +15,14 @@ fn gr_hold(at: V3, along: V3, palm: V3, elbow: V3) -> Arm2 {
     let n = palm.go(a, -palm.dot(a)).norm()
     reach(at.go(a, -0.058).go(n, -0.022), elbow, a, n, 1)
 }
+
 fn gr_grab(at: V3, along: V3, palm: V3) -> Arm2 { gr_hold(at, along, palm, v3(0.8, -0.75, -0.25)) }
 fn gr_local(who: Who, place: Xf, p: V3) -> V3 { place.back(p).mul(TALL / who.body.tall) }
 
-fn Kit.gr_held_fruit(mut k: Kit, p: V3, r: f32, c: u32, pear: bool) {
+fn Kit.gr_held_fruit(mut k: Kit, p: V3, r: f32, c: u32) {
     k.use(PETAL, c)
     k.ball(p, v3(r, r * 0.94, r), 12)
-    if pear { k.ball(p.add(v3(0.0, r * 0.8, 0.0)), v3(r * 0.58, r * 0.7, r * 0.58), 10) }
-    let top = p.add(v3(0.0, r * (if pear { 1.4 } else { 0.9 }), 0.0))
+    let top = p.add(v3(0.0, r * 0.9, 0.0))
     k.use(CASK, WALNUT)
     k.rod(top, top.add(v3(0.005, r * 0.4, 0.0)), r * 0.08, 4)
     k.use(LEAF, GREEN)
@@ -40,52 +41,35 @@ fn Kit.gr_held_crate(mut k: Kit, m: Xf, c: u32, full: bool) {
     k.at = b
 }
 
-const GR_REACH: V3 = V3 { x: 0.0, y: 1.17, z: 0.24 }
+fn gr_flip(p: V3, m: f32) -> V3 { v3(p.x * m, p.y, p.z) }
 
-fn Kit.gr_picker(mut k: Kit, who: Who, t: f32, place: Xf, to: V3, c: u32, pear: bool, bagc: u32) {
+fn Kit.gr_picker(mut k: Kit, who: Who, t: f32, place: Xf, to: V3, c: u32, bagc: u32) {
+    let m: f32 = if to.x < 0.0 { -1.0 } else { 1.0 }
     let u = gr_fract(t + 0.3)
     let up = between_(u, 0.02, 0.62, 0.14)
     let put = between_(u, 0.62, 0.96, 0.12)
     let twist = between_(u, 0.3, 0.46, 0.05) * sin(t * TAU * 8.0)
     let w = sin(t * TAU)
     let s = TALL / who.body.tall
-    let goal = to.mul(s).add(v3(0.01, -0.04, -0.02))
-    let bag = v3(-0.10, 0.60, 0.20)
-    let hand = v3(0.17, 0.78, 0.18).lerp(goal, up).lerp(bag.add(v3(0.04, 0.10, 0.03)), put).add(v3(0.012 * twist, 0.0, 0.0))
+    let goal = gr_flip(to.mul(s), m).add(v3(-0.03, -0.05, -0.02))
+    let bag0 = v3(-0.10, 0.60, 0.20)
+    let bag = gr_flip(bag0, m)
+    let hand = v3(0.17, 0.78, 0.18).lerp(goal, up).lerp(bag0.add(v3(0.04, 0.10, 0.03)), put).add(v3(0.012 * twist, 0.0, 0.0))
+    let reach_ = gr_hold(gr_flip(hand, m), gr_flip(v3(mix(0.4, -0.5, put), mix(0.8, -0.6, put), 0.5), m), gr_flip(v3(-0.3, 0.3, 0.8), m), v3(1.0, -0.6, -0.1))
+    let hold_ = gr_grab(gr_flip(bag0.add(v3(-0.08, 0.03, 0.02)), m), gr_flip(v3(0.5, -0.2, 0.8), m), gr_flip(v3(0.6, 0.6, 0.0), m))
     let p = Pose {
-        hips: v3(0.01 * w, 0.02 * up, 0.02 * up), chest: v3(-0.25 * up - 0.08 * put, 0.0 * up + 0.10 * put, -0.06 * up), head: v3(0.1 * up - 0.15 * put, -0.22 * up + 0.22 * put, 0.0),
+        hips: v3(0.01 * w, 0.02 * up, 0.02 * up), chest: v3(m * (0.15 * up - 0.08 * put), 0.10 * put, -0.06 * m * up), head: v3(m * (0.45 * up - 0.15 * put), -0.22 * up + 0.22 * put, 0.0),
         foot_l: v3(0.08, ANKLE + 0.01 * up, 0.03), foot_r: v3(-0.08, ANKLE, -0.03), tip: v2(-0.3 * up, -0.2 * up), out_: v2(0.15, 0.15), beat: t * TAU, face: if up > 0.5 { .Glad } else { .Calm }, ..planted(t)
-    }.arms(
-        gr_hold(hand, v3(mix(-0.1, -0.5, put), mix(0.8, -0.6, put), 0.6), v3(-0.5, 0.0, 0.8), v3(1.0, -0.6, -0.1)),
-        gr_grab(bag.add(v3(-0.08, 0.03, 0.02)), v3(0.5, -0.2, 0.8), v3(0.6, 0.6, 0.0)))
+    }.arms(if m > 0.0 { reach_ } else { hold_ }, if m > 0.0 { hold_ } else { reach_ })
     let (q, back) = k.gr_actor(who, p, place)
     k.use(CANVAS, bagc)
     k.turned(bag.x, bag.y - 0.17, bag.z, [v2(0.0, 0.0), v2(0.08, 0.01), v2(0.12, 0.08), v2(0.125, 0.18), v2(0.11, 0.18), v2(0.10, 0.12), v2(0.0, 0.12)], 16)
     k.use(LEATHER, UMBER)
     k.tube(gr_ring(bag.add(v3(0.0, 0.01, 0.0)), 0.125, 16), [0.01], 5)
-    k.tube(curve([bag.add(v3(-0.11, 0.01, -0.04)), q.chest.point(v3(-0.13, 0.22, 0.10)), q.chest.point(v3(-0.09, 0.39, 0.0))], 4), [0.012], 5)
-    k.tube(curve([bag.add(v3(0.08, 0.01, -0.08)), q.chest.point(v3(0.06, 0.22, 0.13)), q.chest.point(v3(0.09, 0.39, 0.0))], 4), [0.012], 5)
+    k.tube(curve([bag.add(v3(-0.11 * m, 0.01, -0.04)), q.chest.point(v3(-0.13 * m, 0.22, 0.10)), q.chest.point(v3(-0.09 * m, 0.39, 0.0))], 4), [0.012], 5)
+    k.tube(curve([bag.add(v3(0.08 * m, 0.01, -0.08)), q.chest.point(v3(0.06 * m, 0.22, 0.13)), q.chest.point(v3(0.09 * m, 0.39, 0.0))], 4), [0.012], 5)
     for j in 0..5 { let a = f(j) * 2.4; k.use(PETAL, c); k.ball(bag.add(v3(cos(a) * 0.06, -0.02 + 0.01 * f(j % 2), sin(a) * 0.06)), v3(0.045, 0.042, 0.045), 8) }
-    if u > 0.44 && u < 0.80 { k.gr_held_fruit(grip_at(q, 0).add(v3(0.0, 0.04, 0.01)), 0.055, c, pear) }
-    k.gr_done(back)
-}
-
-fn Kit.gr_presser(mut k: Kit, who: Who, t: f32, place: Xf, pivot_w: V3, tail: f32, thick: f32) {
-    let pivot = gr_local(who, place, pivot_w)
-    let g = heave(t)
-    let hand = v3(0.0, pivot.y, mix(0.30, 0.17, g))
-    let e = v3(hand.x - pivot.x, 0.0, hand.z - pivot.z).norm()
-    let p = Pose {
-        hips: v3(0.0, -0.035, -0.05 * g), hip_turn: v3(0.1 * g, 0.12 - 0.2 * g, 0.0), chest: v3(0.15 * g, 0.12 - 0.2 * g, 0.0), head: v3(-0.1 * g, 0.0, 0.0),
-        foot_l: v3(0.09, ANKLE, 0.13), foot_r: v3(-0.09, ANKLE, -0.12), beat: t * TAU, face: if g > 0.6 { .Talk } else { .Calm }, ..planted(t)
-    }.arms(gr_grab(hand.go(e, if e.x > 0.0 { 0.05 } else { -0.05 }), v3(-0.5, 0.1, 0.85), v3(0.0, -1.0, 0.0)), gr_grab(hand.go(e, if e.x > 0.0 { -0.05 } else { 0.05 }), v3(0.5, 0.1, 0.85), v3(0.0, -1.0, 0.0)))
-    let (q, back) = k.gr_actor(who, p, place)
-    let h = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
-    let d = h.sub(pivot).norm()
-    k.use(CASK, ASHWOOD)
-    k.tube([pivot.go(d, -tail), pivot, h.go(d, 0.14)], [0.018 * thick, 0.024 * thick, 0.02 * thick], 8)
-    k.use(STEEL, CHARCOAL)
-    k.turned(pivot.x, pivot.y - 0.05, pivot.z, [v2(0.0, 0.0), v2(0.05 * thick, 0.0), v2(0.05 * thick, 0.1), v2(0.0, 0.1)], 10)
+    if u > 0.44 && u < 0.80 { k.gr_held_fruit(grip_at(q, if m > 0.0 { 0 } else { 1 }).add(v3(0.0, 0.04, 0.01)), 0.065, c) }
     k.gr_done(back)
 }
 
@@ -98,26 +82,7 @@ fn Kit.gr_gleaner(mut k: Kit, who: Who, t: f32, place: Xf, c: u32) {
         gr_grab(v3(0.09, 0.36, 0.17), v3(-0.3, -0.3, 0.9), v3(0.0, -1.0, 0.0)),
         gr_grab(hand, v3(0.2, mix(-0.6, 0.8, up), 0.6), v3(0.8, 0.0, 0.3)))
     let (q, back) = k.gr_actor(who, p, place)
-    if t > 0.2 && t < 0.88 { k.gr_held_fruit(grip_at(q, 1).add(v3(0.0, 0.03, 0.02)), 0.058, c, false) }
-    k.gr_done(back)
-}
-
-fn Kit.gr_dangler(mut k: Kit, who: Who, t: f32, place: Xf) {
-    let s = TALL / who.body.tall
-    let high = 0.45 * s
-    let base = seated(t, high)
-    let o = base.hips.y - HIPS * (1.0 - who.body.leg())
-    let kick = sin(t * TAU * 2.0)
-    let bite = between_(t, 0.3, 0.6, 0.1)
-    let sh = stand_up(who.body, base)
-    let mouth = sh.head.point(v3(0.0, -0.36 * who.body.head_size(), 0.62 * who.body.head_size()))
-    let hand = v3(-0.16, 0.72 + o, 0.24).lerp(mouth.add(v3(-0.04, -0.08, 0.03)), bite)
-    let p = Pose {
-        foot_l: base.foot_l.add(v3(0.0, 0.03 * kick, 0.06 + 0.06 * kick)), foot_r: base.foot_r.add(v3(0.0, -0.03 * kick, 0.06 - 0.06 * kick)),
-        head: v3(0.25 * sin(t * TAU) * (1.0 - bite), 0.05, 0.05), face: if bite > 0.6 { .Glad } else { .Laugh }, ..base
-    }.arms(reach(v3(0.17, high + 0.04, 0.02), v3(0.8, 0.0, -0.6), v3(0.2, -0.3, 0.9), v3(0.0, -1.0, 0.0), 0), gr_grab(hand, v3(0.4, 0.6, 0.6), v3(0.8, 0.2, -0.4)))
-    let (q, back) = k.gr_actor(who, p, place)
-    k.gr_held_fruit(grip_at(q, 1).add(v3(0.02, 0.03, 0.0)), 0.06, CRIMSON, false)
+    if t > 0.2 && t < 0.88 { k.gr_held_fruit(grip_at(q, 1).add(v3(0.0, 0.03, 0.02)), 0.058, c) }
     k.gr_done(back)
 }
 
@@ -128,8 +93,7 @@ fn Kit.gr_ripened(mut k: Kit, from: u64, dyes: [u32]) {
         let d = (c - GR_DYE0).to_u64()
         let ink = GR_INKS[d]
         let wash = hex(pal[d])
-        if c == GR_POMACE[2] { made.push(k.stuff(Look { pale: 1.0, rough: 0.4, motley: 0.8, wash, pitch: 5.0, ink: 7, edge: 7, line: 0.8, most: 0.6 })) }
-        else if c < GR_KAKI[0] { made.push(k.stuff(Look { pale: 1.05, rough: 0.0, wash, lined: false, ink, edge: ink, line: 0.6, most: 0.4 })) }
+        if c < GR_KAKI[0] { made.push(k.stuff(Look { pale: 1.05, rough: 0.0, wash, lined: false, ink, edge: ink, line: 0.6, most: 0.4 })) }
         else { made.push(k.stuff(Look { pale: 1.08, rough: 0.0, wash, lined: false, ink, edge: ink, line: 1.0, most: 0.25 })) }
     }
     for i in from..k.tris.len() {

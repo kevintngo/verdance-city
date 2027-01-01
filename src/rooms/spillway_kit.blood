@@ -12,23 +12,28 @@ const SW_TILE: u32 = 160
 const SW_PATINA: u32 = 161
 const SW_IRONWORK: u32 = 162
 const SW_DARK: u32 = 164
-const SW_PLASTER: u32 = 165
 const SW_BRASS: u32 = 166
 const SW_GIVEN: u32 = 167
-const SW_FLOOR: u32 = 168
-const SW_COBBLE: u32 = 169
-const SW_RUST: u32 = 170
 const SW_DEEP: u32 = 171
-const SW_SHINGLE: u32 = 172
 const SW_LIT: u32 = 173
 const SW_PIT: u32 = 174
-const SW_SHADE: u32 = 175
-const SW_TREAD: u32 = 176
 const SW_POOL: u32 = 177
 const SW_POOL2: u32 = 178
 const SW_POOL3: u32 = 179
-const SW_BEDROCK: u32 = 180
 const SW_SHEEN: u32 = 182
+const SW_LIME: u32 = 183
+const SW_LIME2: u32 = 184
+const SW_LIME3: u32 = 185
+const SW_CUT: u32 = 186
+const SW_SOIL: u32 = 187
+const SW_SOIL2: u32 = 188
+const SW_SUNK: u32 = 189
+const SW_SUNK2: u32 = 190
+const SW_STEP: u32 = 191
+const SW_GRASS: u32 = 192
+const SW_FLANK: u32 = 193
+const SW_FLANK2: u32 = 194
+const SW_PAVE: u32 = 195
 
 fn Kit.sw_stuff(mut k: Kit) {
     let _ = k.stuff(Look { lay: .Ashlar, w: 0.62, h: 0.30, bevel: 0.020, rough: 0.08, pale: 0.98, mixed: 0.10, motley: 0.5, wash: v3(0.90, 0.90, 0.85), pitch: 8.0, ink: 11, most: 0.42 })
@@ -62,15 +67,24 @@ fn Kit.sw_stuff(mut k: Kit) {
     let _ = k.stuff(Look { lay: .Ashlar, w: 0.9, h: 0.36, bevel: 0.03, rough: 0.2, pale: 0.9, mixed: 0.14, motley: 0.7, wash: v3(0.66, 0.70, 0.68), pitch: 8.0, ink: 11, most: 0.5 })
     let _ = k.stuff(Look { lay: .Plank, w: 8.0, h: 0.26, bevel: 0.012, pale: 1.0, mixed: 0.1, motley: 0.4, rough: 0.04, wash: v3(0.30, 0.62, 0.56), pitch: 8.0, ink: 9, most: 0.5, upright: true })
     let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.70, 1.0, 0.95), lined: false, ink: 9, edge: 9, line: 0.2 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.70, h: 0.30, bevel: 0.016, rough: 0.06, pale: 1.0, mixed: 0.08, motley: 0.4, wash: v3(0.80, 0.71, 0.60), pitch: 8.5, ink: 7, most: 0.36 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.70, h: 0.30, bevel: 0.016, rough: 0.06, pale: 0.98, mixed: 0.08, motley: 0.4, wash: v3(0.70, 0.67, 0.60), pitch: 8.5, ink: 11, most: 0.38 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.70, h: 0.30, bevel: 0.016, rough: 0.08, pale: 0.95, mixed: 0.10, motley: 0.5, wash: v3(0.56, 0.63, 0.61), pitch: 8.5, ink: 9, most: 0.42 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.46, h: 0.24, bevel: 0.018, rough: 0.10, pale: 0.92, mixed: 0.10, motley: 0.5, wash: v3(0.76, 0.69, 0.59), pitch: 8.0, ink: 7, most: 0.45 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: v3(0.85, 0.73, 0.58), lined: false, pitch: 9.0, ink: 7, edge: 7, line: 0.4, most: 0.3 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: v3(0.78, 0.63, 0.48), lined: false, pitch: 9.0, ink: 7, edge: 7, line: 0.4, most: 0.3 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.52, 0.88, 0.82), lined: false, ink: 9, edge: 9, line: 0.3 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.30, 0.80, 0.78), lined: false, ink: 9, edge: 9, line: 0.3 })
+    let _ = k.stuff(Look { rough: 0.04, pale: 1.0, motley: 0.3, wash: v3(0.96, 0.93, 0.86), pitch: 8.0, ink: 7, most: 0.36 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.98, rough: 0.12, wash: v3(0.52, 0.62, 0.36), lined: false, ink: 6, edge: 6, line: 0.6, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.80, h: 0.34, bevel: 0.016, rough: 0.06, pale: 1.0, mixed: 0.08, motley: 0.4, wash: v3(0.88, 0.82, 0.72), pitch: 8.5, ink: 7, most: 0.36 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.80, h: 0.34, bevel: 0.016, rough: 0.08, pale: 0.98, mixed: 0.10, motley: 0.4, wash: v3(0.72, 0.75, 0.70), pitch: 8.5, ink: 9, most: 0.38 })
+    let _ = k.stuff(Look { lay: .Flags, w: 0.70, h: 0.55, bevel: 0.018, rough: 0.06, pale: 0.98, mixed: 0.08, motley: 0.4, wash: v3(0.86, 0.84, 0.78), pitch: 8.5, ink: 11, most: 0.36 })
 }
 
 fn sw_frac(t: f32) -> f32 { t - std.f32.floor(t) }
 fn sw_at(p: V3) -> Xf { shift(p.x, p.y, p.z) }
 fn sw_round(cx: f32, cz: f32, r: f32, a: f32, y: f32) -> V3 { v3(cx + sin(a) * r, y, cz + cos(a) * r) }
-
-fn Kit.sw_retint(mut k: Kit, from: u64, was: u32, look_: u32, dye_: u32) {
-    for i in from..k.tris.len() { if k.tris[i].look == was { k.tris[i] = Tri { look: look_, dye: dye_, ..k.tris[i] } } }
-}
 
 fn Kit.sw_card(mut k: Kit, p: [V2], z: f32) {
     let ring: Vec<V2> = []
@@ -95,23 +109,12 @@ fn Kit.sw_level(mut k: Kit, p: [V2], y: f32) {
 
 fn Kit.sw_disc(mut k: Kit, x: f32, y: f32, z: f32, r: f32, thick: f32) { k.prism(ring2(x, y, r, if r > 0.3 { 32 } else { 18 }), z - thick, z) }
 
-fn Kit.sw_hoop(mut k: Kit, c: V3, r: f32, thick: f32) {
-    let n: u64 = if r > 0.4 { 36 } else { 20 }
-    k.tube([c.add(v3(cos(f(i) / f(n) * TAU) * r, sin(f(i) / f(n) * TAU) * r, 0.0)) for i in 0..n + 1], [thick], 6)
-}
-
 fn Kit.sw_band(mut k: Kit, cx: f32, cz: f32, y: f32, r: f32, thick: f32) {
     k.tube([sw_round(cx, cz, r, f(i) / 40.0 * TAU, y) for i in 0..41], [thick], 6)
 }
 
 fn Kit.sw_boss(mut k: Kit, p: V3, prof: [V2], sides: u64) {
     let b = k.put(sw_at(p).then(turn_x(PI * 0.5)))
-    k.lathe(prof, sides)
-    k.at = b
-}
-
-fn Kit.sw_drum(mut k: Kit, p: V3, prof: [V2], sides: u64) {
-    let b = k.put(sw_at(p).then(turn_z(-PI * 0.5)))
     k.lathe(prof, sides)
     k.at = b
 }
@@ -154,31 +157,6 @@ fn Kit.sw_pipe(mut k: Kit, path: [V3], r: f32, look_: u32, dye_: u32) {
     }
 }
 
-fn Kit.sw_valve(mut k: Kit, c: V3, r: f32, stem: f32, paint: u32) {
-    k.use(SW_BRASS, 0)
-    k.rod(c.add(v3(0.0, 0.0, -stem)), c, r * 0.16, 8)
-    k.ball(c.add(v3(0.0, 0.0, -stem)), v3(r * 0.55, r * 0.55, r * 0.5), 10)
-    k.use(ENAMEL, paint)
-    k.sw_hoop(c, r, max(r * 0.13, 0.012))
-    for i in 0..5 { let a = f(i) / 5.0 * TAU + c.x * 3.0; k.rod(c, c.add(v3(cos(a) * r, sin(a) * r, 0.0)), max(r * 0.08, 0.008), 5) }
-    k.use(SW_BRASS, 0)
-    k.ball(c, v3(r * 0.24, r * 0.24, r * 0.18), 8)
-}
-
-fn Kit.sw_sight(mut k: Kit, p: V3, tall: f32, w: f32, full: f32) {
-    let a = w * 0.5
-    k.use(SW_IRONWORK, 0)
-    k.box(p.x - a - 0.025, p.y, p.z - 0.08, p.x + a + 0.025, p.y + tall, p.z)
-    k.use(PAINTED, CHALK)
-    k.box(p.x - a, p.y + 0.03, p.z, p.x + a, p.y + tall - 0.03, p.z + 0.006)
-    k.use(SW_STILL, 0)
-    k.box(p.x - a, p.y + 0.03, p.z + 0.006, p.x + a, p.y + 0.03 + (tall - 0.06) * full, p.z + 0.012)
-    k.use(SW_BRASS, 0)
-    for y in [p.y - 0.01, p.y + tall - 0.03] { k.box(p.x - a - 0.035, y, p.z - 0.06, p.x + a + 0.035, y + 0.04, p.z + 0.025) }
-    let n = umax((tall / 0.07).to_u64(), 3)
-    for i in 1..n { let y = p.y + tall * f(i) / f(n); k.touch([v3(p.x + a - w * 0.45, y, p.z + 0.016), v3(p.x + a, y, p.z + 0.016)], 1.4, 0, 2, 0.9) }
-}
-
 fn Kit.sw_arch_ring(mut k: Kit, cx: f32, y: f32, rx: f32, ry: f32, wide: f32, z: f32, out: f32, n: u64, one: u32, two: u32) {
     for i in 0..n {
         let a = f(i) / f(n) * PI + 0.012
@@ -204,8 +182,6 @@ fn Kit.sw_window(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
     for i in 1..rows { let yy = y + (h - w * 0.3) * f(i) / f(rows); k.box(x - w * 0.5, yy - 0.012, z, x + w * 0.5, yy + 0.012, z + 0.028) }
 }
 
-fn Kit.sw_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }
-
 fn Kit.sw_bucket(mut k: Kit, x: f32, y: f32, z: f32, s: f32, paint: u32) {
     k.use(if paint == 0 { SLATS } else { ENAMEL }, paint)
     k.turned(x, y, z, [v2(0.0, 0.0), v2(0.10 * s, 0.0), v2(0.13 * s, 0.24 * s), v2(0.12 * s, 0.24 * s), v2(0.11 * s, 0.19 * s)], 14)
@@ -215,12 +191,6 @@ fn Kit.sw_bucket(mut k: Kit, x: f32, y: f32, z: f32, s: f32, paint: u32) {
     k.tube([v3(x + cos(f(i) / 10.0 * PI) * 0.13 * s, y + 0.23 * s + sin(f(i) / 10.0 * PI) * 0.12 * s, z) for i in 0..11], [0.006], 4)
 }
 
-fn Kit.sw_ladder(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, w: f32) {
-    for s in [-0.5f32, 0.5] { k.rod(v3(x + s * w, y0, z), v3(x + s * w, y1, z), 0.022, 6) }
-    let n = ((y1 - y0) / 0.28).to_u64()
-    for i in 1..n { let y = mix(y0, y1, f(i) / f(n)); k.rod(v3(x - w * 0.5, y, z), v3(x + w * 0.5, y, z), 0.014, 5) }
-}
-
 fn Kit.sw_boulder(mut k: Kit, x: f32, y: f32, z: f32, r: f32, tall: f32) {
     k.use(ROCK, k.dice.pick([CONCRETE, CHALK, 0, CONCRETE, HAZE]))
     let b = k.put(shift(x, y, z).then(turn_y(k.dice.sway(0.6))).then(turn_z(k.dice.sway(0.2))))
@@ -228,19 +198,18 @@ fn Kit.sw_boulder(mut k: Kit, x: f32, y: f32, z: f32, r: f32, tall: f32) {
     k.at = b
 }
 
-fn Kit.sw_stains(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, long: f32, n: u64) {
-    for i in 0..n {
-        let x = k.dice.span(x0, x1)
-        let l = long * k.dice.span(0.3, 1.0)
-        k.touch([v3(x, y, z + 0.008), v3(x + k.dice.sway(0.02), y - l * 0.5, z + 0.008), v3(x + k.dice.sway(0.03), y - l, z + 0.008)], k.dice.span(2.0, 6.0), if i % 3 == 0 { 6 } else { 11 }, 0, 0.35)
-    }
+fn Kit.sw_slab(mut k: Kit, a: f32, b: f32, y0: f32, y1: f32, z0: f32, z1: f32) { k.box(min(a, b), y0, min(z0, z1), max(a, b), y1, max(z0, z1)) }
+
+fn Kit.sw_pane(mut k: Kit, a: f32, b: f32, y0: f32, y1: f32, z: f32) {
+    let l = min(a, b)
+    let r = max(a, b)
+    k.flat([v3(l, y0, z), v3(r, y0, z), v3(r, y1, z), v3(l, y1, z)])
 }
 
-fn Kit.sw_moss(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, n: u64) {
-    for i in 0..n {
-        let x = mix(x0, x1, (f(i) + k.dice.roll()) / f(n))
-        let s = k.dice.span(0.06, 0.16)
-        k.use(CANOPY, k.dice.pick([MOSS, CLOVER, FERN, LICHEN]))
-        k.ball(v3(x, y, z), v3(s * 1.5, s * 0.5, s * 0.8), 8)
-    }
+fn Kit.sw_floor(mut k: Kit, a: f32, b: f32, y: f32, z0: f32, z1: f32) {
+    let l = min(a, b)
+    let r = max(a, b)
+    let n = max(z0, z1)
+    let m = min(z0, z1)
+    k.flat([v3(l, y, n), v3(r, y, n), v3(r, y, m), v3(l, y, m)])
 }

@@ -1,8 +1,7 @@
 namespace town
 
-const BZ_HANDS: u64 = 9
+const BZ_HANDS: u64 = 4
 const BZ_HAND_PART: u64 = 20
-const BZ_BENCH: f32 = 0.36
 
 fn bz_worker(n: u32, top: u32, over: u32, legs: u32, hat: Hat, cap: u32) -> (Body, Wear) {
     let p = citizen(n)
@@ -13,63 +12,14 @@ fn bz_worker(n: u32, top: u32, over: u32, legs: u32, hat: Hat, cap: u32) -> (Bod
     (b, w)
 }
 
-fn bz_hand_look(i: u64) -> (Body, Wear) {
-    match i {
-        0 => bz_worker(31, OATMEAL, MADDER, INDIGO, .Kerchief, SAFFRON)
-        1 => bz_worker(34, OATMEAL, PEACOCK, AUBERGINE, .Kerchief, SAFFRON)
-        2 => bz_worker(39, PEACOCK, INDIGO, UMBER, .No, 0)
-        3 => bz_worker(41, INDIGO, OATMEAL, AUBERGINE, .Kerchief, MADDER)
-        4 => bz_worker(44, OATMEAL, MULBERRY, UMBER, .Cap, INDIGO)
-        5 => bz_worker(46, INDIGO, SAFFRON, KHAKI, .Band, MADDER)
-        6 => { let p = bz_worker(50, MADDER, OATMEAL, AUBERGINE, .Kerchief, SAFFRON); (p.0, Wear { style: .Bun, ..p.1 }) }
-        7 => bz_worker(53, SAFFRON, AUBERGINE, INDIGO, .No, 0)
-        _ => bz_worker(58, OATMEAL, INDIGO, UMBER, .Straw, SAND)
-    }
-}
-
 @derive(Copy)
 struct BzPost { at: V3, turn: f32 }
+
 fn BzPost.local(p: BzPost, w: V3) -> V3 { turn_y(-p.turn).point(w.sub(p.at)) }
-fn BzPost.world(p: BzPost, q: V3) -> V3 { stand_at(p.at.x, p.at.y, p.at.z, p.turn).point(q) }
+
 fn bz_facing(a: V3, b: V3) -> f32 { std.f32.atan2(b.x - a.x, b.z - a.z) }
 
-@derive(Copy)
-struct BzWeaver { deck: u64, x: f32, z: f32, aim: f32, seat: f32, weft: u32, winding: bool = false }
-
-fn bz_weaver(i: u64) -> BzWeaver {
-    match i {
-        0 => BzWeaver { deck: 0, x: 0.68, z: 0.24, aim: 0.32, seat: BZ_BENCH, weft: PERSIMMON }
-        1 => BzWeaver { deck: 1, x: -1.38, z: 0.24, aim: -1.0, seat: 0.0, weft: SAFFRON }
-        2 => BzWeaver { deck: 1, x: 1.15, z: 0.36, aim: 0.0, seat: BZ_BENCH, weft: SAFFRON, winding: true }
-        _ => BzWeaver { deck: 2, x: -0.6, z: 0.24, aim: -0.24, seat: BZ_BENCH, weft: INDIGO }
-    }
-}
-fn BzWeaver.post(w: BzWeaver) -> BzPost {
-    let d = bz_deck(w.deck)
-    let at = d.at(w.x, 0.0, w.z)
-    BzPost { at, turn: if w.winding { -0.85 } else { bz_facing(at, d.at(w.aim, 0.0, 0.0)) } }
-}
-
-fn bz_post(i: u64) -> BzPost {
-    match i {
-        0 | 1 | 2 | 3 => bz_weaver(i).post()
-        4 => { let w = bz_windlass(); BzPost { at: w.add(v3(-0.36, -0.7, 0.46)), turn: PI * 0.5 } }
-        5 => bz_loader_post()
-        6 => bz_cinch_post()
-        7 => bz_lifter_post()
-        _ => bz_handler_post()
-    }
-}
-
-fn bz_hands_on(mut s: Stage) needs { std.tasks.Tasks } {
-    for i in 0..BZ_HANDS {
-        let _ = s.dress(bz_hand_look(i))
-        s.part((BZ_HAND_PART + i).to_u32(), bz_post(i).at, 16, [3u32, 4, 4, 3, 3, 4, 3, 4, 5][i].to_u64(), 200.0)
-    }
-}
-
 fn bz_grip(p: V3, s: f32) -> Arm2 { reach(p, v3(0.8, -0.75, -0.25), v3(-0.3 * s, 0.1, 0.9), v3(-0.6 * s, -0.6, 0.0), 1) }
-fn bz_cradle(p: V3, s: f32) -> Arm2 { reach(p, v3(0.9, -0.7, -0.1), v3(-0.2 * s, 0.4, 0.8), v3(-0.6 * s, 0.7, 0.0), 2) }
 
 fn Kit.bz_body(mut k: Kit, stage: Stage, i: u64, p: Pose) -> (V3, V3) {
     k.folk = true
@@ -80,97 +30,110 @@ fn Kit.bz_body(mut k: Kit, stage: Stage, i: u64, p: Pose) -> (V3, V3) {
 
 fn bz_glance(p: BzPost, most: f32) -> f32 { clamp_(-round_to(0.0, p.turn) * 0.45, -most, most) }
 
+fn bz_hand_look(i: u64) -> (Body, Wear) {
+    match i {
+        0 => { let p = bz_worker(31, OATMEAL, INDIGO, UMBER, .Kerchief, SAFFRON); (p.0, Wear { gloves: INDIGO, ..p.1 }) }
+        1 => bz_worker(41, OATMEAL, RUST, INDIGO, .Band, MADDER)
+        2 => bz_worker(58, OATMEAL, INDIGO, UMBER, .Straw, SAND)
+        _ => bz_worker(53, PERSIMMON, INDIGO, UMBER, .Kerchief, SAFFRON)
+    }
+}
+
+fn bz_post(i: u64) -> BzPost {
+    match i {
+        0 => { let v = bz_vat_of(2); let at = v3(v.x + 0.8, 0.0, v.z - 0.2); BzPost { at, turn: bz_facing(at, v3(v.x, 0.0, v.z)) } }
+        1 => { let v = bz_vat_of(3); let at = v3(v.x - 0.72, 0.0, v.z - 0.32); BzPost { at, turn: bz_facing(at, v3(v.x, 0.0, v.z)) } }
+        2 => { let c = bz_camel_of(); let at = c.pt(-0.3, 0.0, 1.95); BzPost { at, turn: bz_facing(at, c.pt(0.3, 0.0, 1.3)) } }
+        _ => { let at = bz_aloft(); let h = bz_haul_top(); BzPost { at, turn: bz_facing(at, v3(h.x, 0.0, h.z)) } }
+    }
+}
+
+fn bz_hands_on(mut s: Stage) needs { std.tasks.Tasks } {
+    for i in 0..BZ_HANDS {
+        let _ = s.dress(bz_hand_look(i))
+        s.part((BZ_HAND_PART + i).to_u32(), bz_post(i).at, 16, [4u64, 4, 5, 4][i], 200.0)
+    }
+}
+
 fn Kit.bz_hand_part(mut k: Kit, stage: Stage, i: u64, t0: f32) {
     if stage.folk.len() < BZ_HANDS { return }
     let post = bz_post(i)
     let b = k.put(stand_at(post.at.x, post.at.y, post.at.z, post.turn))
     let t = bz_frac(t0 + 0.37 * f(i))
     match i {
-        0 | 1 | 3 => k.bz_weaving(stage, i, t)
-        2 => k.bz_winding(stage, i, t)
-        4 => k.bz_cranking(stage, i, t)
-        5 => k.bz_loading(stage, i, t)
-        6 => k.bz_cinching(stage, i, t)
-        7 => k.bz_lifting(stage, i, t)
-        _ => k.bz_handling(stage, i, t)
+        0 => k.bz_stirring(stage, i, t)
+        1 => k.bz_dipping(stage, i, t)
+        2 => k.bz_handling(stage, i, t)
+        _ => k.bz_hauling(stage, i, t)
     }
     k.at = b
 }
 
-fn Kit.bz_comb(mut k: Kit, c: V3, up: f32) {
-    k.use(OAK, WALNUT)
-    k.rod(c.add(v3(0.0, -up * 0.07, 0.0)), c.add(v3(0.0, up * 0.05, 0.02)), 0.02, 6)
-    k.box(c.x - 0.075, min(c.y + up * 0.04, c.y + up * 0.1), c.z, c.x + 0.075, max(c.y + up * 0.04, c.y + up * 0.1), c.z + 0.045)
-    k.use(IRON, 0)
-    for i in 0..6 { let x = c.x - 0.062 + 0.025 * f(i); k.rod(v3(x, c.y + up * 0.1, c.z + 0.022), v3(x, c.y + up * 0.15, c.z + 0.022), 0.007, 4) }
-}
-
-fn Kit.bz_weaving(mut k: Kit, stage: Stage, i: u64, t: f32) {
-    let w = bz_weaver(i)
-    let d = bz_deck(w.deck)
-    let l = d.loom
-    let post = w.post()
-    let up: f32 = if l.downward { 1.0 } else { -1.0 }
-    let side: f32 = if w.z > 0.0 { 1.0 } else { -1.0 }
-    let p0 = post.local(d.at(w.aim - 0.17, l.fell - up * 0.06, side * 0.07))
-    let p1 = post.local(d.at(w.aim + 0.17, l.fell - up * 0.06, side * 0.07))
-    let pl = if p0.x > p1.x { p0 } else { p1 }
-    let pr = if p0.x > p1.x { p1 } else { p0 }
-    let mid = pl.lerp(pr, 0.5)
-    let pass = step(0.05, 0.42, t)
-    let home = step(0.6, 0.95, t)
-    let run = pass - home
-    let beat = max(sin(PI * sat((t - 0.46) / 0.24)), 0.0) + max(sin(PI * sat((t - 0.72) / 0.24)), 0.0)
-    let working = step(0.42, 0.5, t) * step(0.98, 0.92, t)
-    let shuttle = pl.lerp(pr, 0.1 + 0.8 * run)
-    let pullback = v3(0.0, -0.02, -0.06)
-    let lh = pl.lerp(mid, 0.25 + 0.5 * sin(PI * pass)).add(pullback).add(v3(0.04, 0.0, 0.0))
-    let rh0 = pr.lerp(mid, 0.75 - 0.5 * pass).add(pullback).add(v3(-0.04, 0.0, 0.0))
-    let rh1 = mid.lerp(pr, 0.4).add(v3(0.0, -up * (0.24 - 0.12 * beat), -0.07))
-    let rh = rh0.lerp(rh1, working)
-    let base = if w.seat > 0.0 { seated(t, w.seat) } else { planted(t) }
-    let lean_ = (run - 0.5) * 0.25
-    let look = bz_glance(post, 0.8)
-    let g = k.bz_body(stage, i, Pose { face: if working > 0.5 { .Calm } else { .Down }, chest: v3(-lean_, 0.16, 0.0), head: v3(look - lean_, if l.downward { -0.12 } else { 0.08 }, 0.0), ..base.arms(bz_grip(lh, 1.0), bz_grip(rh, -1.0)) })
-    let sp = if working > 0.5 { g.0.add(v3(0.0, 0.0, 0.03)) } else { shuttle.add(v3(0.0, 0.0, 0.0)) }
-    let along = pr.sub(pl)
-    let e = k.put(shift(sp.x, sp.y, sp.z).then(turn_y(std.f32.atan2(-along.z, along.x))))
-    k.bz_shuttle(V3 {}, 0.26, 0.08, w.weft)
-    k.at = e
-    if working <= 0.5 {
-        k.use(WOOL, w.weft)
-        k.rod(pl.add(v3(0.0, up * 0.05, 0.0)), sp, 0.008, 4)
-    } else { k.bz_comb(g.1, up) }
-}
-
-fn bz_supply() -> V3 { bz_weaver(2).post().world(v3(-0.42, 0.0, 0.4)) }
-
-fn Kit.bz_winding(mut k: Kit, stage: Stage, i: u64, t: f32) {
-    let w = bz_weaver(i)
-    let post = w.post()
-    let a = t * TAU * 3.0
-    let stick = v3(0.1, w.seat + 0.27 + 0.01 * sin(a), 0.31)
-    let hand = stick.add(v3(-0.24, 0.04 + 0.08 * sin(a), 0.03 + 0.07 * cos(a)))
-    let base = seated(t, w.seat)
-    let g = k.bz_body(stage, i, Pose { face: .Calm, chest: v3(0.0, 0.14, 0.0), head: v3(bz_glance(post, 0.3), 0.14, 0.0), ..base.arms(bz_grip(stick, 1.0), bz_grip(hand, -1.0)) })
-    let c = g.0.add(v3(-0.07, 0.03, 0.04))
-    k.bz_shuttle(c, 0.34, -0.6 + 0.12 * sin(a), w.weft)
-    k.use(WOOL, w.weft)
-    k.rod(c, g.1, 0.014, 4)
-    let from = post.local(bz_supply().add(v3(0.0, 0.27, 0.0)))
-    k.tube([slung(g.1, from, 0.08, f(j) / 8.0) for j in 0..9], [0.014], 4)
-}
-
-fn Kit.bz_cranking(mut k: Kit, stage: Stage, i: u64, t: f32) {
+fn Kit.bz_stirring(mut k: Kit, stage: Stage, i: u64, t: f32) {
+    let post = bz_post(i)
+    let c = post.local(bz_vat_of(2).top())
     let a = t * TAU
-    let hub = v3(0.12, 0.7, 0.36)
-    let h = hub.add(v3(0.0, 0.12 * cos(a), 0.1 * sin(a)))
+    let tip = c.add(v3(0.16 * cos(a), -0.12, -0.12 + 0.16 * sin(a)))
+    let hold = v3(0.02 + 0.06 * cos(a), 0.86 + 0.02 * sin(a), 0.27 + 0.06 * sin(a))
+    let e = tip.sub(hold).norm()
     let q = planted(t)
-    let g = k.bz_body(stage, i, Pose { face: .Calm, hips: v3(0.0, -0.03, 0.0), chest: v3(0.0, 0.2 + 0.06 * sin(a), 0.0), head: v3(-0.5, -0.1, 0.0), foot_l: v3(0.08, ANKLE, 0.1), foot_r: v3(-0.08, ANKLE, -0.1), ..q.arms(bz_grip(h.add(v3(-0.05, 0.0, -0.05)), 1.0), bz_grip(h.add(v3(-0.14, 0.0, -0.05)), -1.0)) })
+    let g = k.bz_body(stage, i, Pose { face: .Calm, hips: v3(0.0, -0.03, 0.0), chest: v3(0.12 * cos(a), 0.2 + 0.05 * sin(a), 0.0), head: v3(bz_glance(post, 0.5), 0.08, 0.0), foot_l: v3(0.08, ANKLE, 0.1), foot_r: v3(-0.08, ANKLE, -0.1), ..q.arms(bz_grip(hold.go(e, -0.08), 1.0), bz_grip(hold.go(e, 0.1), -1.0)) })
     let m = g.0.lerp(g.1, 0.5)
-    k.use(IRON, 0)
-    k.rod(hub.add(v3(0.04, 0.0, 0.0)), hub, 0.025, 8)
-    k.rod(hub, v3(hub.x, m.y, m.z), 0.016, 6)
+    let d = tip.sub(m).norm()
     k.use(OAK, ASHWOOD)
-    k.rod(v3(hub.x, m.y, m.z), v3(m.x - 0.1, m.y, m.z), 0.02, 6)
+    k.rod(m.go(d, -0.35), tip, 0.024, 7)
+    k.strut(tip.go(d, -0.25), tip.go(d, 0.05), 0.12, 0.03)
+}
+
+fn Kit.bz_dipping(mut k: Kit, stage: Stage, i: u64, t: f32) {
+    let post = bz_post(i)
+    let v = bz_vat_of(3)
+    let c = post.local(v.top())
+    let g = heave(t)
+    let y = mix(0.74, 0.98, g)
+    let z = mix(0.32, 0.27, g)
+    let q = planted(t)
+    let h = k.bz_body(stage, i, Pose { face: if g > 0.7 { .Glad } else { .Calm }, hips: v3(0.0, -0.06 * (1.0 - g), 0.0), chest: v3(0.0, mix(0.3, 0.05, g), 0.0), head: v3(bz_glance(post, 0.45), mix(0.1, -0.05, g), 0.0), foot_l: v3(0.08, ANKLE, 0.08), foot_r: v3(-0.08, ANKLE, -0.08), ..q.arms(bz_grip(v3(0.05, y + 0.03, z + 0.04), 1.0), bz_grip(v3(-0.05, y - 0.03, z - 0.06), -1.0)) })
+    let m = h.0.lerp(h.1, 0.5)
+    let tip = v3(m.x, m.y + 0.1, c.z - 0.12)
+    k.use(OAK, ASHWOOD)
+    k.rod(v3(m.x, m.y - 0.06, m.z - 0.2), tip.add(v3(0.0, 0.02, 0.12)), 0.022, 7)
+    k.bz_hank(tip, v3(1.0, 0.0, 0.0), min(tip.y - c.y + 0.05, 0.5), 0.045, v.c, 0.05 * sin(t * TAU), 31)
+    k.bz_hank(tip.add(v3(0.0, -0.02, -0.1)), v3(1.0, 0.0, 0.0), min(tip.y - c.y + 0.03, 0.44), 0.04, v.c2, 0.05 * sin(t * TAU + 1.0), 32)
+    for j in 0..3 {
+        let u = bz_frac(t * 2.0 + f(j) / 3.0)
+        let y0 = max(tip.y - 0.5, c.y)
+        if y0 - c.y > 0.08 {
+            k.use(PAINTED, v.c)
+            k.ball(v3(tip.x + 0.04 * (f(j) - 1.0), mix(y0, c.y, u), tip.z), v3(0.015, 0.03, 0.015), 6)
+        }
+    }
+}
+
+fn Kit.bz_handling(mut k: Kit, stage: Stage, i: u64, t: f32) {
+    let post = bz_post(i)
+    let c = bz_camel_of()
+    let q = stand(t, 1.0)
+    let pat = between_(t, 0.3, 0.8, 0.15)
+    let chin = post.local(c.chin())
+    let hold = v3(-0.12, 0.74, 0.24)
+    let reach_ = v3(0.14, mix(0.66, 1.02, pat) + 0.02 * sin(t * TAU * 4.0) * pat, mix(0.16, 0.3, pat))
+    let h = k.bz_body(stage, i, Pose { face: .Glad, head: v3(bz_glance(post, 0.5) * (1.0 - pat), -0.18 * pat, 0.0), ..q.arms(reach(reach_, v3(0.8, -0.75, -0.25), v3(0.0, 0.6, 0.8), v3(0.0, -0.3, 1.0), 2), bz_grip(hold, -1.0)) })
+    k.bz_slack(h.1, chin, 0.12, 0.015)
+    k.use(CASK, KHAKI)
+    k.tube([h.1.add(v3(0.02, -0.12 + 0.12 * cos(f(j) / 12.0 * TAU), 0.07 * sin(f(j) / 12.0 * TAU))) for j in 0..13], [0.014], 5)
+}
+
+fn Kit.bz_hauling(mut k: Kit, stage: Stage, i: u64, t: f32) {
+    let post = bz_post(i)
+    let top = post.local(bz_haul_top().add(v3(-0.14, 0.0, 0.0)))
+    let g = heave(t)
+    let pull = v3(0.0, mix(1.08, 0.86, g), mix(0.3, 0.22, g))
+    let q = planted(t)
+    let h = k.bz_body(stage, i, Pose { face: .Calm, hips: v3(0.0, -0.03 - 0.03 * g, -0.05 * g), chest: v3(0.0, mix(0.08, -0.14, g), 0.0), head: v3(bz_glance(post, 0.6), -0.15, 0.0), foot_l: v3(0.08, ANKLE, 0.16), foot_r: v3(-0.08, ANKLE, -0.12), knees: v3(0.2, 0.4, 1.0), ..q.arms(
+        bz_grip(pull.add(v3(0.04, 0.08, 0.03)), 1.0), bz_grip(pull.add(v3(-0.04, -0.06, -0.03)), -1.0)) })
+    k.use(CASK, KHAKI)
+    k.rod(top, h.0, 0.028, 6)
+    k.rod(h.0, h.1, 0.022, 6)
+    k.tube(curve([h.1, h.1.add(v3(-0.06, -0.35, 0.0)), v3(-0.15, 0.03, 0.1), v3(-0.3, 0.03, -0.1)], 5), [0.02], 5)
 }

@@ -53,7 +53,7 @@ pub fn head_glsl() -> str {
     precision highp sampler2D;
     in vec2 at;
     out vec4 ink;
-    uniform sampler2D sheet, folk, fair, calm, tooth, fill, dusk, air, ridge, chart, was;
+    uniform sampler2D sheet, folk, fair, calm, tooth, fill, dusk, air, chart, was;
     uniform vec3 here;
     uniform vec2 size;
     uniform float reach, strength, weather, pens, now, lit, dots;
@@ -142,7 +142,7 @@ fn colors_glsl() -> str {
     vec3 turned(vec3 c) {
         if (leaf <= 0.) return c;
         vec3 l = lab(c);
-        float far = length(l.yz), green = smoothstep(.004, .030, -l.y) * smoothstep(.5, 1., l.z / max(-l.y, .004)) * step(here.y + (at.y - .5) * size.y / here.z, 180.), way = mix(.34, 1.02, clamp(l.x * 1.5 - .55 + l.z, 0., 1.));
+        float far = length(l.yz), green = smoothstep(.004, .030, -l.y) * smoothstep(.5, 1., l.z / max(-l.y, .004)), way = mix(.34, 1.02, clamp(l.x * 1.5 - .55 + l.z, 0., 1.));
         l.yz = mix(l.yz, vec2(cos(way), sin(way)) * min(far * 1.35 + .012, .17), green * leaf);
         l.x += .02 * green * leaf;
         return shown(l);

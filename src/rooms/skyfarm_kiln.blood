@@ -1,12 +1,11 @@
 namespace town
 
-const SF_KILN_AT: V3 = V3 { x: 2.88, y: 3.36, z: -2.80 }
-const SF_BAG_AT: V3 = V3 { x: 1.98, y: 3.36, z: -1.55 }
+const SF_KILN_AT: V3 = V3 { x: 2.20, y: 3.36, z: -2.82 }
 
 fn Kit.sf_kiln(mut k: Kit) {
     let o = SF_KILN_AT
-    let w: f32 = 0.66
-    let d: f32 = 0.52
+    let w: f32 = 0.58
+    let d: f32 = 0.50
     let h: f32 = 1.22
     let zf = o.z + d
     k.use(SF_CONC, 0)
@@ -47,38 +46,12 @@ fn Kit.sf_kiln(mut k: Kit) {
     k.use(SF_TRIM, 0)
     for s in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] { k.block(o.x + s * 0.21, c0, o.z + q * 0.19, 0.06, SF_C1 - c0, 0.06) } }
     k.block(o.x, c0 - 0.02, o.z, 0.54, 0.06, 0.50)
-    for i in 0..6 {
+    for i in 0..10 {
         let ly = c0 + 0.10 + 0.11 * f(i)
         if ly > SF_C1 - 0.08 { break }
         k.box(o.x - 0.2, ly, o.z + 0.18, o.x + 0.2, ly + 0.045, o.z + 0.22)
         k.box(o.x - 0.24, ly, o.z - 0.18, o.x - 0.2, ly + 0.045, o.z + 0.18)
     }
-}
-
-fn Kit.sf_bagger(mut k: Kit) {
-    let o = SF_BAG_AT
-    k.use(STEEL, COBALT)
-    for s in [-1.0f32, 1.0] {
-        k.block(o.x + s * 0.28, o.y, o.z - 0.22, 0.05, 1.36, 0.05)
-        k.strut(v3(o.x + s * 0.28, o.y + 1.16, o.z - 0.22), v3(o.x + s * 0.28, o.y + 1.16, o.z + 0.18), 0.04, 0.04)
-        k.strut(v3(o.x + s * 0.28, o.y + 0.9, o.z - 0.22), v3(o.x + s * 0.28, o.y + 1.16, o.z + 0.08), 0.03, 0.03)
-    }
-    k.box(o.x - 0.30, o.y + 1.31, o.z - 0.245, o.x + 0.30, o.y + 1.36, o.z - 0.195)
-    k.use(SF_BRUSHED, 0)
-    k.taper(o.x, o.y + 0.94, o.z, 0.13, 0.13, 0.26, 0.50, 0.40)
-    k.box(o.x - 0.25, o.y + 1.20, o.z - 0.20, o.x + 0.25, o.y + 1.34, o.z + 0.20)
-    k.box(o.x - 0.065, o.y + 0.84, o.z - 0.065, o.x + 0.065, o.y + 0.94, o.z + 0.065)
-    k.use(ENAMEL, BARNRED)
-    k.box(o.x - 0.255, o.y + 1.25, o.z + 0.20, o.x + 0.255, o.y + 1.31, o.z + 0.206)
-    k.use(STEEL, CHARCOAL)
-    k.box(o.x - 0.10, o.y + 0.88, o.z - 0.09, o.x + 0.10, o.y + 0.92, o.z + 0.09)
-    k.pipe([v3(o.x + 0.1, o.y + 1.34, o.z - 0.05), v3(o.x + 0.1, o.y + 1.62, o.z - 0.05), v3(SF_KILN_AT.x - 0.45, o.y + 1.62, SF_KILN_AT.z + 0.1)], 0.055, SILVER)
-    k.use(STEEL, CHARCOAL)
-    k.box(o.x - 0.25, o.y, o.z - 0.23, o.x + 0.25, o.y + 0.06, o.z + 0.23)
-    k.use(STEEL, SILVER)
-    k.box(o.x - 0.24, o.y + 0.06, o.z - 0.22, o.x + 0.24, o.y + 0.075, o.z + 0.22)
-    k.open_sack(o.x, o.y + 0.075, o.z, 0.17, 0.54, KHAKI, OCHRE)
-    k.sf_grain_heap(v3(o.x, o.y + 0.61, o.z), 0.15, 0.07, SF_ROAST)
 }
 
 fn Kit.sf_grading(mut k: Kit) {
@@ -94,7 +67,7 @@ fn Kit.sf_grading(mut k: Kit) {
         let x = x0 + 0.14 + 0.17 * f(i)
         k.use(CHINA, 0)
         k.turned(x, t, z1 - 0.10, [v2(0.0, 0.0), v2(0.05, 0.0), v2(0.08, 0.035), v2(0.07, 0.035), v2(0.0, 0.01)], 16)
-        k.use(PAINTED, SF_MALTS[i * 2 + 1])
+        k.use(PAINTED, [OCHRE, RUST, WALNUT][i])
         k.turned(x, t + 0.02, z1 - 0.10, [v2(0.07, 0.0), v2(0.035, 0.03), v2(0.0, 0.04)], 14)
     }
     for i in 0..4 {
@@ -113,71 +86,39 @@ fn Kit.sf_maltings(mut k: Kit) {
     let y = SF_F1
     let c = SF_C1
     let zb = -SF_DEEP
-    k.interior(SF_L1, SF_R, y, c, Shell { deep: SF_DEEP, joists: 9, wall: SF_LIME, wall_dye: 0, floor: SF_FLAG, ceil: SF_CEIL, ceil_dye: 0, frame: COBALT, fill: 1.3 },
-        [Win { x: 0.05, y: y + 1.30, w: 2.1, h: 0.95, brow: .Shallow, cols: 6, rows: 2, view: 1 }])
+    let l = -SF_IN
+    let r = SF_IN
+    k.interior(l, r, y, c, Shell { deep: SF_DEEP, joists: 7, wall: SF_LIME, wall_dye: 0, floor: SF_FLAG, ceil: SF_CEIL, ceil_dye: 0, frame: DENIM, fill: 1.3 },
+        [Win { x: -0.15, y: y + 1.35, w: 2.1, h: 1.0, brow: .Shallow, cols: 6, rows: 2, view: 1 }])
     k.use(SF_GLAZE, 0)
-    k.box(SF_L1, y, zb, SF_R, y + 1.08, zb + 0.02)
-    k.box(SF_L1, y, zb, SF_L1 + 0.02, y + 1.08, -0.01)
-    k.box(SF_R - 0.02, y, zb, SF_R, y + 1.08, -1.35)
+    k.box(l, y, zb, r, y + 1.08, zb + 0.02)
+    k.box(l, y, zb, l + 0.02, y + 1.08, -0.01)
+    k.box(r - 0.02, y, zb, r, y + 1.08, -0.01)
     k.use(SF_FRIEZE, 0)
-    k.box(SF_L1, y + 1.08, zb, SF_R, y + 1.20, zb + 0.025)
-    k.box(SF_L1, y + 1.08, zb, SF_L1 + 0.025, y + 1.20, -0.01)
-    k.box(SF_R - 0.025, y + 1.08, zb, SF_R, y + 1.20, -1.35)
+    k.box(l, y + 1.08, zb, r, y + 1.20, zb + 0.025)
+    k.box(l, y + 1.08, zb, l + 0.025, y + 1.20, -0.01)
+    k.box(r - 0.025, y + 1.08, zb, r, y + 1.20, -0.01)
     k.use(SF_WHITEWOOD, 0)
-    k.box(SF_L1, c - 0.24, zb, SF_R, c, zb + 0.14)
-
-    k.use(ENAMEL, CHALK)
-    k.box(1.42, y + 1.45, zb, 1.86, y + 2.05, zb + 0.12)
-    k.screen_face(1.48, y + 1.76, 1.80, y + 1.98, zb + 0.125, 0)
-    for i in 0..6 {
-        k.use(ENAMEL, [VERMILION, SAFFRON, MALACHITE][i % 3])
-        k.box(1.49 + 0.11 * f(i % 3), y + 1.52 + 0.11 * f(i / 3), zb + 0.12, 1.56 + 0.11 * f(i % 3), y + 1.59 + 0.11 * f(i / 3), zb + 0.14)
-    }
-    k.use(STEEL, CHARCOAL)
-    k.rod(v3(1.64, y + 1.45, zb + 0.05), v3(1.64, y + 1.0, zb + 0.05), 0.015, 6)
+    k.box(l, c - 0.24, zb, r, c, zb + 0.14)
 
     k.sf_steeping()
     k.sf_germ_box()
     k.sf_floor_piece()
     k.sf_kiln()
-
-    k.use(ENAMEL, COBALT)
-    k.box(SF_L1, c - 0.34, -2.86, SF_GX1 + 0.2, c - 0.20, -2.64)
-    k.use(STEEL, CHARCOAL)
-    for i in 0..10 { let x = SF_L1 + 0.25 + 0.5 * f(i); k.box(x, c - 0.355, -2.875, x + 0.03, c - 0.185, -2.625) }
-    k.use(ENAMEL, SAFFRON)
-    k.block(SF_GX1 + 0.28, c - 0.37, -2.75, 0.18, 0.22, 0.26)
-    k.use(ENAMEL, COBALT)
-    k.box(0.9, c - 0.22, -2.84, 1.1, c, -2.66)
-
-    k.sf_bagger()
     k.sf_grading()
 
-    k.sf_pallet(3.22, y, -1.72, 2, COBALT)
-    k.sf_sack(2.55, y, -1.95, 1.0, OATMEAL)
+    k.sf_pallet(-2.45, y, -1.55, 3, DENIM)
+    k.open_sack(-2.5, y, -0.75, 0.17, 0.36, OATMEAL, OCHRE)
+    k.open_sack(-2.15, y, -0.9, 0.15, 0.30, KHAKI, MUSTARD)
 
-    let w = k.put(sf_wall(SF_L1, y, -1.15, -1.0))
-    for r in 0..2 {
-        let sy = 1.45 + 0.40 * f(r)
-        k.sf_shelf(-0.75, 0.65, sy, 0.0, 0.2)
-        for i in 0..8 { k.sf_malt_jar(-0.64 + 0.17 * f(i), sy, 0.1, 1.35, SF_MALTS[umin(i * 6 / 8 + r, 5)]) }
-    }
-    k.at = w
-    k.sf_side_door(SF_R, y, -0.75, 1.0, COBALT)
-
-    let w2 = k.put(sf_wall(SF_R, y, -1.80, 1.0))
+    let w = k.put(sf_wall(l, y, -1.2, -1.0))
     k.use(OAK, WALNUT)
-    k.box(-0.42, 1.95, 0.0, 0.42, 2.03, 0.05)
-    let e = k.put(shift(-0.2, 0.95, 0.08)); k.sf_shiel(1.1); k.at = e
-    k.sf_malt_rake(0.2, 1.0, 0.08, 1.05, 0.0)
-    k.at = w2
+    k.box(-0.5, 1.95, 0.0, 0.5, 2.03, 0.05)
+    let e = k.put(shift(-0.22, 0.95, 0.08)); k.sf_shiel(1.1); k.at = e
+    k.sf_malt_rake(0.25, 1.0, 0.08, 1.05, 0.0)
+    k.at = w
 
-    k.sf_sack(-1.85, y, -1.95, 1.1, KHAKI)
-    k.sf_sack(-2.2, y, -2.05, 0.95, OATMEAL)
-    k.open_sack(-1.95, y, -0.50, 0.16, 0.34, OATMEAL, OCHRE)
-    k.open_sack(-2.25, y, -0.62, 0.14, 0.28, KHAKI, MUSTARD)
-
-    k.sf_fill_light(0.1, y + 2.0, -1.0, 2.2)
-    k.sf_fill_light(-2.5, y + 2.0, -1.2, 2.0)
-    k.sf_fill_light(2.6, y + 2.0, -1.1, 2.0)
+    k.sf_fill_light(0.0, y + 2.1, -1.0, 2.2)
+    k.sf_fill_light(-2.0, y + 2.1, -1.2, 1.8)
+    k.sf_fill_light(2.0, y + 2.1, -1.1, 1.8)
 }

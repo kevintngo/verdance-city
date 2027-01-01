@@ -2,97 +2,51 @@ namespace town
 
 const GR_DYE0: u32 = 140
 const GR_GILDS: [u32; 7] = [140, 141, 142, 143, 144, 145, 146]
-const GR_AMBERS: [u32; 7] = [147, 148, 149, 150, 151, 152, 153]
-const GR_FLAMES: [u32; 7] = [154, 155, 156, 157, 158, 159, 160]
-const GR_MAPLES: [u32; 7] = [161, 162, 163, 164, 165, 166, 167]
-const GR_WINES: [u32; 7] = [168, 169, 170, 171, 172, 173, 174]
-const GR_PINES: [u32; 7] = [175, 176, 177, 178, 179, 180, 181]
-const GR_MEADOW: [u32; 7] = [182, 183, 184, 185, 186, 187, 188]
-const GR_RUSSETS: [u32; 7] = [189, 190, 191, 192, 193, 194, 195]
-const GR_SAGES: [u32; 7] = [196, 197, 198, 199, 200, 201, 202]
-const GR_MIDGOLD: [u32; 5] = [203, 204, 205, 206, 207]
-const GR_MIDRED: [u32; 5] = [208, 209, 210, 211, 212]
-const GR_MIDPINE: [u32; 5] = [213, 214, 215, 216, 217]
-const GR_MIST: [u32; 5] = [218, 219, 220, 221, 222]
-const GR_MISTROSE: [u32; 5] = [223, 224, 225, 226, 227]
-const GR_MISTCOOL: [u32; 5] = [228, 229, 230, 231, 232]
-const GR_SOILS: [u32; 6] = [233, 234, 235, 236, 237, 238]
-const GR_KAKI: [u32; 6] = [239, 240, 241, 242, 243, 244]
-const GR_DRIED: [u32; 6] = [245, 246, 247, 248, 249, 250]
-const GR_APPLES: [u32; 5] = [251, 252, 253, 254, 255]
-const GR_PEARS: [u32; 5] = [256, 257, 258, 259, 260]
-const GR_QUINCE: [u32; 5] = [261, 262, 263, 264, 265]
-const GR_PLUMS: [u32; 5] = [266, 267, 268, 269, 270]
-const GR_BRONZE: [u32; 7] = [271, 272, 273, 274, 275, 276, 277]
-const GR_OLIVES: [u32; 7] = [278, 279, 280, 281, 282, 283, 284]
-const GR_POMACE: [u32; 5] = [285, 286, 287, 288, 289]
-const GR_JUICE: [u32; 4] = [290, 291, 292, 293]
-const GR_WATERS: [u32; 6] = [294, 295, 296, 297, 298, 299]
-const GR_ASHLAR: [u32; 6] = [300, 301, 302, 303, 304, 305]
-const GR_CLAYS: [u32; 6] = [306, 307, 308, 309, 310, 311]
-const GR_TURFS: [u32; 5] = [312, 313, 314, 315, 316]
-const GR_PLUMLEAF: [u32; 7] = [317, 318, 319, 320, 321, 322, 323]
-const GR_EMBERLEAF: [u32; 7] = [324, 325, 326, 327, 328, 329, 330]
-const GR_GRASS_A: u32 = 331
-const GR_GRASS_B: u32 = 332
-const GR_GRASS_C: u32 = 333
-const GR_LITTER_A: u32 = 334
-const GR_LITTER_B: u32 = 335
-const GR_LITTER_C: u32 = 336
-const GR_LITTER_D: u32 = 337
-const GR_CONE: u32 = 338
-const GR_LUPIN: u32 = 339
-const GR_LUPIN2: u32 = 340
-const GR_SOIL2: u32 = 341
-const GR_MISTBARK: u32 = 342
-const GR_FARGRASS: u32 = 343
-const GR_MIST2: u32 = 344
-const GR_HILL: u32 = 345
-const GR_HILL2: u32 = 346
-const GR_CALYX: u32 = 347
-const GR_SUGAR2: u32 = 348
-const GR_YARD: u32 = 349
-const GR_YARD2: u32 = 350
-const GR_YARD3: u32 = 351
-const GR_CLOTHW: u32 = 352
-const GR_DYES: u64 = 213
-const GR_INKS: [u32; 213] = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 21, 21, 21, 21, 21, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 21, 21, 21, 21, 21, 7, 7, 7, 7, 7, 7, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 12, 12, 12, 12, 12, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 7, 7, 7, 7, 7, 7, 10, 10, 12, 12, 7, 30, 30, 30, 30, 30, 6, 7, 7, 7, 7, 7]
+const GR_FLAMES: [u32; 7] = [147, 148, 149, 150, 151, 152, 153]
+const GR_MAPLES: [u32; 7] = [154, 155, 156, 157, 158, 159, 160]
+const GR_WINES: [u32; 7] = [161, 162, 163, 164, 165, 166, 167]
+const GR_MEADOW: [u32; 7] = [168, 169, 170, 171, 172, 173, 174]
+const GR_RUSSETS: [u32; 7] = [175, 176, 177, 178, 179, 180, 181]
+const GR_SAGES: [u32; 7] = [182, 183, 184, 185, 186, 187, 188]
+const GR_KAKI: [u32; 6] = [189, 190, 191, 192, 193, 194]
+const GR_DRIED: [u32; 6] = [195, 196, 197, 198, 199, 200]
+const GR_PEARS: [u32; 5] = [201, 202, 203, 204, 205]
+const GR_BRONZE: [u32; 7] = [206, 207, 208, 209, 210, 211, 212]
+const GR_OLIVES: [u32; 7] = [213, 214, 215, 216, 217, 218, 219]
+const GR_ASHLAR: [u32; 6] = [220, 221, 222, 223, 224, 225]
+const GR_PLUMLEAF: [u32; 7] = [226, 227, 228, 229, 230, 231, 232]
+const GR_EMBERLEAF: [u32; 7] = [233, 234, 235, 236, 237, 238, 239]
+const GR_GRASS_A: u32 = 240
+const GR_GRASS_B: u32 = 241
+const GR_GRASS_C: u32 = 242
+const GR_LITTER_A: u32 = 243
+const GR_LITTER_B: u32 = 244
+const GR_LITTER_C: u32 = 245
+const GR_CALYX: u32 = 246
+const GR_YARD: u32 = 247
+const GR_YARD2: u32 = 248
+const GR_YARD3: u32 = 249
+const GR_DYES: u64 = 110
+const GR_INKS: [u32; 110] = [7, 7, 7, 7, 7, 7, 7, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 7, 7, 7, 7, 7, 7, 6, 7, 7, 7]
 
 fn gr_palette() -> Vec<u32> {
     [
-        0xfff2a0, 0xffdc50, 0xf8c02c, 0xf0a020, 0xdc8020, 0xbc6024, 0x904828,
-        0xffdc78, 0xffb840, 0xfa9628, 0xf07a20, 0xdc5e22, 0xb84826, 0x883626,
+        0xffe890, 0xffd050, 0xf8b430, 0xf09824, 0xdc7a22, 0xbc5c26, 0x904628,
         0xffb860, 0xff9040, 0xf8702c, 0xec5424, 0xd04024, 0xaa3028, 0x80262a,
-        0xff9060, 0xf86a40, 0xee4c30, 0xdc3428, 0xc02828, 0x9a222c, 0x72202e,
-        0xf08068, 0xe06050, 0xcc443e, 0xb43436, 0x982a34, 0x7a2434, 0x5e2034,
-        0x7aa080, 0x568a70, 0x3c7260, 0x2e6054, 0x26504c, 0x1e4446, 0x18383e,
+        0xff9060, 0xf86a40, 0xee4e2c, 0xdc3a24, 0xc23022, 0xa02822, 0x7a2420,
+        0xf48450, 0xe66436, 0xd24a28, 0xbc3c22, 0xa23220, 0x862a20, 0x6a2420,
         0xd8c068, 0xc4ac50, 0xac9c48, 0x94904a, 0x7c8248, 0x667246, 0x546244,
         0xf0c080, 0xe0a060, 0xcc8448, 0xb46a3e, 0x98563a, 0x7c4636, 0x603a32,
         0xd8d080, 0xbcc070, 0xa0aa5c, 0x84945a, 0x6c7e56, 0x586a52, 0x48584c,
-        0xfad890, 0xf4c070, 0xecac5c, 0xe09a54, 0xd08a54,
-        0xf6b898, 0xf0a080, 0xe88c70, 0xdc7c6c, 0xcc7070,
-        0x94aca0, 0x84a096, 0x76948e, 0x6a8888, 0x607e84,
-        0xf8e4c4, 0xf2d8b8, 0xecccb0, 0xe4c0ac, 0xdcb6aa,
-        0xf6dccc, 0xf0cec0, 0xe8c2b8, 0xdeb6b4, 0xd2acb0,
-        0xccd0c8, 0xbcc4c0, 0xaebaba, 0xa2b0b4, 0x98a8b0,
-        0x8c6a54, 0x7c5c4e, 0x6c504c, 0x5e464c, 0x50404c, 0x44384a,
-        0xff9a30, 0xff8418, 0xfa700c, 0xf06008, 0xe45408, 0xd04a0c,
-        0xff9a38, 0xfa8024, 0xee6a1c, 0xdc581a, 0xc44a1a, 0xa83e1c,
-        0xf0583c, 0xdc3a2c, 0xc02a28, 0xa02228, 0x841e2a,
-        0xf2dc78, 0xe4c45a, 0xd2ac48, 0xbc9240, 0xa07a3c,
-        0xdce080, 0xc4cc64, 0xaab850, 0x8ea048, 0x748a46,
-        0x9a78b0, 0x80609c, 0x6a4c88, 0x563c74, 0x44305e,
-        0xe8c060, 0xd4a444, 0xbc8a3c, 0xa07038, 0x845a36, 0x6a4834, 0x543a32,
-        0xc8c060, 0xa8b050, 0x8c9c48, 0x728848, 0x5c7446, 0x4a6044, 0x3a4e40,
-        0xd89a58, 0xc07c44, 0xa86438, 0x8c4e32, 0x703e2e,
-        0xf8d070, 0xf0b848, 0xe09c38, 0xc88030,
-        0xbfe6e4, 0x94d0d8, 0x70b8cc, 0x58a0c0, 0x4a88b0, 0x40749c,
-        0xf0e2c4, 0xe6d4b0, 0xdcc8a4, 0xd0ba98, 0xc4ac8c, 0xb8a084,
-        0xd8b088, 0xc8a07c, 0xb89070, 0xa88064, 0x987058, 0x886450,
-        0xd4c070, 0xc0b05c, 0xaca454, 0x98984e, 0x848c4c,
-        0xc8604c, 0xb04a40, 0x983c3a, 0x803236, 0x6a2a32, 0x56242e, 0x44202a,
-        0xffc070, 0xf8a050, 0xf08040, 0xe06438, 0xc84c34, 0xa83c32, 0x84302e,
-        0xc8b45c, 0xaaa454, 0x8c944e, 0xe08a30, 0xd0602c, 0xeab040, 0xc0482c, 0xd86a8a, 0x8570db, 0xb399f0, 0x664d3d, 0xc0aaa4, 0xd4b47c, 0xf8ead4, 0xe8c8b0, 0xd8b0a8, 0x5a5a30, 0xd8a080, 0xc4a47c, 0xb49470, 0xd0b088, 0xefe4cc
+        0xff9a30, 0xff8418, 0xfa700c, 0xf06008, 0xe45408, 0xd04a0c, 0xff9a38,
+        0xfa8024, 0xee6a1c, 0xdc581a, 0xc44a1a, 0xa83e1c, 0xf2dc78, 0xe4c45a,
+        0xd2ac48, 0xbc9240, 0xa07a3c, 0xe8c060, 0xd4a444, 0xbc8a3c, 0xa07038,
+        0x845a36, 0x6a4834, 0x543a32, 0xc8c060, 0xa8b050, 0x8c9c48, 0x728848,
+        0x5c7446, 0x4a6044, 0x3a4e40, 0xf0e2c4, 0xe6d4b0, 0xdcc8a4, 0xd0ba98,
+        0xc4ac8c, 0xb8a084, 0xd06a40, 0xba5432, 0xa4442a, 0x8e3a26, 0x7a3224,
+        0x662c22, 0x542620, 0xffc070, 0xf8a050, 0xf08040, 0xe06438, 0xc84c34,
+        0xa83c32, 0x84302e, 0xc8b45c, 0xaaa454, 0x8c944e, 0xc98a48, 0xb8703e,
+        0xd4a85a, 0x5a5a30, 0xd8c09a, 0xccb28c, 0xe0caa6
     ]
 }
 
@@ -101,19 +55,6 @@ fn gr_paints(mut paints: Vec<V3>) {
     for c in gr_palette() { paints.push(hex(c)) }
 }
 
-fn gr_hue(i: u64) -> [u32; 7] {
-    match i {
-        0 => GR_GILDS
-        1 => GR_AMBERS
-        2 => GR_FLAMES
-        3 => GR_MAPLES
-        4 => GR_WINES
-        5 => GR_PINES
-        6 => GR_MEADOW
-        7 => GR_RUSSETS
-        _ => GR_SAGES
-    }
-}
 fn Kit.gr_inked(mut k: Kit) {
     let pal = gr_palette()
     let base = k.own.len()

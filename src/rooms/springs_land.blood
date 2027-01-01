@@ -1,0 +1,101 @@
+namespace town
+
+fn tr_near(x: f32, z: f32) -> f32 {
+    let near: f32 = 9.0
+    for p in TR_TARNS { near = min(near, p.reach(x, z)) }
+    near
+}
+
+fn tr_bank_y(x: f32, z: f32) -> f32 {
+    let best: f32 = -40.0
+    for i in 0..TR_N {
+        let p = TR_TARNS[i]
+        let dx = (x - p.c.x) / p.rx
+        let dz = (z - p.c.z) / p.rz
+        let r = max(sqrt(dx * dx + dz * dz), 0.01)
+        let back = sat(0.5 - 0.8 * dz / r - 0.3 * dx / r)
+        let out = max(r - 1.0, 0.0) * (p.rx + p.rz) * 0.5
+        let lvl = p.level(z)
+        let swell = (0.25 + 0.25 * sin(f(i) * 1.9)) * sin(min(out / 1.8, 1.0) * PI) * back
+        let fall = mix(1.4, 0.45, back) * out + 0.6 * max(out - 1.3, 0.0) * max(out - 1.3, 0.0)
+        let h = if r < 1.05 { lvl - 0.3 - 0.6 * (1.0 - back) } else { lvl - mix(0.8, 0.08, back) + swell - fall }
+        best = max(best, h)
+    }
+    for i in 0..TR_N - 1 {
+        let a = TR_TARNS[i]
+        let b = TR_TARNS[i + 1]
+        let ab = v2(b.c.x - a.c.x, b.c.z - a.c.z)
+        let ap = v2(x - a.c.x, z - a.c.z)
+        let u = sat(ap.dot(ab) / ab.dot(ab))
+        let c = a.c.lerp(b.c, u)
+        let w = v2(x - c.x, z - c.z)
+        let nrm = v2(ab.y, -ab.x).norm()
+        let side = -w.dot(nrm)
+        let r = mix((a.rx + a.rz) * 0.5, (b.rx + b.rz) * 0.5, u)
+        let lvl = c.y + (c.z - z) * TR_LEAN
+        if side > 0.0 {
+            let out = w.len() - r
+            let lump = noise2(x * 0.7, z * 0.7, 51)
+            let far_ = max(out - 0.9 - 0.5 * lump, 0.0)
+            let h = lvl - 0.35 + (0.3 + 0.25 * lump) * step(0.0, 1.0, out) - 0.6 * far_ * far_ - 0.8 * (1.0 - step(0.0, 0.6, side))
+            if out > -0.3 && tr_near(x, z) > 1.05 { best = max(best, h) }
+        }
+    }
+    let rough = 0.12 * noise2(x * 1.1, z * 1.1, 33) + 0.05 * noise2(x * 3.0, z * 3.0, 34)
+    let t = TR_TARNS[TR_N - 1]
+    let tail = step(t.c.x + 0.5, t.c.x - 1.5, x)
+    let off = abs(z - tr_tail_z(x))
+    let behind = z < tr_tail_z(x)
+    let zc = tr_tail_z(x)
+    let zz = zc + clamp_(z - zc, -0.9, 0.9)
+    let bed = tr_tail_y(x, zz) - 0.1 + 0.2 * step(0.5, 1.2, off) * (if behind { 1.0 } else { 0.3 }) - 0.5 * max(off - 1.3, 0.0) + rough * step(0.6, 1.2, off)
+    let joined = if behind { max(bed, mix(bed, best + rough, step(0.7, 1.6, off))) } else { max(bed, best + rough - 0.6 * tail) }
+    mix(best + rough, joined, tail)
+}
+fn tr_bank(x: f32, z: f32) -> V3 { v3(x, tr_bank_y(x, z), z) }
+
+fn Kit.tr_banks(mut k: Kit, m: TrLooks) {
+    let g = k.since()
+    let x0: f32 = -11.5
+    let x1: f32 = 10.0
+    let z0: f32 = 2.5
+    let z1: f32 = -13.0
+    let trav = m.trav
+    let sw = m.sward
+    k.skin(220, 160, { u, v =>
+        let x = mix(x0, x1, u)
+        let z = mix(z0, z1, v)
+        let near = tr_near(x, z)
+        let n = noise2(x * 0.8, z * 0.8, 12)
+        let t = TR_TARNS[TR_N - 1]
+        let wet = if x < t.c.x { abs(z - tr_tail_z(x)) * 0.9 + 0.6 } else { 9.0 }
+        let q = min(near, wet) + n * 0.35
+        if q < 1.3 { (trav, TR_TRAV2) } else if q < 1.5 { (trav, TR_TRAV3) } else { (sw, if n > 0.2 { TR_MOSSY } else { TR_SAGE2 }) }
+    }, { u, v => v2(u * 21.0, v * 15.0) }, { u, v => tr_bank(mix(x0, x1, u), mix(z0, z1, v)) })
+    k.tag(g, MELTS)
+}
+
+fn tr_tail_z(x: f32) -> f32 { let t = TR_TARNS[TR_N - 1]; t.c.z + 0.2 + 0.3 * sin((t.c.x - x) * 1.1) }
+fn tr_tail_y(x: f32, z: f32) -> f32 { let t = TR_TARNS[TR_N - 1]; t.level(z) - 0.015 - 0.03 * max(t.c.x - x, 0.0) }
+
+fn Kit.tr_tail(mut k: Kit, m: TrLooks) {
+    let t = TR_TARNS[TR_N - 1]
+    let g = k.since()
+    let water = m.water
+    k.skin(40, 6, { u, v =>
+        let e = abs(v - 0.5) * 2.0 + 0.15 * sin(u * 20.0)
+        (water, if e > 0.75 { TR_AQUA1 } else if e > 0.4 || u > 0.7 { TR_AQUA2 } else { TR_AQUA3 })
+    }, { u, v => v2(u * 5.0, v) }, { u, v =>
+        let x = mix(t.c.x - 0.6, t.c.x - 5.5, u)
+        let w = mix(0.8, 0.45, u) * (1.0 + 0.15 * sin(u * 13.0))
+        let z = tr_tail_z(x) + (v - 0.5) * 2.0 * w
+        v3(x, tr_tail_y(x, z), z)
+    })
+    k.tag(g, MELTS)
+    for i in 0..4 {
+        let x = t.c.x - 1.8 - 0.6 * f(i)
+        let z = tr_tail_z(x) + 0.15 * sin(f(i) * 3.0)
+        let y = tr_tail_y(x, z) + 0.015
+        k.faint_mark([v3(x, y, z), v3(x - 0.2, y, z + 0.02), v3(x - 0.4, y, z)], 1.6, 1, 0.7)
+    }
+}

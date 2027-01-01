@@ -15,7 +15,7 @@ fn cm_bough(from: V3, leave: V3, to: V3, arrive: V3, pull: f32) -> Vec<V3> {
     cm_bez(from, from.go(leave.norm(), l * pull), to.go(arrive.norm(), -l * pull * 0.9), to, 14)
 }
 
-const CM_MEET: V3 = V3 { x: 0.0, y: 6.95, z: -3.3 }
+const CM_MEET: V3 = V3 { x: 0.0, y: 7.35, z: -3.3 }
 
 fn cm_under(x: f32, z: f32) -> V3 { v3(x, cm_vault_y(x) - 0.06, z) }
 
@@ -26,12 +26,11 @@ fn Kit.cm_limb(mut k: Kit, m: CmLooks, path: [V3], w0: f32, w1: f32, d: f32) {
     k.cm_beam(path, w0, w1, d, side)
 }
 
-fn Kit.cm_tree_col(mut k: Kit, m: CmLooks, x: f32, z: f32, inward: f32, seed: u32) {
-    let d = dice(seed)
+fn Kit.cm_tree_col(mut k: Kit, m: CmLooks, x: f32, z: f32, inward: f32) {
     k.use(m.stone, 0)
     k.turned(x, 0.0, z, [v2(0.32, 0.0), v2(0.32, 0.08), v2(0.26, 0.14), v2(0.24, 0.30), v2(0.0, 0.30)], 24)
     let up = v3(0.0, 1.0, 0.0)
-    let fork: f32 = 3.0 + d.span(0.0, 0.2)
+    let fork: f32 = 3.2
     k.use(m.lam, 0)
     for i in 0..4 {
         let sx: f32 = if i & 1 == 0 { 1.0 } else { -1.0 }
@@ -42,7 +41,7 @@ fn Kit.cm_tree_col(mut k: Kit, m: CmLooks, x: f32, z: f32, inward: f32, seed: u3
     let root = v3(x, fork - 0.1, z)
     let main = cm_bough(root.add(v3(inward * 0.08, 0.0, 0.05)), v3(inward * 0.04, 1.0, 0.0), CM_MEET, v3(inward * 1.0, 0.40, 0.0), 0.58)
     k.cm_limb(m, main, 0.20, 0.13, 0.15)
-    let meet2 = v3(0.0, 7.25, -4.5)
+    let meet2 = v3(0.0, 7.60, -4.4)
     let deep = cm_bough(root.add(v3(inward * 0.06, 0.1, -0.07)), v3(inward * 0.03, 1.0, -0.2), meet2, v3(inward * 1.0, 0.35, -0.3), 0.55)
     k.cm_limb(m, deep, 0.16, 0.11, 0.13)
     let p = main[6]
@@ -62,39 +61,12 @@ fn Kit.cm_tree_col(mut k: Kit, m: CmLooks, x: f32, z: f32, inward: f32, seed: u3
 }
 
 fn Kit.cm_boss(mut k: Kit, m: CmLooks) {
-    for q in [CM_MEET, v3(0.0, 7.25, -4.5)] {
+    for q in [CM_MEET, v3(0.0, 7.60, -4.4)] {
         k.use(m.lam, 0)
         k.box(-0.07, q.y, q.z - 0.07, 0.07, cm_vault_y(0.0), q.z + 0.07)
         k.use(m.matt, CM_BRONZE)
         k.ball(q, v3(0.17, 0.17, 0.15), 14)
         k.use(m.glaze, CM_TURQ)
         k.ball(q.add(v3(0.0, 0.0, 0.12)), v3(0.09, 0.09, 0.05), 10)
-    }
-}
-
-fn Kit.cm_bridge(mut k: Kit, m: CmLooks) {
-    let x0 = CM_CX - CM_HW
-    let x1 = CM_CX + CM_HW
-    k.use(m.matt, WALNUT)
-    k.box(x0 - 0.02, CM_C0, -0.6, x1 + 0.02, CM_F1 - 0.1, 0.04)
-    k.use(m.matt, CEDAR)
-    k.box(x0 - 0.02, CM_F1 - 0.10, -0.005, x1 + 0.02, CM_F1 + 0.005, 0.10)
-    k.box(x0 - 0.02, CM_C0 - 0.01, -0.005, x1 + 0.02, CM_C0 + 0.06, 0.08)
-    let n: u64 = 9
-    let w = (x1 - x0) / f(n)
-    for i in 0..n {
-        let cx = x0 + w * (f(i) + 0.5)
-        let cy = (CM_C0 + CM_F1) * 0.5
-        k.use(m.glaze, if i % 2 == 0 { CM_DEEPTEAL } else { CM_LAPIS })
-        let _ = k.fresh()
-        k.cm_rect(cx - w * 0.5 + 0.05, cy - 0.11, cx + w * 0.5 - 0.05, cy + 0.11, 0.045)
-        k.cm_rosette(m, cx, cy, 0.105, 0.05, CM_SAFFRON, CM_IVORY, CM_APRICOT)
-        k.use(m.glaze, CM_TURQ)
-        for s in [-1.0f32, 1.0] { k.cm_petal(v2(cx + s * 0.12, cy), v2(cx + s * (w * 0.5 - 0.07), cy), 0.045, 0.05) }
-    }
-    k.use(m.lam, 0)
-    for s in [-1.0f32, 1.0] {
-        let x = CM_CX + s * CM_HW
-        k.cm_beam(curve([v3(x - s * 0.02, CM_C0 - 0.75, -0.12), v3(x - s * 0.10, CM_C0 - 0.35, -0.12), v3(x - s * 0.40, CM_C0 - 0.10, -0.12), v3(x - s * 0.85, CM_C0 - 0.04, -0.12)], 5), 0.13, 0.10, 0.16, v3(0.0, 0.0, 1.0))
     }
 }

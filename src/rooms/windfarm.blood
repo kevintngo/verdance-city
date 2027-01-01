@@ -1,78 +1,68 @@
 namespace town
 
+fn wf_outline() -> Vec<V2> {
+    eased([v2(-11.1, 1.0), v2(-10.6, -0.2), v2(-9.5, -1.2), v2(-7.8, -1.8), v2(-5.2, -1.95), v2(-3.2, -1.65), v2(-1.0, -1.9), v2(1.8, -2.0), v2(4.0, -1.7), v2(6.5, -1.85), v2(8.4, -1.5), v2(9.9, -0.8), v2(10.9, 0.3), v2(11.2, 1.6), v2(10.8, 3.0), v2(9.7, 4.7), v2(8.2, 7.5), v2(-8.5, 8.5), v2(-10.2, 3.4)], 2)
+}
+
+fn Kit.wf_trim_marks(mut k: Kit, from: Since) {
+    let v = vignette(wf_outline(), V2 {}, v2(1.0, 1.0))
+    let kept: Vec<Mark> = []
+    for i in 0..k.marks.len() {
+        let m = k.marks[i]
+        let p = k.dots[(m.from + m.count - 1).to_u64()]
+        if i < from.marks || abs(p.x) < 7.5 && p.y - 0.25 * p.z > -0.6 || v.depth_in(v2(p.x, p.y - 0.25 * p.z)) > 0.9 { kept.push(m) }
+    }
+    k.marks = kept
+}
+
 pub fn windfarm() -> Room {
     let k = city_kit("windfarm", 200)
     k.wf_stuff()
     k.wf_more_stuff()
-    k.city_deck(PAVERS, 0, 21)
     let from = k.tris.len()
+    let g0 = k.since()
     k.wf_ground()
     k.wf_meadow()
-    k.wf_garden()
-    k.wf_house()
-    k.wf_paddock()
-    k.wf_mast()
-    k.wf_yard()
     k.wf_harvest_fields()
-    k.wf_valley()
-    k.wf_battery()
+    k.wf_trim_marks(g0)
+    let h = k.since()
+    k.wf_house()
+    k.shift_since(h, WF_HOME)
+    k.wf_apple_tree()
+    k.wf_station()
+    k.wf_fly()
+    k.wf_paddock()
+    k.wf_yard()
     k.wf_harvest(from)
-    let r = city_room(k, "windfarm", WF_TOP, [wf_kitchen_front(), wf_loft_front()])
+    let r = city_room(k, "windfarm", 13.0, [wf_kitchen_front().moved(WF_HOME)])
     wf_glaze(mut r)
     r.graded(v3(0.95, 1.12, 1.18), 1.10, 1.04)
-    r.moves.push(Moving { name: "winch", frames: 16, hold: 2, at: WF_DRUM, ppm: 180.0 })
-    r.moves.push(Moving { name: "anemometer", frames: 12, hold: 1, at: wf_anemo(), ppm: 180.0 })
-    r.moves.push(Moving { name: "ewe", frames: 16, hold: 4, at: wf_grazer(0).0, ppm: 160.0 })
-    r.moves.push(Moving { name: "ewe2", frames: 16, hold: 5, at: wf_grazer(1).0, ppm: 160.0 })
+    let v = vignette(wf_outline(), v2(0.5, 5.0), v2(11.0, 9.0))
+    v.open = true
+    v.melt = 1.4
+    v.ragged = 1.15
+    v.seed = 7
+    v.hush = 0.3
+    r.shaped(v)
+    r.bound(-11.0, -2.0, 11.0, 13.0)
+    r.moves.push(Moving { name: "winch", frames: 16, hold: 2, at: WF_DRUM.add(WF_STATION), by: WF_STATION, ppm: 180.0 })
+    r.moves.push(Moving { name: "ewe", frames: 16, hold: 4, at: wf_grazer().0, ppm: 160.0 })
     r.moves.push(Moving { name: "family", frames: 20, hold: 4, at: WF_FARMER.lerp(WF_CHILD, 0.5), ppm: 200.0 })
-    r.moves.push(Moving { name: "shepherd", frames: 12, hold: 4, at: wf_on(WF_HERDER.x, WF_HERDER.z), ppm: 180.0 })
-    r.moves.push(Moving { name: "hen", frames: 12, hold: 2, at: wf_pecker(0).0, ppm: 180.0 })
-    r.moves.push(Moving { name: "hen2", frames: 12, hold: 3, at: wf_pecker(1).0, ppm: 180.0 })
-    r.moves.push(Moving { name: "haymaker", frames: 16, hold: 3, at: wf_haymaker(), ppm: 160.0 })
-    r.moves.push(Moving { name: "cutter", frames: 16, hold: 2, at: WF_CUTTER, ppm: 160.0 })
-    r.moves.push(Moving { name: "rigger", frames: 12, hold: 4, at: wf_rigger(), ppm: 160.0 })
-    r.moves.push(Moving { name: "sock", frames: 12, hold: 2, at: wf_sock(0).0, ppm: 120.0 })
-    r.moves.push(Moving { name: "sock2", frames: 12, hold: 3, at: wf_sock(1).0, ppm: 120.0 })
-    r.moves.push(Moving { name: "kite", frames: 12, hold: 3, at: wf_toy(0).0, ppm: 110.0 })
-    r.moves.push(Moving { name: "kite2", frames: 12, hold: 4, at: wf_toy(1).0, ppm: 110.0 })
-    r.moves.push(Moving { name: "kite3", frames: 12, hold: 3, at: wf_toy(2).0, ppm: 110.0 })
-    r.moves.push(Moving { name: "dresser", frames: 16, hold: 2, at: wf_dresser(), ppm: 160.0 })
-    r.moves.push(Moving { name: "technician", frames: 12, hold: 4, at: wf_tech(), ppm: 160.0 })
-    r.moves.push(Moving { name: "press", frames: 16, hold: 4, at: wf_up(WF_PRESSER), ppm: 160.0 })
-    r.moves.push(Moving { name: "welder", frames: 12, hold: 4, at: wf_up(WF_WELDER), ppm: 180.0 })
+    r.moves.push(Moving { name: "shepherd", frames: 12, hold: 4, at: wf_herder_at(), ppm: 180.0 })
+    r.moves.push(Moving { name: "rotor", frames: 12, hold: 1, at: wf_rotor_at(), ppm: 140.0 })
     r
 }
 
 pub fn windfarm_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
     match i {
         0 => { k.wf_drum_turn(t); k.wf_winder(t, stage) }
-        1 => k.wf_anemometer(t)
-        2 | 3 => {
-            let (p, turn, s) = wf_grazer(i - 2)
-            let u = t + 0.45 * f(i - 2)
-            let ph = u - std.f32.floor(u)
-            k.wf_ewe(p, turn, s, 1.0 - 0.9 * between_(ph, 0.55, 0.92, 0.12), sin(t * TAU * 4.0), 0)
+        1 => {
+            let (p, turn, s) = wf_grazer()
+            k.wf_ewe(p, turn, s, 1.0 - 0.9 * between_(t, 0.55, 0.92, 0.12), sin(t * TAU * 4.0), 0)
         }
-        4 => k.wf_family(t, stage)
-        5 => k.wf_shepherd(t, stage)
-        6 | 7 => {
-            let (p, turn) = wf_pecker(i - 6)
-            let peck = max(sin(sat(t / 0.6) * PI * 3.0), 0.0)
-            if i == 6 { k.wf_hen(p, turn, 1.15, IVORY, OATMEAL, abs(peck), false) } else { k.wf_hen(p, turn, 1.1, OCHRE, RUST, abs(peck), false) }
-        }
-        8 => k.wf_toss_hay(t, stage)
-        9 => k.wf_cutter_pose(t, stage)
-        10 => k.wf_rigger_pose(t, stage)
-        11 | 12 => {
-            let (p, l, r) = wf_sock(i - 11)
-            if i == 11 { k.wf_windsock(p, l, r, t, PERSIMMON, CREAM) } else { k.wf_windsock(p, l, r, t, SAFFRON, MADDER) }
-        }
-        13 | 14 | 15 => k.wf_toy_kite(i - 13, t)
-        16 => k.wf_dresser_pose(t, stage)
-        17 => k.wf_tech_pose(t, stage)
-        18 => k.wf_pressing(t, stage)
-        19 => k.wf_welding(t, stage)
-        _ => k.wf_traveller(i, t, stage)
+        2 => k.wf_family(t, stage)
+        3 => k.wf_shepherd(t, stage)
+        _ => k.wf_rotor(t)
     }
 }
 

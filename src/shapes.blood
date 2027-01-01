@@ -2,11 +2,6 @@ namespace town
 
 pub fn slung(a: V3, b: V3, sag: f32, t: f32) -> V3 { a.lerp(b, t).add(v3(0.0, -4.0 * sag * t * (1.0 - t), 0.0)) }
 
-fn soft_box(p: V3, c: V3, h: V3, r: f32) -> f32 {
-    let q = v3(abs(p.x - c.x) - h.x, abs(p.y - c.y) - h.y, abs(p.z - c.z) - h.z)
-    v3(max(q.x, 0.0), max(q.y, 0.0), max(q.z, 0.0)).len() + min(max(q.x, max(q.y, q.z)), 0.0) - r
-}
-
 pub fn bay_hole(x: f32, y: f32, w: f32, spring: f32, rise: f32) -> Vec<V2> {
     let a = w * 0.5
     let out: Vec<V2> = [v2(x + a, y)]
@@ -149,35 +144,4 @@ pub fn Kit.stamp(mut k: Kit, tris: [Tri], m: Xf) {
         })
     }
     k.part += top + 2
-}
-
-pub fn Kit.stone(mut k: Kit, x: f32, y: f32, z: f32, r: f32, seed: u32) {
-    let d = dice(seed)
-    let look = k.look
-    let n: u64 = 6
-    let squash = d.span(0.55, 0.85)
-    let turn = d.span(0.0, TAU)
-    let pts: Vec<V3> = []
-    for j in 0..4 {
-        let up = (f(j) / 3.0) * 1.9 - 0.95
-        for i in 0..n {
-            let a = (f(i) + 0.5 * f(j % 2)) / f(n) * TAU + turn
-            let w = sqrt(1.0 - up * up * 0.86) * d.span(0.78, 1.12)
-            pts.push(v3(x + cos(a) * w * r, y + (up * squash + 0.45) * r + d.sway(0.09 * r), z + sin(a) * w * r))
-        }
-    }
-    for j in 0..3 {
-        for i in 0..n {
-            let a = pts[j * n + i]
-            let b = pts[j * n + (i + 1) % n]
-            let c = pts[(j + 1) * n + i]
-            let e = pts[(j + 1) * n + (i + 1) % n]
-            let _ = k.fresh()
-            if j % 2 == 0 { k.flat3(a, b, c); if d.roll() < 0.6 { let _ = k.fresh() }; k.flat3(b, e, c) }
-            else { k.flat3(a, b, e); if d.roll() < 0.6 { let _ = k.fresh() }; k.flat3(a, e, c) }
-        }
-    }
-    let _ = k.fresh()
-    for i in 1..n - 1 { k.flat3(pts[3 * n], pts[3 * n + i], pts[3 * n + i + 1]) }
-    k.look = look
 }

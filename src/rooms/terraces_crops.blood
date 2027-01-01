@@ -1,0 +1,115 @@
+namespace town
+
+const TR_GREENS: [u32; 5] = [TR_LEAF1, TR_LEAF2, TR_LEAF2, TR_LEAF3, TR_LEAF4]
+
+fn Kit.tr_cabbage(mut k: Kit, p: V3, s: f32, red: bool) {
+    let outer = if red { TR_PLUM } else { TR_KALE }
+    k.use(CANOPY_SOFT, if red { TR_MAUVE } else { TR_LEAF0 })
+    k.ball(p.add(v3(0.0, 0.11 * s, 0.0)), v3(0.12, 0.11, 0.12).mul(s), 8)
+    k.look = BLADE
+    for i in 0..9 {
+        let a = f(i) * 2.4
+        let o = v3(cos(a), 0.0, sin(a))
+        let up: f32 = if i < 6 { 0.45 } else { 1.1 }
+        k.dye = if i % 3 == 0 { if red { TR_MAUVE } else { TR_LEAF2 } } else { outer }
+        k.leaf(p.go(o, 0.05 * s).add(v3(0.0, 0.03, 0.0)), o.add(v3(0.0, up, 0.0)).norm(), v3(0.0, 1.0, 0.3).go(o, -0.4).norm(), 0.24 * s, 0.22 * s)
+    }
+}
+
+fn Kit.tr_lettuce(mut k: Kit, p: V3, s: f32) {
+    k.use(CANOPY_SOFT, TR_LEAF2)
+    k.ball(p.add(v3(0.0, 0.07 * s, 0.0)), v3(0.13, 0.09, 0.13).mul(s), 8)
+    k.look = BLADE
+    for i in 0..10 {
+        let a = f(i) * 2.4
+        let t = f(i) / 10.0
+        let o = v3(cos(a), 0.0, sin(a))
+        k.dye = if t < 0.5 { TR_LEAF3 } else if t < 0.8 { TR_LEAF1 } else { TR_LEAF0 }
+        k.leaf(p, o.add(v3(0.0, 0.5 + t * 1.4, 0.0)).norm(), v3(0.0, 1.0, 0.4).go(o, -0.5).norm(), 0.2 * s, 0.17 * s)
+    }
+}
+
+fn Kit.tr_chard(mut k: Kit, p: V3, s: f32) {
+    for i in 0..7 {
+        let a = f(i) * 2.4
+        let o = v3(cos(a), 0.0, sin(a))
+        let d = o.mul(0.6).add(v3(0.0, 1.0, 0.0)).norm()
+        let q = p.go(d, 0.14 * s)
+        k.use(PETAL, if i % 2 == 0 { TR_TOMATO } else { TR_GOLD })
+        k.rod(p, q, 0.016 * s, 4)
+        k.use(BLADE, if i % 2 == 0 { TR_LEAF3 } else { TR_LEAF2 })
+        k.leaf(q, d, v3(o.x * 0.5, 0.5, 1.0).norm(), 0.26 * s, 0.15 * s)
+    }
+}
+
+fn Kit.tr_leek(mut k: Kit, p: V3, s: f32) {
+    k.use(BLADE, TR_SAGE0)
+    k.rod(p, p.add(v3(0.0, 0.14 * s, 0.0)), 0.022 * s, 5)
+    for i in 0..5 {
+        let a = (f(i) - 2.0) * 0.32
+        k.dye = if i % 2 == 0 { TR_AGAVE1 } else { TR_AGAVE2 }
+        k.leaf(p.add(v3(0.0, 0.1 * s, 0.0)), v3(sin(a), 1.0, 0.1 * cos(f(i))).norm(), v3(0.0, 0.3, 1.0), 0.36 * s, 0.05 * s)
+    }
+}
+
+fn Kit.tr_pepper(mut k: Kit, p: V3, s: f32, fruit: u32) {
+    k.use(BLADE, TR_LEAF4)
+    k.rod(p, p.add(v3(0.0, 0.25 * s, 0.0)), 0.015, 4)
+    k.foliage(p.add(v3(0.0, 0.36 * s, 0.0)), v3(0.22, 0.2, 0.18).mul(s), TR_GREENS, 0.11)
+    for i in 0..6 {
+        let q = p.add(v3(k.dice.sway(0.18) * s, k.dice.span(0.26, 0.5) * s, 0.21 * s))
+        k.tr_chili(q, v3(k.dice.sway(0.4), -1.0, 0.2), 0.14 * s, if i >= 4 { TR_GOLD } else { fruit })
+    }
+}
+
+fn Kit.tr_squash(mut k: Kit, p: V3, s: f32, fruit: u32) {
+    k.use(CANOPY_SOFT, TR_LEAF3)
+    k.ball(p.add(v3(0.0, 0.06, 0.0)), v3(0.26, 0.1, 0.2).mul(s), 8)
+    k.look = BLADE
+    for i in 0..8 {
+        let a = f(i) * 2.4
+        let o = v3(cos(a), 0.0, sin(a))
+        k.dye = tone_of(TR_LEAVES, k.dice.span(0.3, 0.8))
+        k.leaf(p.add(v3(0.0, 0.1 * s, 0.0)), o.add(v3(0.0, 0.35, 0.0)).norm(), v3(0.0, 1.0, 0.5).norm(), 0.3 * s, 0.26 * s)
+    }
+    if fruit > 0 { k.pumpkin(p.x + 0.12 * s, p.y, p.z + 0.22 * s, 0.15 * s, k.dice.roll() * 3.0, fruit) }
+}
+
+fn Kit.tr_lavender(mut k: Kit, p: V3, s: f32) {
+    k.tr_grass(p.x, p.y, p.z, 0.28 * s, 9, false)
+    for i in 0..8 {
+        let tip = p.add(v3(k.dice.sway(0.17) * s, s * k.dice.span(0.38, 0.5), k.dice.sway(0.1) * s))
+        k.mark([p, tip], 1.2, 6)
+        k.use(PETAL, if i % 2 == 0 { TR_MAUVE } else { TR_LILAC })
+        k.tube([tip.lerp(p, 0.32), tip], [0.024 * s, 0.01 * s], 5)
+    }
+}
+
+fn Kit.tr_tomato(mut k: Kit, p: V3, s: f32) {
+    let h = 0.95 * s
+    k.use(BAMBOO, TR_STRAW2)
+    k.rod(p.add(v3(0.05, 0.0, -0.05)), p.add(v3(0.07, h + 0.12, -0.05)), 0.014, 5)
+    k.foliage(p.add(v3(0.0, h * 0.45, 0.0)), v3(0.22, 0.24, 0.17).mul(s), TR_GREENS, 0.11)
+    k.foliage(p.add(v3(0.05, h * 0.78, 0.0)), v3(0.16, 0.17, 0.14).mul(s), TR_GREENS, 0.1)
+    k.use(PETAL, TR_TOMATO)
+    for i in 0..8 { k.ball(p.add(v3(k.dice.sway(0.18) * s, h * k.dice.span(0.3, 0.88), 0.21 * s)), v3(0.055, 0.052, 0.055).mul(s), 6) }
+}
+
+fn tr_crop_gap(kind: u64) -> f32 {
+    match kind { 0 => 0.36, 1 => 0.42, 2 => 0.36, 3 => 0.2, 4 => 0.52, 5 => 0.36, 7 => 0.62, 8 => 0.42, 10 => 0.5, _ => 0.42 }
+}
+
+fn Kit.tr_crop(mut k: Kit, p: V3, s: f32, kind: u64) {
+    match kind {
+        0 => k.tr_lettuce(p, s)
+        2 => k.tr_chard(p, s)
+        3 => k.tr_leek(p, s)
+        4 => k.tr_pepper(p, s, TR_TOMATO)
+        5 => k.tr_mound(p, 0.17 * s, TR_GREENS, TR_GOLD)
+        7 => { let c: u32 = if k.dice.roll() < 0.85 { [TR_OCHRE2, TR_OCHRE, TR_OCHRE2, TR_SAGE1][k.dice.among(4)] } else { 0 }; k.tr_squash(p, s, c) }
+        8 => k.tr_lavender(p, s)
+        9 => k.tr_cabbage(p, s, true)
+        10 => k.tr_tomato(p, s)
+        _ => k.tr_cabbage(p, s, false)
+    }
+}

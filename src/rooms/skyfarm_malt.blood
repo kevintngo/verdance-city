@@ -1,29 +1,7 @@
 namespace town
 
-const SF_GRAIN: u32 = 196
-const SF_GRAIN2: u32 = 197
-const SF_GLAZE: u32 = 198
-const SF_FLAG: u32 = 199
-const SF_ROAST: u32 = 200
-const SF_KILN: u32 = 201
-const SF_BRUSHED: u32 = 202
-const SF_LIME: u32 = 203
-const SF_FRIEZE: u32 = 204
-
-fn Kit.sf_malt_looks(mut k: Kit) {
-    let _ = k.stuff(Look { pale: 1.05, rough: 0.12, wash: v3(0.92, 0.67, 0.27), pitch: 5.0, ink: 19, edge: 7, line: 0.55, most: 0.35, least: 0.1 })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.12, wash: v3(0.80, 0.53, 0.20), pitch: 5.0, ink: 7, edge: 7, line: 0.55, most: 0.35, least: 0.1 })
-    let _ = k.stuff(Look { lay: .Subway, w: 0.24, h: 0.12, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.45, wash: v3(0.16, 0.42, 0.50), pitch: 8.0, ink: 9, most: 0.35 })
-    let _ = k.stuff(Look { lay: .Tiles, w: 0.5, h: 0.5, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.05, motley: 0.15, wash: v3(0.74, 0.77, 0.78), pair: DUSK, pitch: 9.0, ink: 8, most: 0.25 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.3, wash: v3(0.56, 0.32, 0.14), pitch: 4.5, ink: 7, edge: 7, line: 0.6, most: 0.5, least: 0.25 })
-    let _ = k.stuff(Look { lay: .Subway, w: 0.22, h: 0.08, bevel: 0.010, rough: 0.05, pale: 1.0, mixed: 0.14, motley: 0.6, wash: v3(0.76, 0.36, 0.24), pitch: 8.0, ink: 7, most: 0.42 })
-    let _ = k.stuff(Look { pale: 1.1, rough: 0.0, wash: v3(0.78, 0.81, 0.84), pitch: 6.0, ink: 8, line: 0.85, most: 0.45 })
-    let _ = k.stuff(Look { pale: 1.1, rough: 0.0, wash: v3(0.99, 0.95, 0.86), pitch: 8.0, ink: 16, line: 0.8, most: 0.08 })
-    let _ = k.stuff(Look { lay: .Tiles, w: 0.2, h: 0.1, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.05, motley: 0.2, wash: v3(0.96, 0.93, 0.85), pair: OCHRE, pitch: 9.0, ink: 7, most: 0.2 })
-}
-
-const SF_GX0: f32 = -1.40
-const SF_GX1: f32 = 1.45
+const SF_GX0: f32 = -1.62
+const SF_GX1: f32 = 1.30
 const SF_GZF: f32 = -1.95
 const SF_GZB: f32 = -3.22
 const SF_GDECK: f32 = 0.40
@@ -43,8 +21,8 @@ fn sf_box_grain(x: f32, z: f32) -> f32 {
     SF_F1 + 0.56 + 0.34 * v + 0.08 * sf_furrow(sf_box_u(x, z)) + heap
 }
 
-const SF_PX0: f32 = -0.95
-const SF_PX1: f32 = 1.15
+const SF_PX0: f32 = -1.15
+const SF_PX1: f32 = 1.0
 const SF_PZF: f32 = -0.50
 const SF_PZB: f32 = -1.82
 
@@ -142,20 +120,7 @@ fn Kit.sf_malt_rake(mut k: Kit, x: f32, y: f32, z: f32, long: f32, lean: f32) {
     k.at = b
 }
 
-fn Kit.sf_malt_jar(mut k: Kit, x: f32, y: f32, z: f32, s: f32, tone: u32) {
-    k.use(PAINTED, tone)
-    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.05 * s, 0.0), v2(0.055 * s, 0.01 * s), v2(0.055 * s, 0.11 * s), v2(0.0, 0.11 * s)], 14)
-    k.use(BOTTLE, 0)
-    k.turned(x, y + 0.11 * s, z, [v2(0.055 * s, 0.0), v2(0.055 * s, 0.03 * s), v2(0.04 * s, 0.05 * s), v2(0.0, 0.05 * s)], 14)
-    k.use(STEEL, CHARCOAL)
-    k.turned(x, y + 0.155 * s, z, [v2(0.0, 0.0), v2(0.045 * s, 0.0), v2(0.045 * s, 0.025 * s), v2(0.0, 0.025 * s)], 14)
-    k.use(PAGE, 0)
-    k.box(x - 0.025 * s, y + 0.04 * s, z + 0.054 * s, x + 0.025 * s, y + 0.08 * s, z + 0.058 * s)
-}
-
-const SF_MALTS: [u32; 6] = [BUTTER, OCHRE, MUSTARD, RUST, UMBER, WALNUT]
-
-fn Kit.sf_steep(mut k: Kit, x: f32, z: f32, r: f32, low: f32, h: f32, look_: u32, dye_: u32) {
+fn Kit.sf_steep(mut k: Kit, x: f32, z: f32, r: f32, low: f32, h: f32) {
     let y = SF_F1
     let cone = r * 1.05
     let b = y + low
@@ -171,11 +136,11 @@ fn Kit.sf_steep(mut k: Kit, x: f32, z: f32, r: f32, low: f32, h: f32, look_: u32
         k.block(p.x, y, p.z, 0.1, 0.03, 0.1)
         k.rod(v3(p.x, y + 0.25, p.z), v3(q.x, y + 0.25, q.z), 0.015, 6)
     }
-    k.use(look_, dye_)
+    k.use(COPPER, 0)
     k.turned(x, b, z, [v2(0.07, 0.0), v2(r, cone), v2(r, cone + h), v2(r * 0.82, cone + h + r * 0.22), v2(r * 0.3, cone + h + r * 0.36), v2(0.0, cone + h + r * 0.38)], 32)
     k.use(STEEL, CHARCOAL)
     for t in [0.0f32, h - 0.03] { k.turned(x, m + t, z, [v2(r, -0.01), v2(r + 0.015, 0.0), v2(r + 0.015, 0.035), v2(r, 0.045)], 32) }
-    k.use(ENAMEL, if look_ == COPPER { PRUSSIAN } else { COBALT })
+    k.use(ENAMEL, PRUSSIAN)
     k.turned(x, m + max(h * 0.72, 0.35), z, [v2(r + 0.006, 0.0), v2(r + 0.006, 0.07)], 32)
     k.use(STEEL, SILVER)
     k.turned(x, b - 0.12, z, [v2(0.0, 0.0), v2(0.075, 0.0), v2(0.075, 0.14), v2(0.0, 0.14)], 14)
@@ -201,11 +166,6 @@ fn Kit.sf_steep(mut k: Kit, x: f32, z: f32, r: f32, low: f32, h: f32, look_: u32
     k.turned(x, top + r * 0.36, z, [v2(0.09, 0.0), v2(0.13, 0.0), v2(0.13, 0.04), v2(0.09, 0.04)], 14)
 }
 
-const SF_STEEP_A: V3 = V3 { x: -3.02, y: 0.0, z: -2.62 }
-const SF_STEEP_B: V3 = V3 { x: -2.02, y: 0.0, z: -2.84 }
-const SF_CHUTE_TOP: V3 = V3 { x: -2.02, y: 4.62, z: -2.80 }
-const SF_CHUTE_END: V3 = V3 { x: -1.02, y: 4.46, z: -2.50 }
-
 fn Kit.sf_chute(mut k: Kit, a: V3, b: V3, w: f32, paint: u32) {
     let e = b.sub(a)
     let l = e.len()
@@ -220,29 +180,6 @@ fn Kit.sf_chute(mut k: Kit, a: V3, b: V3, w: f32, paint: u32) {
     k.use(SF_GRAIN, 0)
     k.box(0.02, 0.0, -w * 0.5, l, 0.05, w * 0.5)
     k.at = back
-}
-
-fn Kit.sf_steeping(mut k: Kit) {
-    let y = SF_F1
-    let c = SF_C1
-    let zb = -SF_DEEP
-    let a = SF_STEEP_A
-    let b = SF_STEEP_B
-    k.sf_steep(a.x, a.z, 0.50, 0.55, 0.82, COPPER, 0)
-    k.sf_steep(b.x, b.z, 0.40, SF_CHUTE_TOP.y - y + 0.12, 0.46, ENAMEL, CHALK)
-    k.sf_chute(SF_CHUTE_TOP.add(v3(-0.08, 0.01, 0.0)), SF_CHUTE_END, 0.22, BARNRED)
-    k.use(STEEL, CHARCOAL)
-    let hang_ = SF_CHUTE_TOP.lerp(SF_CHUTE_END, 0.85)
-    for o in [-0.12f32, 0.12] { k.rod(hang_.add(v3(0.0, 0.05, o)), v3(hang_.x, c, hang_.z + o), 0.008, 4) }
-
-    k.pipe([v3(SF_L1, y + 1.30, zb + 0.12), v3(-1.52, y + 1.30, zb + 0.12), v3(-1.52, y + 2.2, zb + 0.12), v3(-1.52, y + 2.2, b.z), v3(b.x - 0.0, y + 2.2, b.z)], 0.035, CERULEAN)
-    k.pipe([v3(a.x, y + 0.43, a.z), v3(a.x, y + 0.22, a.z), v3(a.x, y + 0.22, zb + 0.1)], 0.045, SILVER)
-    k.sf_valve(-1.52, y + 1.72, zb + 0.28, 0.09, VERMILION)
-    k.use(STEEL, CHARCOAL)
-    k.box(b.x - 0.3, y + 0.86, b.z + 0.24, b.x + 0.3, y + 0.90, b.z + 0.28)
-    k.sf_readout(b.x, y + 0.95, b.z + 0.34, 0.28, 0.2)
-    k.use(STEEL, CHARCOAL)
-    k.box(-3.5, y, -2.05, -1.6, y + 0.008, -1.97)
 }
 
 fn Kit.sf_germ_box(mut k: Kit) {
@@ -265,11 +202,11 @@ fn Kit.sf_germ_box(mut k: Kit) {
     k.use(SF_DARK, 0)
     k.box(x0 + 0.1, y, zb, x1 - 0.1, deck, zf - 0.55)
     k.box(x0 + 0.1, y, zb, x1 - 0.1, y + 0.04, zf)
-    k.use(ENAMEL, CERULEAN)
+    k.use(ENAMEL, SLATEBLUE)
     k.sf_cyl(v3(x0 + 0.1, y + 0.18, zf - 0.30), v3(x1 - 0.1, y + 0.18, zf - 0.30), 0.09, 16)
     for i in 0..8 {
         let x = mix(x0 + 0.3, x1 - 0.3, f(i) / 7.0)
-        k.use(ENAMEL, CERULEAN)
+        k.use(ENAMEL, SLATEBLUE)
         k.rod(v3(x, y + 0.2, zf - 0.30), v3(x, deck, zf - 0.30), 0.035, 8)
         k.use(STEEL, SILVER)
         k.sf_cyl(v3(x + 0.14, y + 0.17, zf - 0.30), v3(x + 0.17, y + 0.17, zf - 0.30), 0.10, 16)
@@ -319,17 +256,31 @@ fn Kit.sf_floor_piece(mut k: Kit) {
     }, { u, v => v2(u * 2.4, v * 1.2) }, { u, v => let x = mix(SF_PX0, SF_PX1, u); let z = mix(SF_PZF, SF_PZB, v); v3(x, sf_piece_grain(x, z), z) })
     k.sf_kernels(SF_PX0, SF_PX1, SF_PZB, SF_PZF, 560, false, 9)
     let d = dice(77)
-    for i in 0..90 {
+    for i in 0..50 {
         let x = d.span(SF_PX0 - 0.6, SF_PX1 + 0.3)
         let z = d.span(-0.9, -0.25)
         k.use(PETAL, if i % 2 == 0 { SAFFRON } else { OCHRE })
         k.sf_corn(v3(x, SF_F1 + 0.008, z), d.roll() * 3.0, 0.9)
     }
-    let p = v3(0.75, sf_piece_grain(0.75, -1.5), -1.5)
-    k.use(STEEL, SILVER)
-    k.rod(p.add(v3(0.0, -0.1, 0.0)), p.add(v3(0.05, 0.40, 0.0)), 0.01, 5)
-    k.use(ENAMEL, VERMILION)
-    k.block(p.x + 0.05, p.y + 0.38, p.z, 0.10, 0.13, 0.05)
-    k.use(SCREEN, 0)
-    k.box(p.x + 0.02, p.y + 0.43, p.z + 0.025, p.x + 0.08, p.y + 0.49, p.z + 0.03)
+}
+
+const SF_STEEP: V3 = V3 { x: -2.32, y: 0.0, z: -2.72 }
+const SF_CHUTE_TOP: V3 = V3 { x: -2.20, y: 4.62, z: -2.70 }
+const SF_CHUTE_END: V3 = V3 { x: -1.22, y: 4.46, z: -2.50 }
+
+fn Kit.sf_steeping(mut k: Kit) {
+    let y = SF_F1
+    let c = SF_C1
+    let zb = -SF_DEEP
+    let a = SF_STEEP
+    let px: f32 = -1.72
+    k.sf_steep(a.x, a.z, 0.46, SF_CHUTE_TOP.y - y + 0.12, 0.62)
+    k.sf_chute(SF_CHUTE_TOP.add(v3(-0.08, 0.01, 0.0)), SF_CHUTE_END, 0.22, BARNRED)
+    k.use(STEEL, CHARCOAL)
+    let hang_ = SF_CHUTE_TOP.lerp(SF_CHUTE_END, 0.85)
+    for o in [-0.12f32, 0.12] { k.rod(hang_.add(v3(0.0, 0.05, o)), v3(hang_.x, c, hang_.z + o), 0.008, 4) }
+    k.pipe([v3(-SF_IN, y + 1.55, zb + 0.12), v3(px, y + 1.55, zb + 0.12), v3(px, y + 2.25, zb + 0.12), v3(px, y + 2.25, a.z), v3(a.x, y + 2.25, a.z)], 0.035, SLATEBLUE)
+    k.sf_valve(px, y + 1.85, zb + 0.28, 0.09, BARNRED)
+    k.use(STEEL, CHARCOAL)
+    k.box(-2.8, y, -2.2, -1.85, y + 0.008, -2.12)
 }

@@ -108,7 +108,6 @@ pub fn styles_js() -> str {
     for q in [("whole", whole_glsl()), ("part", part_glsl()), ("tooth", tooth_glsl()), ("fair", fair_glsl()), ("calm", calm_glsl()), ("hang", hang_glsl())] {
         out.push("  ${q.0}: ${std.json.encode(q.1)},\n")
     }
-    out.push("  ridge: '${std.enc.base64_str(ridge_heights(), .Standard)}',\n")
     out.push("  styles: {\n")
     for s in styles() { out.push("    ${s.name}: { label: '${s.label}', charts: [${s.charts}], paper: '${six(s.paper)}', ink: '${six(s.ink)}', glsl: ${std.json.encode(style_glsl(s.glsl, s.way))} },\n") }
     out.push("  },\n  moods: {\n")

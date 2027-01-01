@@ -1,162 +1,188 @@
 namespace town
 
-const WF_MAST: V3 = V3 { x: -2.10, y: 0.0, z: -2.95 }
-const WF_TREE: V3 = V3 { x: -0.75, y: 0.0, z: -8.8 }
-const WF_SHED: V3 = V3 { x: -4.15, y: 0.0, z: -8.3 }
-const WF_SHED_Y: f32 = 2.0
-const WF_TRACK_END: f32 = -7.7
+const WF_STATION: V3 = V3 { x: -0.85, y: 0.0, z: -0.20 }
+const WF_BACK_Z: f32 = -10.0
+const WF_MID_Z: f32 = -4.0
+
+fn wf_crest(x: f32) -> f32 {
+    through([v2(-14.0, 1.2), v2(-11.5, 1.6), v2(-9.5, 2.3), v2(-6.5, 3.0), v2(-3.5, 3.15), v2(-1.0, 3.15), v2(1.5, 3.55), v2(4.0, 4.0), v2(6.3, 3.85), v2(8.5, 3.45), v2(10.5, 3.4), v2(14.0, 3.2)], x)
+}
+
+fn wf_mid(x: f32) -> f32 {
+    through([v2(-2.0, 0.0), v2(1.0, 0.6), v2(2.8, 1.25), v2(4.5, 1.9), v2(6.8, 2.5), v2(8.8, 2.65), v2(11.0, 2.45), v2(14.0, 2.3)], x)
+}
+
+fn wf_swell(x: f32, z: f32, cx: f32, cz: f32, rx: f32, rz: f32) -> f32 {
+    let a = (x - cx) / rx
+    let b = (z - cz) / rz
+    std.f32.exp(-(a * a + b * b))
+}
+
+fn wf_flat(x: f32, z: f32) -> f32 {
+    let hx = x - WF_HOME.x
+    let pad = step(WF_X0 - 2.2, WF_X0 - 0.4, hx) * step(WF_X1 + 2.2, WF_X1 + 0.4, hx) * step(-8.5, -3.6, z)
+    let yard = step(3.0, 1.4, abs(x - WF_STATION.x)) * step(3.4, 1.3, abs(z - WF_STATION.z))
+    max(pad, yard)
+}
+
+fn wf_back(x: f32, z: f32) -> f32 {
+    let top = wf_crest(x) + 0.25 * WF_BACK_Z
+    let t = sat((2.5 - z) / (2.5 - WF_BACK_Z))
+    let climb = 0.3 * t + 0.7 * t * t * (3.0 - 2.0 * t)
+    let swell = (0.22 * wf_swell(x, z, -10.0, -1.0, 1.8, 2.4) + 0.04 * noise2(x * 0.35, z * 0.45, 12)) * step(1.0, 0.6, t)
+    let fore = -0.03 * max(z - 2.5, 0.0)
+    mix(top * climb + swell + fore, 0.0, wf_flat(x, z))
+}
+
+fn wf_mid_z(x: f32) -> f32 { WF_MID_Z + 1.5 * step(5.0, 0.0, x) }
+
+fn wf_front(x: f32, z: f32) -> f32 {
+    let zm = wf_mid_z(x)
+    let base = wf_back(x, z)
+    let lift_ = max(wf_mid(x) + 0.25 * zm - wf_back(x, zm), 0.0)
+    let t = sat((3.0 - z) / (3.0 - zm))
+    let prof = 1.0 - (1.0 - t) * (1.0 - t)
+    base + lift_ * (0.5 * prof + 0.5 * t * t * (3.0 - 2.0 * t))
+}
 
 fn wf_land(x: f32, z: f32) -> f32 {
-    let back = max(-z - 3.1, 0.0)
-    let climb = 2.35 * (1.0 - std.f32.exp(-back / 4.2)) * step(0.0, 1.2, back) + 0.03 * back
-    let knoll = 0.35 * std.f32.exp(-((x + 4.6) * (x + 4.6)) / 6.0) * step(1.0, 5.0, back)
-    let west = mix(0.35, 1.0, step(-6.4, -4.9, x))
-    let east = mix(1.0, 0.62, step(-3.2, -0.5, x))
-    let roll_ = 0.08 * noise2(x * 0.6, z * 0.6, 12) * step(0.0, 2.0, back)
-    let h = (climb + knoll) * west * east + roll_
-    let pad = step(if x < WF_SHED.x { 1.85 } else { 2.0 }, if x < WF_SHED.x { 1.45 } else { 1.4 }, abs(x - WF_SHED.x - 0.35)) * step(1.5, 0.9, abs(z - WF_SHED.z - 0.15))
-    max(mix(h, WF_SHED_Y, pad), 0.0)
+    let zm = wf_mid_z(x)
+    if z >= zm { return wf_front(x, z) }
+    let lift_ = wf_front(x, zm) - wf_back(x, zm)
+    wf_back(x, z) + lift_ * (1.0 - sat((zm - z) / 1.2))
 }
 
 fn wf_on(x: f32, z: f32) -> V3 { v3(x, wf_land(x, z), z) }
 
-fn wf_track(z: f32) -> f32 { through([v2(-8.0, -4.3), v2(-6.6, -4.15), v2(-5.2, -3.85), v2(-3.8, -3.75), v2(-2.2, -3.72), v2(-0.8, -3.62), v2(0.0, -3.55), v2(1.0, -3.55)], z) }
-fn wf_track_half(z: f32) -> f32 { mix(0.52, 0.28, sat(-z / 7.0)) + 0.06 * noise2(z * 1.3, 3.0, 5) }
-fn wf_on_track(x: f32, z: f32, slack: f32) -> bool { z > WF_TRACK_END && abs(x - wf_track(z)) < wf_track_half(z) + slack }
-
-fn Kit.wf_ground(mut k: Kit) {
-    k.use(WF_PASTURE, 0)
-    k.box(-6.5, -0.3, -12.0, 6.5, -0.02, 0.0)
-    k.skin(90, 80, { u, v =>
-        let x = mix(-7.0, 1.0, u)
-        let z = -13.0 * v
-        let n = noise2(x * 0.45 + 3.0, z * 0.7, 21) + 0.4 * noise2(x * 1.5, z * 2.0, 22)
-        if n > 0.16 { (WF_PASTURE2, 0) } else { (WF_PASTURE, 0) }
-    }, { u, v => v2(u * 8.0, v * 13.0) }, { u, v => wf_on(mix(-7.0, 1.0, u), -13.0 * v) })
-
-    k.wf_distance()
-
-    k.use(WF_DIRT, 0)
-    k.sheet(8, 70, { u, v =>
-        let z = mix(0.0, WF_TRACK_END, v)
-        let x = wf_track(z) + (u * 2.0 - 1.0) * wf_track_half(z)
-        v3(x, wf_land(x, z) + 0.015, z)
-    })
-    k.sheet(10, 6, { u, v =>
-        let s = u * 2.0 - 1.0
-        let w = wf_track_half(0.0) * (1.0 + 0.5 * v)
-        v3(wf_track(0.0) + s * w + 0.08 * noise2(v * 5.0, u * 3.0, 3), 0.008, v * (0.92 - 0.35 * s * s))
-    })
-    for s in [-0.45f32, 0.45] {
-        for seg in 0..5 {
-            let z0 = -0.2 - 1.3 * f(seg) - k.dice.span(0.0, 0.3)
-            k.faint_mark([wf_on(wf_track(z0 - 0.2 * f(i)) + s * wf_track_half(z0 - 0.2 * f(i)), z0 - 0.2 * f(i)).add(v3(0.0, 0.025, 0.0)) for i in 0..6], 2.2, 16, 0.6)
-        }
+fn wf_z_for(x: f32, sy: f32) -> f32 {
+    let lo = WF_BACK_Z
+    let hi: f32 = 10.0
+    for i in 0..16 {
+        let m = (lo + hi) * 0.5
+        if wf_back(x, m) - 0.25 * m > sy { lo = m } else { hi = m }
     }
-    k.use(WF_DIRT, 0)
-    k.wf_patch(v2(WF_MAST.x - 0.3, WF_MAST.z + 0.8), 1.1, 1.1, 4)
-    k.wf_patch(v2(-1.9, -0.2), 1.6, 0.7, 5)
-    for i in 0..5 {
-        let t = f(i) / 4.0
-        let x = mix(-1.25, WF_DOOR - 0.05, t)
-        let z = mix(0.55, 0.12, t) + 0.05 * sin(f(i) * 2.0)
-        k.use(CEMENT_PLAIN, if i % 2 == 0 { SANDSTONE } else { KHAKI })
-        k.wf_lump(v3(x, 0.0, z), v3(0.16, 0.03, 0.12), 0.7, 0.12)
-    }
+    (lo + hi) * 0.5
 }
 
-fn wf_far(u: f32, v: f32) -> V3 {
-    let x = mix(-7.5, 2.5, u)
-    let crest = 3.0 + 0.6 * sin(u * 4.2 + 0.4) + 0.2 * noise2(u * 7.0, 1.0, 8) - 3.2 * step(0.36, 0.13, u)
-    let z = mix(-12.0, -17.0, v)
-    v3(x, mix(mix(-0.5, 1.2, step(0.13, 0.3, u)), crest, sin(v * PI * 0.5)), z)
+fn wf_seen_on(x: f32, sy: f32) -> V3 {
+    let lo = wf_mid_z(x) + 0.01
+    let hi: f32 = 10.0
+    for i in 0..16 {
+        let m = (lo + hi) * 0.5
+        if wf_land(x, m) - 0.25 * m > sy { lo = m } else { hi = m }
+    }
+    wf_on(x, (lo + hi) * 0.5)
 }
 
-fn Kit.wf_distance(mut k: Kit) {
-    k.skin(70, 20, { u, v =>
-        let w = v + 0.10 * sin(u * 5.0) + 0.04 * noise2(u * 9.0, v * 3.0, 4)
-        if w > 0.50 && u > 0.2 && u < 0.74 { if noise2(u * 14.0, v * 5.0, 14) > 0.15 { (WF_WHEAT2, 0) } else { (WF_WHEATFIELD, 0) } } else if w > 0.55 && u > 0.4 { (WF_PASTURE2, 0) } else { (WF_FARHILL, 0) }
-    }, { u, v => v2(u * 10.0, v * 5.0) }, { u, v => wf_far(u, v) })
-    let soft = [GINKGO, SUNLEAF, OCHRE, OLIVE, MOSS]
-    for i in 0..19 {
-        let u = 0.26 + 0.035 * f(i)
-        let p = wf_far(u, 0.50 - 0.10 * sin(u * 5.0))
-        let r = k.dice.span(0.13, 0.25)
-        k.foliage(p.add(v3(0.0, r * 0.4, 0.0)), v3(r * 1.3, r * 0.8, r * 0.7), soft, 0.16)
-    }
-    for q in [v2(0.31, 0.6), v2(0.36, 0.45), v2(0.66, 0.6), v2(0.71, 0.45)] {
-        let p = wf_far(q.x, 0.97)
-        k.use(TREEBARK, 0)
-        k.rod(p, p.add(v3(0.0, q.y, 0.0)), 0.05, 5)
-        k.foliage(p.add(v3(0.0, q.y * 1.3, 0.0)), v3(q.y * 0.8, q.y * 0.85, q.y * 0.5), if q.y > 0.55 { WF_GOLDTREE } else { WF_TREEGREENS }, 0.22)
-    }
-    for i in 0..90 {
-        let u = k.dice.span(0.22, 0.58)
-        let p = wf_far(u, min(k.dice.span(0.76, 1.0) - 0.10 * sin(u * 5.0), 0.98))
-        k.faint_mark([p, p.add(v3(0.05, 0.13, 0.0))], 1.3, 19, 0.7)
-    }
-    for q in [v2(0.30, 0.86), v2(0.46, 0.84)] { k.wf_haycock(wf_far(q.x, q.y), 0.22) }
+fn wf_field_lo(x: f32) -> f32 { through([v2(-4.0, 3.5), v2(-2.8, 2.95), v2(-1.5, 2.6), v2(0.0, 2.25), v2(1.8, 1.95), v2(3.5, 1.8), v2(5.5, 1.85), v2(8.0, 2.2), v2(14.0, 2.2)], x) + 0.06 * noise2(x * 1.3, 2.0, 51) + 0.03 * noise2(x * 4.5, 1.0, 52) }
+
+fn wf_in_field(x: f32, z: f32) -> f32 {
+    if z >= wf_mid_z(x) && wf_front(x, z) > wf_back(x, z) + 0.02 { return -1.0 }
+    let sy = wf_back(x, z) - 0.25 * z
+    sy - wf_field_lo(x)
 }
 
-fn Kit.wf_haycock(mut k: Kit, p: V3, r: f32) {
-    k.use(WF_HAY, 0)
-    k.turned(p.x, p.y - r * 0.2, p.z, [v2(r * 0.9, 0.0), v2(r, r * 0.5), v2(r * 0.85, r * 1.1), v2(r * 0.5, r * 1.7), v2(r * 0.15, r * 2.1), v2(0.0, r * 2.15)], 14)
-    k.use(WF_GREYWOOD, 0)
-    k.rod(p.add(v3(0.0, r * 1.8, 0.0)), p.add(v3(0.02, r * 2.5, 0.0)), r * 0.06, 4)
-    for i in 0..6 { let a = (f(i) - 2.5) * 0.3; k.faint_mark([p.add(v3(a * r * 0.3, r * 1.7, r * 0.5)), p.add(v3(a * r, r * 0.5, r * 1.02))], 1.2, 7, 0.6) }
+fn wf_lane_z(x: f32) -> f32 { through([v2(-8.0, 0.6), v2(-5.0, 1.0), v2(-2.0, 1.3), v2(0.5, 1.7), v2(3.0, 2.3), v2(5.5, 3.4), v2(8.0, 5.0), v2(13.0, 7.0)], x) }
+fn wf_lane_half(x: f32) -> f32 { (0.75 + 0.18 * noise2(x * 0.9, 3.0, 5) + 0.07 * noise2(x * 3.0, 1.0, 6)) * step(-7.0, -5.5, x) * mix(1.0, 0.75, step(1.0, 8.0, x)) }
+
+fn wf_yard_in(x: f32, z: f32) -> f32 {
+    let a = v2((x - WF_STATION.x) / 1.7, (z - WF_STATION.z - 0.3) / 1.4).len()
+    let b = v2((x - WF_CX - WF_HOME.x) / 3.1, (z - 0.5) / 1.0).len()
+    (1.0 - min(a, b)) + 0.2 * noise2(x * 1.3, z * 1.6, 8)
+}
+
+fn wf_bare(x: f32, z: f32, slack: f32) -> bool { wf_yard_in(x, z) > -slack || abs(z - wf_lane_z(x)) < wf_lane_half(x) + slack }
+
+fn wf_turf_at(x: f32, z: f32) -> u32 {
+    let n = noise2(x * 0.22 + 3.0, z * 0.7, 21) + 0.3 * noise2(x * 0.9, z * 2.2, 22)
+    if n > 0.26 { WF_PASTURE2 } else if n < -0.12 { WF_DOWNS } else { WF_PASTURE }
 }
 
 fn Kit.wf_patch(mut k: Kit, c: V2, rx: f32, rz: f32, seed: u32) {
-    let _ = k.fresh()
-    let n: u64 = 28
-    let mid = v3(c.x, wf_land(c.x, c.y) + 0.008, c.y)
-    let ring: Vec<V3> = []
-    for i in 0..n + 1 {
-        let a = f(i % n) / f(n) * TAU
-        let w = 1.0 + 0.25 * noise2(cos(a) * 1.5 + 4.0, sin(a) * 1.5, seed)
-        let x = c.x + cos(a) * rx * w
-        let z = min(c.y + sin(a) * rz * w, 0.85)
-        ring.push(v3(x, wf_land(x, z) + 0.008, z))
+    k.sheet(40, 8, { u, v =>
+        let s = u * 2.0 - 1.0
+        let w = sqrt(max(1.0 - s * s, 0.0)) * (1.0 + 0.25 * noise2(u * 5.0 + v, 2.0, seed) + 0.1 * noise2(u * 14.0, v * 2.0, seed + 1))
+        let x = c.x + s * rx
+        let z = c.y + (1.0 - 2.0 * v) * rz * w
+        v3(x, wf_land(x, z) + 0.012, z)
+    })
+}
+
+fn wf_grid_z(x: f32, v: f32) -> f32 { if v < 0.6 { mix(11.0, wf_mid_z(x), v / 0.6) } else { mix(wf_mid_z(x), WF_BACK_Z, (v - 0.6) / 0.4) } }
+
+fn Kit.wf_ground(mut k: Kit) {
+    let g = k.since()
+    k.skin(220, 160, { u, v =>
+        let x = mix(-14.0, 14.0, u)
+        let z = wf_grid_z(x, v)
+        let n = noise2(x * 0.3 + 9.0, z * 0.9, 23) + 0.3 * noise2(x * 1.0, z * 2.5, 24)
+        let rim = z - wf_mid_z(x)
+        let lift_ = wf_front(x, wf_mid_z(x)) - wf_back(x, wf_mid_z(x))
+        if lift_ > 0.15 && rim < 0.0 && rim > -3.0 * sat(lift_ * 2.0) - n { (WF_MEAD3, 0) }
+        else if x > 2.0 && rim >= 0.0 && rim - 1.5 * step(2.0, 5.0, x) + 1.0 * n < 0.0 { (WF_PASTURE2, 0) }
+        else { (wf_turf_at(x, z), 0) }
+    }, { u, v => v2(u * 28.0, v * 21.0) }, { u, v => let x = mix(-14.0, 14.0, u); wf_on(x, wf_grid_z(x, v)) })
+    k.use(WF_DIRT, 0)
+    k.sheet(160, 6, { u, v =>
+        let x = mix(-8.0, 13.0, u)
+        let z = wf_lane_z(x) + (1.0 - 2.0 * v) * wf_lane_half(x)
+        v3(x, wf_land(x, z) + 0.02, z)
+    })
+    k.wf_patch(v2(WF_STATION.x, WF_STATION.z + 0.3), 1.7, 1.4, 4)
+    k.wf_patch(v2(WF_CX + WF_HOME.x, 0.5), 3.1, 1.0, 7)
+    for s in [-0.45f32, 0.45] {
+        for seg in 0..12 {
+            let x0 = -5.0 + 1.3 * f(seg) + k.dice.span(0.0, 0.4)
+            k.faint_mark([wf_on(x0 + 0.18 * f(i), wf_lane_z(x0 + 0.18 * f(i)) + s * wf_lane_half(x0 + 0.18 * f(i))).add(v3(0.0, 0.035, 0.0)) for i in 0..6], 2.0, 16, 0.55)
+        }
     }
-    for i in 0..n { k.flat3(mid, ring[i + 1], ring[i]) }
+    k.tag(g, MELTS)
+}
+
+fn wf_in_house(x: f32, z: f32) -> bool {
+    if x > 0.5 && x < 2.6 && z > 0.0 && z < 3.0 { return true }
+    let hx = x - WF_HOME.x
+    hx > WF_X0 - 0.4 && hx < WF_X1 + 0.4 && z < 0.3 && z > -3.8
 }
 
 fn Kit.wf_meadow(mut k: Kit) {
-    let greens = [GINKGO, SUNLEAF, OLIVE, OCHRE, MOSS, LICHEN]
-    let golds = [OCHRE, GINKGO, SAFFRON, SUNLEAF]
-    for i in 0..560 {
-        let x = k.dice.span(-5.9, -0.6)
-        let z = -k.dice.span(0.0, 12.5)
-        if wf_on_track(x, z, 0.02) { continue }
-        if x < WF_PLOT_X1 + 0.1 && z > -2.4 { continue }
-        if abs(x - WF_MAST.x + 0.3) < 1.1 && abs(z - WF_MAST.z - 0.8) < 1.1 { continue }
-        if abs(x + 1.9) < 1.5 && abs(z + 0.2) < 0.6 { continue }
-        if abs(x - WF_SHED.x - 0.35) < 1.4 && abs(z - WF_SHED.z) < 0.85 { continue }
-        if x > WF_WING - 0.1 && z < WF_WING_Z + 0.3 && z > -4.8 { continue }
+    let g = k.since()
+    let greens = [SUNLEAF, LICHEN, OLIVE, MOSS, LICHEN]
+    let golds = [GINKGO, SUNLEAF, OCHRE, LICHEN, SUNLEAF]
+    let d = dice(311)
+    for i in 0..2600 {
+        let x = d.span(-11.0, 11.0)
+        let z = mix(7.0, WF_BACK_Z + 0.1, d.roll())
+        if wf_in_house(x, z) || wf_bare(x, z, 0.05) || wf_in_field(x, z) > -0.08 { continue }
+        let drift = noise2(x * 0.45, z * 0.9, 31)
+        if d.roll() > 0.22 + drift * 1.3 { continue }
         let p = wf_on(x, z)
-        let drift = noise2(x * 0.7, z * 0.9, 31)
-        let tall = max(k.dice.span(0.10, 0.22) * (1.0 + drift), 0.06)
-        if drift > 0.05 { k.wf_grass(p, tall * 1.3, 6, golds) } else { k.wf_grass(p, tall, 5, greens) }
-        if drift < -0.05 && k.dice.roll() < 0.6 {
-            let c = [CREAM, SAFFRON, GINKGO, HEATHER, PERSIMMON, MARIGOLD][((x + 8.0) * 0.8 + z * -0.5).to_u64() % 6]
-            for j in 0..3 { k.wf_posy(p.add(v3(k.dice.sway(0.15), 0.0, k.dice.sway(0.1))), k.dice.span(0.14, 0.28), c) }
+        let tall = max(d.span(0.10, 0.20) * (1.0 + drift), 0.07)
+        if drift > 0.2 { k.wf_grass(p, tall * 1.25, 6, golds) } else { k.wf_grass(p, tall, 5, greens) }
+    }
+    for c in [v3(3.4, 0.0, 1.0), v3(6.0, 0.0, 2.4), v3(-9.0, 0.0, 0.8), v3(8.8, 0.0, -1.0), v3(-3.0, 0.0, 3.2)] {
+        for j in 0..9 {
+            let x = c.x + d.sway(0.7)
+            let z = c.z + d.sway(0.5)
+            if wf_bare(x, z, 0.1) || wf_in_house(x, z) { continue }
+            k.wf_posy(wf_on(x, z), d.span(0.14, 0.24), if j % 3 == 0 { SAFFRON } else { CREAM })
         }
     }
-    for i in 0..70 {
-        let z = -k.dice.span(0.0, 7.0)
+    for i in 0..110 {
+        let x = d.span(-7.5, 10.0)
         let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
-        let x = wf_track(z) + s * (wf_track_half(z) + k.dice.span(0.0, 0.1))
-        if x < WF_PLOT_X1 + 0.1 && z > -2.4 { continue }
-        if s > 0.0 && z > -3.2 { continue }
-        k.wf_grass(wf_on(x, z), k.dice.span(0.12, 0.24), 5, greens)
+        let z = wf_lane_z(x) + s * (wf_lane_half(x) + d.span(0.0, 0.12))
+        if wf_yard_in(x, z) > -0.1 || wf_in_house(x, z) { continue }
+        k.wf_grass(wf_on(x, z), d.span(0.10, 0.18), 5, greens)
     }
-    for q in [v3(-0.3, 0.6, -6.4), v3(-1.25, 0.42, -5.8), v3(5.68, 0.22, -0.6), v3(-1.2, 0.45, -10.8), v3(-5.6, 0.28, -4.4)] {
-        let p = wf_on(q.x, q.z)
-        k.shrub(p.x, p.y - 0.05, p.z, q.y, WF_TREEGREENS, if q.z > -6.0 { SAFFRON } else { 0 })
+    for i in 0..140 {
+        let x = mix(2.5, 12.0, (f(i) + d.roll()) / 140.0)
+        k.wf_grass(wf_on(x, wf_mid_z(x) + d.span(0.03, 0.3)), d.span(0.10, 0.22), 5, if i % 3 == 0 { golds } else { greens })
     }
-    for q in [v3(-5.7, 0.18, -5.6), v3(-5.5, 0.12, -5.5), v3(-3.3, 0.14, -7.3)] {
-        k.use(ROCK, 0)
-        let p = wf_on(q.x, q.z)
-        k.stone(p.x, p.y - q.y * 0.3, p.z, q.y, (q.x * -10.0).to_u32())
+    for i in 0..160 {
+        let x = mix(-11.0, 11.5, (f(i) + d.roll()) / 160.0)
+        if wf_in_field(x, WF_BACK_Z + 0.2) > 0.1 { continue }
+        k.wf_grass(wf_on(x, WF_BACK_Z + d.span(0.05, 0.3)), d.span(0.12, 0.24), 5, greens)
     }
+    k.tag(g, MELTS)
 }

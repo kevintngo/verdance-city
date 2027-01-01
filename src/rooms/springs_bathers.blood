@@ -1,0 +1,162 @@
+namespace town
+
+fn tr_bather(n: u32, suit: u32) -> (Body, Wear) {
+    let p = citizen(n)
+    (Body { tall: 1.48, ..p.0 }, Wear { garb: .Shirt, under: suit, legs: suit, hose: p.1.skin, shoes: p.1.skin, boots: false, vest: 0, belt: 0, buttons: 0, collar: 0, gloves: 0, apron: 0, arms: 4, band: suit, hat: .No, glasses: false, ..p.1 })
+}
+
+fn tr_robed(n: u32, c: u32, trim: u32) -> (Body, Wear) {
+    let p = citizen(n)
+    (p.0, Wear { garb: .Robe, main: c, under: CHALK, band: trim, long: 4.2, flare: 0.08, arms: 2, vest: 0, belt: 0, collar: 0, legs: p.1.skin, hose: p.1.skin, shoes: TR_WOOD, hat: .No, ..p.1 })
+}
+
+fn Kit.tr_head_towel(mut k: Kit, h: f32, c: u32) {
+    let e = k.put(scale(h, h, h))
+    k.use(WOOL, c)
+    let o = on_hair(0.25, 0.2, 1.12)
+    k.ball(o, v3(0.26, 0.07, 0.2), 12)
+    k.ball(o.add(v3(0.0, 0.09, 0.0)), v3(0.23, 0.06, 0.18), 12)
+    k.at = e
+}
+
+fn Kit.tr_bare_arms(mut k: Kit, from: u64, skin: u32) {
+    for i in from..k.tris.len() {
+        if k.tris[i].kind == ON_ARMS && k.tris[i].look == FABRIC { k.tris[i].look = FLESH; k.tris[i].dye = skin }
+    }
+}
+
+fn Stage.tr_dress_bathers(mut s: Stage) needs { std.tasks.Tasks } {
+    let suits: [u32; 6] = [MADDER, TR_OCHRE, CHALK, CORALSTONE, TR_ROSE, PEACOCK]
+    for i in 0..6 {
+        let p = tr_bather([3u32, 6, 9, 12, 5, 15][i], suits[i])
+        let who = s.dress(if i == 1 || i == 3 { (p.0, Wear { style: .Short, ..p.1 }) } else { p })
+        if i == 1 || i == 3 { let h = s.folk[who.to_u64()].body.head_size(); s.folk[who.to_u64()].head.all.tr_head_towel(h, CHALK) }
+    }
+}
+
+fn Kit.tr_soak(mut k: Kit, stage: Stage, n: u64, t: f32) {
+    let w = tr_soaker(n)
+    let i = tr_soak_kind(n)
+    let who = stage.folk[if i == 4 { 5 } else { i }]
+    let big = who.body.tall / TALL
+    let high = 0.45 / big
+    let sea = TR_SOAK / big
+    let b = sin(t * TAU + f(i))
+    let base = seated(t, high)
+    let o = base.hips.y
+    let rest_l = reach(v3(0.30, sea + 0.03, 0.12), v3(0.6, -0.2, -0.8), v3(0.35, -0.2, 0.8), v3(0.0, -1.0, 0.0), 0)
+    let rest_r = flipped(rest_l)
+    let pose = match i {
+        0 => Pose { face: .Sleep, hip_turn: v3(0.0, -0.22, 0.0), chest: v3(0.0, -0.05 + 0.015 * b, 0.0), head: v3(0.08 * b, -0.12, 0.06 * b), ..base.arms(rest_l, rest_r) }
+        1 => Pose { face: .Talk, chest: v3(0.1 * b, 0.04, 0.0), head: v3(0.15 + 0.08 * b, 0.02, 0.06 * b), ..base.arms(rest_l, arm_so(-0.2 - 0.03 * b, max(0.78 + o, sea + 0.06) + 0.03 * sin(t * TAU * 2.0), 0.19, v3(-0.15, 0.55 + 0.3 * b, 0.75), v3(0.45, 0.65, 0.0), 0)) }
+        2 => Pose { face: .Laugh, chest: v3(0.0, 0.03 + 0.02 * sin(t * TAU * 3.0), 0.0), head: v3(-0.15, -0.06 + 0.04 * sin(t * TAU * 3.0), -0.06), ..base.arms(arm_so(0.16, sea + 0.04, 0.2, v3(-0.5, 0.0, 0.8), v3(0.0, -1.0, 0.0), 0), rest_r) }
+        4 => Pose { face: .Glad, chest: v3(0.05 * b, 0.06, 0.0), head: v3(0.1 * b, 0.06, 0.0), ..base.arms(
+            reach(v3(0.26 + 0.06 * b, sea + 0.02 + 0.02 * sin(t * TAU * 2.0), 0.2), v3(0.8, -0.3, -0.5), v3(0.5, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0),
+            reach(v3(-0.26 - 0.06 * b, sea + 0.02 + 0.02 * sin(t * TAU * 2.0), 0.2), v3(0.8, -0.3, -0.5), v3(-0.5, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0)) }
+        _ => Pose { face: .Glad, hip_turn: v3(0.0, -0.15, 0.0), chest: v3(0.0, 0.0 + 0.015 * b, 0.0), head: v3(0.12 * b, -0.08, 0.05), ..base.arms(
+            reach(v3(0.11, 1.02 + o, -0.06), v3(1.0, 0.25, 0.1), v3(-0.7, 0.35, -0.2), v3(0.0, 0.2, 1.0), 0),
+            reach(v3(-0.11, 1.02 + o, -0.06), v3(1.0, 0.25, 0.1), v3(0.7, 0.35, -0.2), v3(0.0, 0.2, 1.0), 0)) }
+    }
+    let place = stand_at(w.x, w.y, w.z, w.turn)
+    k.folk = true
+    let from = k.tris.len()
+    let _ = k.person(who, pose, place)
+    k.tr_bare_arms(from, who.wear.skin)
+    k.folk = false
+}
+
+fn Kit.tr_pour(mut k: Kit, stage: Stage, t: f32) {
+    let who = stage.folk[4]
+    let w = tr_pourer()
+    let big = who.body.tall / TALL
+    let high = 0.28 / big
+    let base = seated(t, high)
+    let o = base.hips.y
+    let g = 0.5 - 0.5 * cos(t * TAU)
+    let hold = v3(0.27, 0.88 + o + 0.02 * g, 0.14)
+    let scoop = v3(0.46, 1.12 + o - 0.03 * g, 0.18)
+    let pose = Pose { face: .Glad, chest: v3(0.1, 0.08, -0.05), head: v3(0.3, 0.12, 0.08), ..base.arms(
+        reach(hold.add(v3(-0.03, -0.05, -0.03)), v3(0.9, -0.7, -0.1), v3(0.4, 0.8, 0.3), v3(0.0, 0.0, 1.0), 1),
+        arm_so(0.02, 0.70 + o, 0.2, v3(0.9, 0.1, 0.3), v3(0.0, -0.3, -1.0), 0)) }
+    let place = stand_at(w.x, w.y, w.z, w.turn)
+    k.folk = true
+    let from = k.tris.len()
+    let q = k.person(who, pose, place)
+    k.tr_bare_arms(from, who.wear.skin)
+    k.folk = false
+    let back = k.put(place.then(scale(big, big, big)))
+    let grip = grip_at(q, 0)
+    let dir = scoop.sub(grip).norm()
+    k.use(BAMBOO, 0); k.rod(grip.go(dir, -0.1), scoop, 0.014, 6)
+    let tilt_ = 1.3 + 0.5 * g
+    let bowl_ = shift(scoop.x, scoop.y, scoop.z).then(turn_z(tilt_)).then(shift(0.0, -0.05, 0.0))
+    let e = k.put(bowl_)
+    k.tr_pail(1.0)
+    k.at = e
+    let lip = bowl_.point(v3(0.11, 0.15, 0.0))
+    let land = q.shoulder[0].lerp(q.elbow[0], 0.45).add(v3(0.03, 0.04, 0.02))
+    let stream: Vec<V3> = [v3(mix(lip.x, land.x, sqrt(f(i) / 6.0)), mix(lip.y, land.y, power(f(i) / 6.0, 1.4)), mix(lip.z, land.z, f(i) / 6.0)) for i in 0..7]
+    k.use(SHALLOWS, TR_AQUA2)
+    k.tube(stream, [0.03, 0.028, 0.026, 0.025, 0.025, 0.027, 0.03], 6)
+    k.faint_mark([p.add(v3(0.0, 0.0, 0.03)) for p in stream], 2.0, 1, 0.9)
+    for j in 0..3 {
+        let s = f(j) - 1.0
+        let run_: Vec<V3> = [v3(land.x + 0.04 + (0.06 + s * 0.07) * sqrt(f(i) / 6.0), mix(land.y - 0.03, 0.0, f(i) / 6.0), land.z + 0.1) for i in 0..7]
+        k.use(SHALLOWS, TR_AQUA2); k.tube(run_, [0.014, 0.01], 5)
+        k.faint_mark([p.add(v3(0.0, 0.0, 0.02)) for p in run_], 1.8, 1, 0.9)
+    }
+    for j in 0..7 {
+        let u = t * 2.0 + f(j) / 7.0
+        u = u - std.f32.floor(u)
+        let a = f(j) * 2.4
+        k.use(FOAM, 0); k.ball(land.add(v3(cos(a) * 0.16 * u, 0.1 * sin(u * PI) - 0.2 * u * u, 0.04 + sin(a) * 0.1 * u)), v3(0.014, 0.02, 0.014), 6)
+    }
+    k.at = back
+}
+
+fn Kit.tr_haze(mut k: Kit, path: [V3], wide: f32, strong: f32) {
+    for q in [1.0f32, 0.7, 0.42] { k.touch(path, wide * q, 1, 3, strong * 0.4) }
+}
+
+const TR_SOAK: f32 = 0.80
+const TR_SOAKERS: u64 = 4
+
+fn tr_soak_kind(i: u64) -> u64 { [1u64, 2, 0, 3][i] }
+fn tr_soak_pool(i: u64) -> u64 { [4u64, 4, 3, 5][i] }
+fn tr_soaker(i: u64) -> TrSpot {
+    let at: [V2; 4] = [v2(-0.85, 0.3), v2(0.0, 0.6), v2(-0.5, 0.3), v2(-0.5, 0.4)]
+    let p = TR_TARNS[tr_soak_pool(i)].on(at[i].x, at[i].y)
+    tr_spot(p.x, p.y - TR_SOAK, p.z, [0.7f32, -0.6, 0.35, 0.2][i])
+}
+
+fn tr_steam_pool(i: u64) -> u64 { [0u64, 2, 4, 6][i] }
+
+fn Kit.tr_steam(mut k: Kit, i: u64, t: f32) {
+    let p = TR_TARNS[tr_steam_pool(i)]
+    let d = dice(70 + i.to_u32())
+    let n: u64 = 5
+    for j in 0..n {
+        let o = p.on(mix(-0.75, if i == 0 { 0.2 } else { 0.6 }, (f(j) + d.roll()) / f(n)) * p.rx, d.span(-0.6, 0.2) * p.rz)
+        let ph = d.roll()
+        let u = t + ph - std.f32.floor(t + ph)
+        let wave = d.roll() * TAU
+        let high = d.span(1.0, 1.5)
+        let long = d.span(0.6, 0.95)
+        let fade = sin(PI * u)
+        let y0 = high * u * 0.75
+        let path: Vec<V3> = []
+        for s in 0..9 {
+            let y = y0 + long * f(s) / 8.0
+            path.push(o.add(v3((0.06 + 0.12 * y) * sin(y * 4.5 + wave + u * 2.0) - 0.18 * y * y, y + 0.03, 0.1)))
+        }
+        k.tr_haze(path, mix(60.0, 110.0, u), 0.7 * fade)
+        k.touch(path, 8.0, 1, 3, 0.75 * fade)
+        k.touch([q.add(v3(0.12, -0.1, 0.0)) for q in path], 5.0, 1, 3, 0.5 * fade)
+    }
+    for j in 0..2 {
+        let o = p.on((f(j) - 0.5) * p.rx * 0.7, d.span(-0.5, 0.2))
+        let s = sin(t * TAU + f(j) * 2.0)
+        let path: Vec<V3> = [o.add(v3((f(q) / 6.0 - 0.5) * 1.1 + 0.15 * s, 0.1 + 0.05 * sin(f(q) * 1.3 + t * TAU + f(j)), 0.15)) for q in 0..7]
+        k.tr_haze(path, 80.0, 0.45 + 0.15 * s)
+    }
+}

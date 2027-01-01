@@ -12,8 +12,7 @@ fn wf_in(p: V3) -> V3 { v3(p.x, p.y + WF_FLOOR, p.z) }
 fn wf_seat(i: u64) -> (V3, f32) {
     match i {
         0 => (WF_BOARD.add(v3(-0.90, 0.0, 0.04)), 1.25)
-        1 => (WF_BOARD.add(v3(0.90, 0.0, 0.14)), -1.15)
-        _ => (WF_BOARD.add(v3(-0.18, 0.0, -0.56)), 0.10)
+        _ => (WF_BOARD.add(v3(0.90, 0.0, 0.14)), -1.15)
     }
 }
 
@@ -84,18 +83,12 @@ fn Kit.wf_range_nook(mut k: Kit) {
     k.stew_pot(0.12, 0.11, COPPER, 0, 0)
     k.at = g
     k.wf_jar(cx - 0.32, top + 0.40, WF_STOVE.z - 0.14, 0.05, 0.13, OATMEAL)
-    k.wf_jar(cx - 0.18, top + 0.40, WF_STOVE.z - 0.14, 0.045, 0.11, MUSTARD)
-    k.wf_crock(cx + 0.40, top + 0.40, WF_STOVE.z - 0.14, 0.06, 0.14, DENIM, OATMEAL)
     let m = 1.79
     let mz = z + 1.0
     k.wf_jug(cx - 0.70, m, mz, 1.1, TEAL)
     k.plate_row(cx - 0.55, cx + 0.05, m, z + 0.99, 0.11, [DENIM, RUST, FOREST])
     k.wf_crock(cx + 0.20, m, mz, 0.07, 0.18, OATMEAL, RUST)
-    k.wf_jar(cx + 0.36, m, mz, 0.05, 0.15, MARIGOLD)
-    k.wf_jar(cx + 0.47, m, mz + 0.01, 0.042, 0.11, OLIVE)
-    k.potted(cx + 0.60, m, mz, 0.13, 2, TERRACOTTA, 0)
     k.wf_braid(v3(cx - 0.80, 1.60, z + 1.12), 6, IVORY, 0.035)
-    k.wf_braid(v3(cx + 0.62, 1.60, z + 1.12), 5, OCHRE, 0.04)
     let r = k.put(shift(WF_X1 - 0.24, 0.0, -1.45).then(turn_y(-0.55)))
     k.use(WF_HEWN, 0)
     for s in [-0.30f32, 0.30] { for q in [-0.15f32, 0.15] { k.box(s - 0.025, 0.0, q - 0.025, s + 0.025, 0.86, q + 0.025) } }
@@ -149,7 +142,6 @@ fn Kit.wf_kitchen(mut k: Kit) {
     k.wf_crock(dx0 + 0.18, 0.72, z + 0.25, 0.10, 0.24, OATMEAL, DENIM)
     k.bowl(dx0 + 0.45, 0.72, z + 0.26, 0.13, TERRACOTTA, 0)
     k.heaped(dx0 + 0.45, 0.80, z + 0.26, 0.12, 0.04, [BARNRED, LICHEN, MUSTARD], PETAL)
-    k.wf_basket(dx0 + 0.25, 2.13, z + 0.15, 0.12, [OCHRE, NUT], false)
 
     let c0: f32 = 2.02
     let c1: f32 = 3.55
@@ -161,7 +153,6 @@ fn Kit.wf_kitchen(mut k: Kit) {
     k.box(c0 + 0.04, 0.14, z, c1 - 0.04, 0.17, z + 0.46)
     k.curtain(c0 + 0.08, c0 + 0.80, 0.10, 0.59, z + 0.44, WF_GINGHAM, 0, 0.0)
     k.wf_basket(c0 + 1.02, 0.17, z + 0.25, 0.15, [NUT, OCHRE, KHAKI], false)
-    k.wf_crock(c0 + 1.33, 0.17, z + 0.25, 0.12, 0.30, KHAKI, UMBER)
     k.use(CEMENT_PLAIN, OATMEAL)
     k.box(WF_KWIN - 0.30, 0.50, z + 0.06, WF_KWIN + 0.30, 0.70, z + 0.56)
     k.use(SHALLOWS, 0)
@@ -171,44 +162,25 @@ fn Kit.wf_kitchen(mut k: Kit) {
     k.tube([v3(WF_KWIN + 0.40, 0.90, z + 0.12), v3(WF_KWIN + 0.26, 0.90, z + 0.2), v3(WF_KWIN + 0.22, 0.84, z + 0.22)], [0.022, 0.02, 0.018], 6)
     k.tube(curve([v3(WF_KWIN + 0.42, 1.0, z + 0.12), v3(WF_KWIN + 0.55, 1.06, z + 0.12), v3(WF_KWIN + 0.64, 0.92, z + 0.12)], 4), [0.012], 5)
     k.loaf(3.32, 0.675, z + 0.32, 0.3, 0.55, 1)
-    k.wf_jug(3.45, 0.66, z + 0.12, 1.1, OATMEAL)
     k.use(OAK, ASHWOOD)
     k.box(3.16, 0.66, z + 0.2, 3.48, 0.675, z + 0.44)
-    k.wf_crock(2.12, 0.66, z + 0.16, 0.06, 0.15, TERRACOTTA, OATMEAL)
-    k.use(OAK, ASHWOOD)
-    for i in 0..3 { k.rod(v3(2.12, 0.75, z + 0.16), v3(2.07 + 0.05 * f(i), 0.98, z + 0.16 + 0.02 * f(i)), 0.008, 4); k.ball(v3(2.07 + 0.05 * f(i), 1.0, z + 0.16 + 0.02 * f(i)), v3(0.02, 0.03, 0.01), 6) }
     k.curtains(WF_KWIN - 0.68, WF_KWIN + 0.68, 1.02, 2.12, z + 0.04, WF_GINGHAM, 0, 0.7)
     k.potted(WF_KWIN - 0.25, 1.05, z + 0.05, 0.13, 4, TERRACOTTA, 0)
-    k.potted(WF_KWIN + 0.22, 1.05, z + 0.05, 0.12, 0, OATMEAL, MARIGOLD)
-    k.pan_row(3.30, 3.74, 2.05, z + 0.06, 1.0)
     k.wf_shelf(3.32, 3.74, 1.32, z, 0.18)
     k.wf_jars(3.34, 3.74, 1.32, z + 0.09, 1.0, [MARIGOLD, OLIVE, RUST])
 
-    k.herb_row(1.3, 3.5, tall - 0.17, -2.0, 1.3)
     k.wf_braid(v3(1.27, tall - 0.15, -1.2), 6, OCHRE, 0.045)
-    k.wf_braid(v3(3.49, tall - 0.15, -1.5), 5, PLUM, 0.042)
 
     let w = k.put(shift(WF_X0 + 0.02, 0.0, -0.2).then(turn_y(PI * 0.5)))
-    k.poster(0.42, 1.50, 0.0, 0.46, 0.56, 3, OLIVE)
-    k.coat_pegs(0.95, 1.85, 1.50, 0.0, WALNUT, [OLIVE, DENIM, RUST])
-    k.wf_shelf(0.9, 1.9, 1.85, 0.0, 0.22)
-    k.wf_jars(0.95, 1.85, 1.85, 0.11, 1.1, [MARIGOLD, BARNRED, OLIVE, PLUM])
+    k.coat_pegs(0.95, 1.85, 1.50, 0.0, WALNUT, [OLIVE, RUST])
     k.at = w
     let w2 = k.put(shift(WF_X1 - 0.02, 0.0, -2.2).then(turn_y(-PI * 0.5)))
-    k.pan_row(0.25, 1.0, 2.10, 0.06, 1.0)
     k.wf_shelf(0.15, 1.05, 1.30, 0.0, 0.22)
     k.wf_jars(0.18, 0.78, 1.30, 0.11, 1.1, [BARNRED, MARIGOLD, OLIVE, PLUM])
     k.wf_jug(0.9, 1.30, 0.11, 1.0, MUSTARD)
-    k.poster(1.6, 1.55, 0.0, 0.5, 0.4, 1, OLIVE)
-    k.wf_shelf(1.3, 1.95, 1.12, 0.0, 0.2)
-    k.potted(1.45, 1.12, 0.1, 0.14, 2, TERRACOTTA, 0)
-    k.wf_crock(1.78, 1.12, 0.1, 0.07, 0.16, DENIM, OATMEAL)
     k.at = w2
 
     k.wf_sack(WF_X0 + 0.30, 0.0, -2.40, 0.2, 0.55, OATMEAL, DENIM)
-    k.wf_crate(WF_X1 - 0.30, 0.0, -0.55, 0.40, 0.26, 0.32, -0.25, [BARNRED, LICHEN, CRIMSON])
-    k.pumpkin(WF_X1 - 0.72, 0.0, -0.42, 0.15, 0.5, ORANGE)
-    k.pumpkin(WF_X1 - 0.95, 0.0, -0.62, 0.10, 1.5, OCHRE)
 
     k.wf_supper()
     k.at = back
@@ -216,7 +188,7 @@ fn Kit.wf_kitchen(mut k: Kit) {
 
 fn Kit.wf_supper(mut k: Kit) {
     let t = WF_BOARD
-    k.rag_rug(t.x, 0.0, t.z, 1.25, 0.85, [RUST, OATMEAL, MUSTARD, DENIM, OATMEAL, OLIVE, RUST])
+    k.rag_rug(t.x, 0.0, t.z, 1.25, 0.85, [RUST, OATMEAL, MUSTARD, OATMEAL, OLIVE, OATMEAL, RUST])
     let b = k.put(shift(t.x, 0.0, t.z))
     k.wf_table(1.42, 0.74, DESK, 0)
     k.use(WF_STRIPE, 0)
@@ -225,24 +197,20 @@ fn Kit.wf_supper(mut k: Kit) {
     k.use(OAK, ASHWOOD)
     k.box(0.05, y, -0.05, 0.40, y + 0.02, 0.20)
     k.loaf(0.22, y + 0.02, 0.08, 0.2, 0.62, 1)
-    k.cheese(0.42, y, -0.18, 0.10, 0.07, OCHRE, 0.9)
     let e = k.put(shift(-0.06, y, 0.17))
     k.stew_pot(0.11, 0.10, ENAMEL, BARNRED, MARIGOLD)
     k.at = e
     k.wf_jug(0.12, y, -0.20, 1.0, DENIM)
-    for i in 0..5 {
-        let a = f(i) * 1.3
+    for i in 0..3 {
+        let a = f(i) * 2.1
         let tip = v3(0.12 + cos(a) * 0.08, y + 0.36 + 0.05 * sin(a * 2.0), -0.20 + sin(a) * 0.05)
         k.mark([v3(0.12, y + 0.2, -0.20), tip], 1.4, 6)
         k.bloom(tip, v3(cos(a) * 0.5, 0.6, 0.8).norm(), 0.11, if i % 2 == 0 { MARIGOLD } else { IVORY }, UMBER, 8)
     }
     k.bowl(-0.30, y, 0.18, 0.11, OATMEAL, 0)
     k.heaped(-0.30, y + 0.06, 0.18, 0.10, 0.035, [BARNRED, CRIMSON, LICHEN], PETAL)
-    k.bowl(0.56, y, 0.14, 0.08, DENIM, MARIGOLD)
-    k.wf_jug(0.60, y, -0.16, 0.8, OATMEAL)
-    k.bowl(-0.48, y, -0.24, 0.07, TERRACOTTA, LICHEN)
     k.at = b
-    for i in 0..3 {
+    for i in 0..2 {
         let (p, turn) = wf_seat(i)
         let c = k.put(wf_frame(p, turn))
         k.wf_chair(if i == 1 { WALNUT } else { NUT }, [0u32, MUSTARD, 0][i])

@@ -1,0 +1,204 @@
+namespace town
+
+const SW_RIBS: u64 = 12
+
+fn sw_rib_a(i: u64) -> f32 { (f(i) + 0.5) / f(SW_RIBS) * TAU }
+
+fn sw_rib(a: f32, t: f32) -> V3 {
+    let y = mix(SW_WAIST - 0.05, SW_LIP - 0.08, t)
+    let gap = through([v2(0.0, 0.08), v2(0.3, 0.16), v2(0.6, 0.18), v2(0.85, 0.11), v2(1.0, 0.02)], t)
+    sw_on(sw_bowl_r(y) + gap, a, y - 0.08 * t)
+}
+
+fn Kit.sw_ring(mut k: Kit, y: f32, r: f32, thick: f32) {
+    k.tube([sw_on(r, f(i) / 96.0 * TAU, y) for i in 0..97], [thick], 8)
+}
+
+fn Kit.sw_tank(mut k: Kit) {
+    k.use(SW_STAVE, 0)
+    let prof: Vec<V2> = [v2(0.0, SW_TANK)]
+    for q in sw_bowl_prof(SW_TANK, SW_WAIST, 18, 0.0) { prof.push(q) }
+    k.turned(SW_TX, 0.0, SW_TZ, prof, 64)
+    for y in [10.55f32, 11.10, 11.62, 13.00] {
+        k.use(SW_IRONWORK, 0)
+        let r0 = sw_bowl_r(y)
+        let r1 = sw_bowl_r(y + 0.08)
+        k.turned(SW_TX, y, SW_TZ, [v2(r0, -0.01), v2(r0 + 0.035, 0.0), v2(r1 + 0.035, 0.08), v2(r1, 0.09)], 64)
+        k.use(SW_BRASS, 0)
+        for j in 0..24 { let a = mix(-1.5, 1.5, f(j) / 23.0); k.ball(sw_on((r0 + r1) * 0.5 + 0.04, a, y + 0.04), v3(0.02, 0.02, 0.02), 5) }
+    }
+    for q in [(0.62f32, 11.9f32, 13.0f32), (-0.72, 12.0, 13.0), (-1.2, 11.9, 13.0)] {
+        k.use(SW_PATINA, 0)
+        for j in 0..3 { let a = q.0 + 0.03 * f(j) - 0.03; let l = (q.2 - q.1) * k.dice.span(0.4, 1.0); k.sheet(1, 6, { u, v => let y = q.2 - l * v; sw_on(sw_bowl_r(y) + 0.012, a + (u - 0.5) * 0.04 * (1.0 - 0.85 * v), y) }) }
+    }
+    k.use(SW_TILE, 0)
+    k.turned(SW_TX, 0.0, SW_TZ, sw_bowl_prof(13.12, 13.48, 2, 0.015), 64)
+    k.use(COPPER, 0)
+    k.sw_collar(SW_WAIST - 0.14, sw_bowl_r(SW_WAIST), 0.14, 0.26)
+    k.sw_band(SW_TX, SW_TZ, 13.11, sw_bowl_r(13.11) + 0.02, 0.03)
+    k.sw_porthole()
+}
+
+fn Kit.sw_porthole(mut k: Kit) {
+    let y: f32 = 12.32
+    let b = k.put(shift(SW_TX, y, SW_TZ).then(turn_y(-0.08)).then(shift(0.0, 0.0, sw_bowl_r(y) + 0.10)).then(turn_x(0.18)))
+    let r: f32 = 0.54
+    k.use(SW_DARK, 0)
+    k.sw_disc(0.0, 0.0, 0.0, r, 0.4)
+    let level_: f32 = 0.17
+    let bands: [(f32, u32); 4] = [(level_, SW_LIT), (level_ - 0.05, SW_FALL), (level_ - 0.28, SW_STILL), (level_ - 0.49, SW_DEEP)]
+    for i in 0..4 {
+        let top = bands[i].0
+        let a0 = std.f32.asin(top / r)
+        let pts: Vec<V2> = []
+        for j in 0..25 { let a = mix(a0, -PI - a0, f(j) / 24.0); pts.push(v2(cos(a) * r, sin(a) * r)) }
+        k.use(bands[i].1, 0)
+        k.sw_card(pts, 0.005 + 0.004 * f(i))
+    }
+    for i in 0..7 {
+        let yy = k.dice.span(-0.38, 0.1)
+        let x = k.dice.span(-0.28, 0.14)
+        k.touch([v3(x, yy, 0.03), v3(x + 0.08, yy + 0.012, 0.03), v3(x + 0.16, yy, 0.03)], 2.2, 1, 3, 0.7)
+    }
+    for i in 0..6 { let p = v3(k.dice.span(-0.28, 0.28), k.dice.span(-0.33, 0.05), 0.03); k.touch([p, p.add(v3(0.004, 0.025, 0.0))], 4.0, 1, 1, 0.8) }
+    k.touch([v3(-0.34, 0.23, 0.03), v3(-0.25, 0.36, 0.03), v3(-0.12, 0.43, 0.03)], 4.0, 1, 3, 0.6)
+    k.use(COPPER, 0)
+    k.sw_boss(v3(0.0, 0.0, -0.35), [v2(r + 0.13, 0.0), v2(r + 0.13, 0.37), v2(r + 0.08, 0.43), v2(r, 0.42), v2(r - 0.01, 0.34)], 40)
+    k.use(SW_BRASS, 0)
+    for i in 0..16 { let a = f(i) / 16.0 * TAU; k.ball(v3(cos(a) * (r + 0.07), sin(a) * (r + 0.07), 0.085), v3(0.023, 0.023, 0.016), 6) }
+    k.use(SW_IRONWORK, 0)
+    k.rod(v3(0.0, -r, 0.04), v3(0.0, r, 0.04), 0.016, 5)
+    k.rod(v3(-r, 0.0, 0.04), v3(r, 0.0, 0.04), 0.016, 5)
+    k.at = b
+}
+
+fn Kit.sw_funnel(mut k: Kit) {
+    k.skin(96, 28, { u, v =>
+        let g = (u * 12.0 + 0.5).to_u64()
+        if v > 0.955 { (COPPER, 0) } else if g % 2 == 1 { (SW_PATINA, 0) } else { (VERDIGRIS_ROOF, 0) }
+    }, { u, v => v2(u * 20.0, v * 6.0) }, { u, v => let y = mix(SW_WAIST, SW_LIP, v); sw_on(sw_bowl_r(y), u * TAU, y) })
+    k.use(COPPER, 0)
+    k.sw_ring(SW_LIP, SW_LIP_R, 0.13)
+    let yb = mix(SW_WAIST, SW_LIP, 0.955)
+    k.sw_ring(yb - 0.05, sw_bowl_r(yb) + 0.03, 0.05)
+    for y in [15.0f32, 16.6] { k.sw_ring(y - 0.02, sw_bowl_r(y) + 0.03, 0.04) }
+    for i in 0..SW_RIBS {
+        let a = sw_rib_a(i)
+        let n: u64 = 24
+        let main = i % 2 == 0
+        k.use(if main { SW_PATINA } else { COPPER }, 0)
+        let fat: f32 = if main { 1.0 } else { 0.55 }
+        k.tube([sw_rib(a, f(j) / f(n)) for j in 0..n + 1], [fat * through([v2(0.0, 0.12), v2(0.5, 0.09), v2(1.0, 0.07)], f(j) / f(n)) for j in 0..n + 1], 8)
+        if main {
+            k.use(COPPER, 0)
+            k.ball(sw_on(SW_LIP_R + 0.03, a, SW_LIP), v3(0.17, 0.16, 0.17), 10)
+            k.ball(sw_rib(a, 0.01), v3(0.17, 0.17, 0.17), 10)
+        }
+    }
+    k.sw_brim()
+}
+
+fn Kit.sw_brim(mut k: Kit) {
+    let r = sw_bowl_r(SW_BRIM) - 0.02
+    k.use(SW_STILL, 0)
+    k.turned(SW_TX, SW_BRIM, SW_TZ, [v2(r, 0.0), v2(0.0, 0.0)], 72)
+    k.use(SW_FALL, 0)
+    k.turned(SW_TX, SW_BRIM + 0.01, SW_TZ, [v2(r * 0.80, 0.0), v2(0.0, 0.0)], 64)
+    k.use(SW_STILL, 0)
+    k.turned(SW_TX, SW_BRIM + 0.02, SW_TZ, [v2(r * 0.36, 0.0), v2(0.0, 0.0)], 40)
+    k.use(SW_DEEP, 0)
+    k.turned(SW_TX, SW_BRIM + 0.03, SW_TZ, [v2(0.55, 0.0), v2(0.0, 0.0)], 32)
+    for i in 0..24 {
+        let a = f(i) / 24.0 * TAU
+        k.use(if i % 2 == 0 { SW_FALL } else { SW_LIT }, 0)
+        k.sheet(2, 8, { u, v => let y = mix(SW_LIP - 0.08, SW_BRIM, v); let rr = sw_bowl_r(y) - 0.04; sw_on(rr, a + (u - 0.5) * mix(0.24, 0.16, v) / rr, y + 0.04) })
+        k.use(SW_WHITE, 0)
+        k.sheet(1, 8, { u, v => let y = mix(SW_LIP - 0.1, SW_BRIM, v); let rr = sw_bowl_r(y) - 0.06; sw_on(rr, a + (u - 0.5) * 0.05 / rr, y + 0.06) })
+        if i % 2 == 0 {
+            k.use(SW_LIT, 0)
+            k.sheet(1, 10, { u, v => let rr = mix(r - 0.05, 0.9, v); sw_on(rr, a + (u - 0.5) * mix(0.13, 0.03, v) / rr, SW_BRIM + 0.04) })
+        }
+    }
+    for i in 0..6 {
+        let rr = 1.0 + 0.45 * f(i)
+        let a0 = 1.9 * f(i)
+        k.touch([sw_on(rr, a0 + f(j) / 16.0 * 2.6, SW_BRIM + 0.05) for j in 0..17], 2.6, 1, 3, 0.75)
+    }
+    k.use(COPPER, 0)
+    k.sw_band(SW_TX, SW_TZ, SW_BRIM + 0.06, 0.60, 0.07)
+    k.use(SW_IRONWORK, 0)
+    for i in 0..8 { let a = f(i) / 8.0 * TAU; k.rod(sw_on(0.6, a, SW_BRIM + 0.06), sw_on(0.12, a, SW_BRIM + 0.42), 0.025, 5) }
+    k.use(SW_PATINA, 0)
+    k.sw_band(SW_TX, SW_TZ, SW_BRIM + 0.24, 0.36, 0.03)
+    k.use(COPPER, 0)
+    k.turned(SW_TX, SW_BRIM + 0.36, SW_TZ, [v2(0.16, 0.0), v2(0.14, 0.10), v2(0.06, 0.22), v2(0.0, 0.55)], 14)
+}
+
+fn sw_great_fall() -> SwFall {
+    let c = SW_WHEEL
+    let x0 = SW_SPOUT.x + 0.06
+    let x1 = c.x + 0.66
+    SwFall { x: x0, y1: SW_SPOUT.y + 0.16, y0: c.y + SW_WHEEL_R * 0.86, z: SW_SPOUT.z + 0.10, w: 0.58, w1: 1.15, out: c.z + 0.10 - SW_SPOUT.z - 0.10, drift: x1 - x0, seed: 3, arc: 0.32 }
+}
+
+fn Kit.sw_spout(mut k: Kit) {
+    let s1 = SW_SPOUT
+    let a = std.f32.atan2(s1.x - SW_TX, s1.z - SW_TZ)
+    let s0 = sw_on(sw_bowl_r(s1.y) - 0.3, a, s1.y + 0.02)
+    let dir = v3(s1.x - s0.x, 0.0, s1.z - s0.z).norm()
+    let up = v3(0.0, 0.14, 0.0)
+    k.use(COPPER, 0)
+    k.soft_limb([s0, s0.lerp(s1, 0.5).add(up), s1], [0.40, 0.31, 0.32], 6, 20)
+    k.tube([s1.go(dir, -0.18), s1.go(dir, 0.06).add(v3(0.0, -0.03, 0.0))], [0.32, 0.41], 20)
+    k.use(SW_DARK, 0)
+    k.tube([s1.go(dir, 0.0), s1.go(dir, 0.065).add(v3(0.0, -0.03, 0.0))], [0.0, 0.36], 20)
+    k.use(SW_BRASS, 0)
+    k.rod(s0.go(dir, 0.28).add(v3(0.0, 0.05, 0.0)), s0.go(dir, 0.42).add(v3(0.0, 0.07, 0.0)), 0.48, 20)
+    k.rod(s0.lerp(s1, 0.62).add(v3(0.0, 0.13, 0.0)), s0.lerp(s1, 0.69).add(v3(0.0, 0.12, 0.0)), 0.36, 20)
+    k.use(SW_PATINA, 0)
+    let under = s1.go(dir, -0.40).add(v3(0.0, -0.26, 0.0))
+    k.soft_limb([sw_on(sw_bowl_r(s1.y - 1.1) - 0.05, a, s1.y - 1.1), sw_on(sw_bowl_r(s1.y - 0.6) + 0.25, a, s1.y - 0.55), under], [0.07, 0.055, 0.05], 5, 8)
+    k.sw_torrent(sw_great_fall())
+}
+
+fn Kit.sw_torrent(mut k: Kit, q: SwFall) {
+    let d = dice(41)
+    let drop = q.y1 - q.y0
+    k.use(SW_FALL, 0)
+    k.sheet(16, 60, { u, v =>
+        let w = u * 2.0 - 1.0
+        let e = w * (1.0 + 0.08 * noise2(v * drop * 0.9, if w > 0.0 { 1.0 } else { 5.0 }, q.seed))
+        q.on(e, v, 0.03 * sin(u * 23.0))
+    })
+    k.use(SW_STILL, 0)
+    k.sheet(4, 60, { u, v => q.on(mix(0.45 + 0.15 * noise2(v * 6.0, 2.0, 8), 1.0, u), v, 0.035) })
+    for i in 0..10 {
+        k.use(SW_DEEP, 0)
+        let a = d.span(0.05, 0.8)
+        k.sw_streak(q, d.span(-0.2, 0.85), d.span(0.06, 0.14), a, min(a + d.span(0.12, 0.3), 0.98), 0.045)
+    }
+    for i in 0..34 {
+        let broad = i % 6 == 0
+        let c = -0.92 + 1.84 * sw_frac(f(i) * 0.618 + 0.1)
+        let a = if broad { 0.0 } else { d.span(0.0, 0.85) }
+        let b = if broad { 1.0 } else { min(a + d.span(0.10, 0.32), 0.99) }
+        k.use(if i % 3 == 1 { SW_WHITE } else { SW_LIT }, 0)
+        k.sw_streak(q, c, if broad { d.span(0.08, 0.14) } else { d.span(0.035, 0.08) }, a, b, 0.055 + 0.006 * f(i % 4))
+    }
+    k.use(SW_WHITE, 0)
+    k.sheet(14, 2, { u, v => q.on(u * 2.0 - 1.0, v * 0.02 * (0.6 + 0.8 * abs(noise2(u * 8.0, 1.0, q.seed))), 0.085) })
+    for i in 0..8 {
+        let c = -0.9 + 1.8 * (f(i) + 0.5) / 8.0
+        k.sw_streak(q, c, 0.09, 1.0 - d.span(0.03, 0.10), 1.0, 0.085)
+    }
+    for i in 0..14 {
+        let c = d.sway(0.9)
+        let a = d.span(0.05, 0.8)
+        let l = d.span(0.06, 0.15)
+        k.touch([q.on(c + 0.03 * sin(f(j) + c * 9.0), a + l * f(j) / 5.0, 0.09) for j in 0..6], 1.8, 9, 3, 0.5)
+    }
+    for i in 0..7 {
+        let c = -0.8 + 1.6 * f(i) / 6.0
+        k.strand([q.on(c, f(j) / 16.0, 0.14) for j in 0..17], if i % 2 == 0 { 4.0 } else { 3.0 }, if i % 3 == 1 { 14 } else { 1 })
+    }
+}

@@ -1,0 +1,223 @@
+namespace town
+
+const DM_FALLS: V3 = V3 { x: 3.42, y: 3.64, z: -5.85 }
+const DM_LEDGE: V3 = V3 { x: 3.32, y: 2.54, z: -5.35 }
+const DM_BASIN: f32 = 1.61
+
+fn dm_plunge() -> V3 { v3(DM_LEDGE.x, DM_BASIN, DM_LEDGE.z + 0.70) }
+
+fn dm_upper_fall() -> (V3, f32, f32, f32, f32) { (DM_FALLS, DM_LEDGE.y, 0.30, 0.40, 0.42) }
+
+fn dm_lower_fall() -> (V3, f32, f32, f32, f32) { (v3(DM_LEDGE.x, DM_LEDGE.y + 0.005, DM_LEDGE.z + 0.36), DM_BASIN, 0.44, 0.60, 0.34) }
+
+fn dm_fall_pt(q: (V3, f32, f32, f32, f32), u: f32, v: f32, seed: u32) -> V3 { dm_fall_at(q.0, q.1, q.2, q.3, q.4, u, v, seed) }
+
+fn dm_fall_at(lip: V3, low: f32, w0: f32, w1: f32, out: f32, u: f32, v: f32, seed: u32) -> V3 {
+    let w = mix(w0, w1, power(v, 0.8)) * (1.0 + 0.08 * noise2(v * 5.0, if u > 0.0 { 1.0 } else { 5.0 }, seed))
+    let y = mix(lip.y, low, v * 0.55 + v * v * 0.45)
+    v3(lip.x + u * w, y, lip.z + out * sqrt(v) + 0.04 * (1.0 - u * u))
+}
+
+fn Kit.dm_fall(mut k: Kit, lip: V3, low: f32, w0: f32, w1: f32, out: f32, m: DmLooks, seed: u32) {
+    let d = dice(seed)
+    k.use(CASCADE, 0)
+    k.sheet(10, 16, { u, v => dm_fall_at(lip, low, w0, w1, out, u * 2.0 - 1.0, v, seed) })
+    let n = umax((w1 * 26.0).to_u64(), 3)
+    for i in 0..n {
+        let c = mix(-0.9, 0.9, (f(i) + d.roll()) / f(n))
+        let a = if i % 3 == 0 { 0.0 } else { d.span(0.0, 0.5) }
+        let b = if i % 2 == 0 { 1.0 } else { min(a + d.span(0.3, 0.6), 1.0) }
+        let w = d.span(0.04, 0.12)
+        let near = 0.015 + 0.004 * f(i % 4)
+        if i % 4 == 3 { k.use(m.fall, DUCK) } else { k.use(FOAM, 0) }
+        k.sheet(1, 10, { u, v => let y = mix(a, b, v); let fat = sqrt(sin(PI * (0.04 + 0.92 * v))); dm_fall_at(lip, low, w0, w1, out, c + (u * 2.0 - 1.0) * w * fat, y, seed).add(v3(0.0, 0.0, near)) })
+    }
+    let s = umax((w1 * 7.0).to_u64(), 2)
+    for i in 0..s {
+        let c = mix(-0.8, 0.8, (f(i) + 0.5) / f(s))
+        k.strand([dm_fall_at(lip, low, w0, w1, out, c, f(j) / 8.0, seed).add(v3(0.0, 0.0, 0.06)) for j in 0..9], 3.0, if i % 3 == 0 { 9 } else { 1 })
+    }
+    let foot = dm_fall_at(lip, low, w0, w1, out, 0.0, 1.0, seed)
+    k.use(FOAM, 0)
+    for i in 0..(w1 * 30.0).to_u64() + 4 {
+        let q = d.span(0.04, 0.11) * (0.6 + w1)
+        k.ball(foot.add(v3(d.sway(w1 * 1.2), q * 0.3, d.span(-0.05, 0.25))), v3(q * 1.3, q * 0.8, q), 8)
+    }
+    k.splash(foot.add(v3(0.0, 0.05, 0.15)), 0.5 + w1)
+    if w1 > 0.2 { k.splash(foot.add(v3(w1 * 0.6, 0.05, 0.2)), 0.6) }
+}
+
+fn Kit.dm_column(mut k: Kit, x: f32, z: f32, y0: f32, y1: f32, r: f32, m: DmLooks, moss: f32, seed: u32) {
+    let d = dice(seed)
+    let n: u64 = 6
+    let spin = d.roll() * TAU
+    let tilt_ = v2(d.sway(0.35), d.span(-0.1, 0.35))
+    let lean = v2(d.sway(0.05), d.sway(0.04))
+    let rad: Vec<f32> = [r * d.span(0.85, 1.1) for _ in 0..n]
+    let ring: Vec<V2> = [v2(cos(spin + f(i) / f(n) * TAU) * rad[i], sin(spin + f(i) / f(n) * TAU) * rad[i]) for i in 0..n]
+    let look = if d.roll() < 0.6 { m.rock } else { m.rock2 }
+    let segs = umax(((y1 - y0) / 0.95).to_u64(), 1)
+    for sgi in 0..segs {
+        let ya = mix(y0, y1, f(sgi) / f(segs))
+        let yb = mix(y0, y1, f(sgi + 1) / f(segs))
+        let last = sgi + 1 == segs
+        let jit = v2(d.sway(0.025), d.sway(0.025))
+        let shrink = d.span(0.94, 1.02)
+        let lo: Vec<V3> = []
+        let hi: Vec<V3> = []
+        for q in ring {
+            let o = v2(x + jit.x + lean.x * (ya - y0), z + jit.y + lean.y * (ya - y0))
+            lo.push(v3(o.x + q.x * shrink, ya, o.y + q.y * shrink))
+            let cut_ = if last { q.dot(tilt_) } else { 0.0 }
+            hi.push(v3(o.x + q.x * shrink * 0.97 + lean.x * (yb - ya), yb + cut_, o.y + q.y * shrink * 0.97 + lean.y * (yb - ya)))
+        }
+        k.use(look, 0)
+        for i in 0..n { let j = (i + 1) % n; k.flat([lo[i], hi[i], hi[j], lo[j]]) }
+        let c = V3 {}
+        for p in hi { c = c.add(p.mul(1.0 / f(n))) }
+        let green = last && d.roll() < moss
+        k.use(if green { m.moss } else { look }, 0)
+        let _ = k.fresh()
+        for i in 0..n { k.flat3(c.add(v3(0.0, if green { 0.05 } else { 0.0 }, 0.0)), hi[(i + 1) % n], hi[i]) }
+        if green {
+            for i in 0..n {
+                let a = hi[i]
+                let b = hi[(i + 1) % n]
+                let mid = a.lerp(b, 0.5)
+                if mid.z < c.z - 0.02 { continue }
+                let out = v3(mid.x - c.x, 0.0, mid.z - c.z).norm().mul(0.015)
+                let l1 = d.span(0.05, 0.30)
+                let l2 = d.span(0.05, 0.30)
+                let _ = k.fresh()
+                k.flat3(a.add(out), mid.add(out).add(v3(0.0, -l1, 0.0)), b.add(out))
+                k.flat3(a.add(out), a.lerp(b, 0.2).add(out).add(v3(0.0, -l2 * 0.6, 0.0)), mid.add(out))
+            }
+        }
+    }
+}
+
+fn Kit.dm_boulder(mut k: Kit, c: V3, r: V3, m: DmLooks, moss: f32, seed: u32) {
+    let d = dice(seed)
+    let n: u64 = 7
+    let rows: u64 = 4
+    let spin = d.roll() * TAU
+    let pts: Vec<V3> = []
+    for j in 0..rows + 1 {
+        let v = mix(-1.25, 1.30, f(j) / f(rows))
+        for i in 0..n {
+            let a = spin + (f(i) + 0.5 * f(j % 2) + d.sway(0.2)) / f(n) * TAU
+            let w = power(cos(v), 0.7) * d.span(0.82, 1.12)
+            pts.push(c.add(v3(cos(a) * w * r.x, sin(v) * r.y + d.sway(0.08) * r.y, sin(a) * w * r.z)))
+        }
+    }
+    let base = if d.roll() < 0.5 { m.rock } else { m.rock2 }
+    for j in 0..rows { for i in 0..n {
+        let a = pts[j * n + i]
+        let b = pts[j * n + (i + 1) % n]
+        let e = pts[(j + 1) * n + i]
+        let g = pts[(j + 1) * n + (i + 1) % n]
+        let green = (j == rows - 1 && d.roll() < moss) || (j == rows - 2 && d.roll() < moss * 0.35)
+        k.use(if green { m.moss } else { base }, 0)
+        let _ = k.fresh()
+        k.flat3(a, e, b)
+        if d.roll() < 0.5 { let _ = k.fresh() }
+        k.flat3(b, e, g)
+    } }
+    k.use(if moss > 0.3 { m.moss } else { base }, 0)
+    let _ = k.fresh()
+    let top = c.add(v3(0.0, r.y * 1.02, 0.0))
+    for i in 0..n { k.flat3(top, pts[rows * n + (i + 1) % n], pts[rows * n + i]) }
+}
+
+fn dm_columns() -> Vec<(f32, f32, f32, f32)> {
+    let d = dice(404)
+    let out: Vec<(f32, f32, f32, f32)> = []
+    let fx = DM_FALLS.x
+    let fy = DM_FALLS.y
+    let fz = DM_FALLS.z
+    for i in 0..9 {
+        let u = (f(i) - 4.0) / 4.5
+        let x = fx + u * 1.7 + d.sway(0.05)
+        let top = fy + 0.62 - 2.0 * u * u + 0.25 * u + d.sway(0.22) + (if abs(u) < 0.2 { -0.4 } else { 0.0 })
+        out.push((x, top, fz - 0.45 + 0.5 * u * u + d.sway(0.08), d.span(0.24, 0.32)))
+    }
+    out.push((fx - 0.60, fy + 0.25, fz - 0.10, 0.23))
+    out.push((fx + 0.58, fy + 0.30, fz - 0.10, 0.23))
+    out.push((fx - 0.98, fy - 0.55, fz + 0.05, 0.24))
+    out.push((fx + 0.95, fy - 0.75, fz + 0.02, 0.22))
+    out.push((fx - 1.35, fy - 1.30, fz + 0.15, 0.24))
+    for i in 0..3 { out.push((fx + (f(i) - 1.0) * 0.30, fy - 0.02, fz - 0.24, 0.22)) }
+    let L = DM_LEDGE
+    for i in 0..4 { out.push((L.x + (f(i) - 1.5) * 0.33, L.y - 0.03, L.z - 0.25 + 0.05 * f(i % 2), 0.26)) }
+    for i in 0..3 { out.push((L.x + (f(i) - 1.0) * 0.33, L.y - 0.03, L.z + 0.18, 0.26)) }
+    out.push((L.x + 0.78, L.y + 0.35, L.z - 0.05, 0.22))
+    out.push((L.x - 0.80, L.y + 0.20, L.z - 0.02, 0.22))
+    out.push((L.x - 0.68, L.y + 0.08, L.z + 0.40, 0.17))
+    out.push((L.x + 0.70, L.y + 0.12, L.z + 0.40, 0.17))
+    out.push((L.x - 1.15, L.y - 0.45, L.z + 0.25, 0.22))
+    out.push((L.x + 1.12, L.y - 0.30, L.z + 0.15, 0.24))
+    out.push((L.x + 1.25, L.y + 0.25, L.z - 0.25, 0.26))
+    out.push((L.x - 1.20, L.y + 0.05, L.z - 0.15, 0.25))
+    out.push((fx + 1.35, fy - 1.0, fz + 0.05, 0.26))
+    out
+}
+
+fn dm_col_at(q: (f32, f32, f32, f32)) -> V3 { dm_main().keep(v3(q.0, q.1, q.2), q.3 + 0.1) }
+
+fn dm_rise(x: f32, z: f32) -> f32 {
+    let back = sat((dm_shelf_z(DM_TOPSHELF, x) - z - 1.3) / 2.4)
+    let ease_ = back * back * (3.0 - 2.0 * back)
+    let hill = 1.3 * dm_gauss(x, DM_FALLS.x + 0.3, 2.6) + 0.45
+    let near = step(0.0, 1.0, sat((DM_FALLS.z + 0.1 - z) / 1.0)) * dm_gauss(x, DM_FALLS.x + 0.2, 1.7)
+    DM_BASIN - 0.03 + max(hill * ease_, 1.9 * near) + 0.15 * noise2(x * 1.1, z * 1.1, 9) * max(back, near)
+}
+
+fn Kit.dm_crag(mut k: Kit, m: DmLooks) {
+    let s = dm_main()
+    k.use(m.moss, 0)
+    k.sheet(84, 40, { u, v =>
+        let x = mix(-6.5, 6.5, u)
+        let z = min(mix(-3.5, -8.4, v), dm_shelf_z(DM_TOPSHELF, x) - 0.05)
+        let y = dm_rise(x, z)
+        let q = s.keep(v3(x, y, z), 0.1)
+        v3(q.x, y, q.z)
+    })
+    let cols = dm_columns()
+    for i in 0..cols.len() {
+        let q = cols[i]
+        let c = dm_col_at(q)
+        k.dm_column(c.x, c.z, DM_BASIN - 0.4, q.1, q.3, m, 0.85, 500 + i.to_u32())
+    }
+    k.use(m.rock, 0)
+    k.box(DM_FALLS.x - 0.7, DM_BASIN - 0.4, DM_FALLS.z - 0.6, DM_FALLS.x + 0.6, DM_FALLS.y + 0.2, DM_FALLS.z - 0.42)
+    k.box(DM_LEDGE.x - 0.6, DM_BASIN - 0.4, DM_FALLS.z - 0.5, DM_LEDGE.x + 0.6, DM_LEDGE.y - 0.06, DM_LEDGE.z + 0.2)
+    let L = DM_LEDGE
+    k.use(m.water, 0)
+    k.dm_ground([v2(L.x + cos(f(i) / 20.0 * TAU) * 0.68, L.z + sin(f(i) / 20.0 * TAU) * 0.42) for i in 0..20], L.y)
+    k.dm_ground([v2(DM_FALLS.x - 0.32, DM_FALLS.z), v2(DM_FALLS.x + 0.32, DM_FALLS.z), v2(DM_FALLS.x + 0.27, DM_FALLS.z - 0.5), v2(DM_FALLS.x - 0.27, DM_FALLS.z - 0.5)], DM_FALLS.y)
+    let a = dm_upper_fall()
+    k.dm_fall(a.0, a.1, a.2, a.3, a.4, m, 11)
+    let b = dm_lower_fall()
+    k.dm_fall(b.0, b.1, b.2, b.3, b.4, m, 12)
+
+    let d = dice(140)
+    for i in 0..cols.len() {
+        let c = dm_col_at(cols[i])
+        if abs(c.x - DM_FALLS.x) < 0.5 && c.y > DM_LEDGE.y + 0.5 && c.z > DM_FALLS.z - 0.4 { continue }
+        if abs(c.x - DM_LEDGE.x) < 0.75 && abs(c.y - DM_LEDGE.y) < 0.06 { continue }
+        if i % 3 == 0 { k.dm_lemongrass(c, d.span(0.4, 0.6), 700 + i.to_u32()) }
+        else if i % 3 == 1 { k.foliage(c.add(v3(0.0, 0.12, 0.0)), v3(0.34, 0.22, 0.28), DM_GREENS, 0.16) }
+    }
+    for q in [(-1.55f32, 0.55f32, 0.42f32), (1.5, 0.5, 0.40), (-1.9, 0.1, 0.5), (1.75, 0.0, 0.45), (-1.05, 0.75, 0.26), (1.1, 0.72, 0.28)] {
+        k.dm_boulder(v3(L.x + q.0, DM_BASIN + q.2 * 0.3, L.z + q.1), v3(q.2 * 1.2, q.2 * 0.9, q.2), m, 0.8, d.seed())
+    }
+    for q in [(-1.7f32, -0.3f32, 0.55f32), (1.75, -0.2, 0.5), (-1.2, -0.9, 0.6), (1.3, -0.8, 0.55), (0.4, -1.0, 0.6)] {
+        let x = DM_FALLS.x + q.0
+        let z = DM_FALLS.z + q.1
+        k.foliage(v3(x, dm_rise(x, z) + 0.15, z), v3(q.2 * 1.2, q.2 * 0.75, q.2), DM_GREENS, 0.2)
+    }
+    let src = DM_FALLS
+    k.foliage(src.add(v3(0.0, 0.60, -0.5)), v3(0.55, 0.32, 0.30), DM_SHADE, 0.18)
+    k.foliage(src.add(v3(-0.6, 0.68, -0.38)), v3(0.38, 0.28, 0.28), DM_GREENS, 0.17)
+    k.foliage(src.add(v3(0.55, 0.62, -0.34)), v3(0.36, 0.27, 0.28), DM_GREENS, 0.17)
+}

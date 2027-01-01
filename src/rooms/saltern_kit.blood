@@ -11,24 +11,13 @@ fn qy_lin(c: V3) -> V3 {
 }
 fn qy_hex(c: u32) -> V3 { qy_lin(hex(c)) }
 
-fn Kit.qy_wash(mut k: Kit, c: V3, line: f32) -> u32 {
-    let e = 1.0 / 1.17
-    let w = v3(power(from_screen(c.x), e), power(from_screen(c.y), e), power(from_screen(c.z), e))
-    let grey = (w.x + w.y + w.z) / 3.0
-    let rich = v3(clamp_(mix(grey, w.x, 1.15), 0.02, 1.0), clamp_(mix(grey, w.y, 1.15), 0.02, 1.0), clamp_(mix(grey, w.z, 1.15), 0.02, 1.0))
-    k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: rich, lined: false, ink: 21, edge: 21, line })
-}
-fn Kit.qy_tint(mut k: Kit, c: V3, line: f32) { let l = k.qy_wash(c, line); k.use(l, 0) }
-
 fn Kit.qy_matte(mut k: Kit, c: u32, ink: u32, line: f32, most: f32) -> u32 {
     k.stuff(Look { pale: 1.05, rough: 0.02, wash: qy_hex(c), pitch: 7.0, ink, edge: ink, line, most })
 }
 
 @derive(Copy)
 struct QyLooks {
-    walk: u32
     chalk: u32
-    chalk_in: u32
     plinth: u32
     beam: u32
     post: u32
@@ -43,13 +32,9 @@ struct QyLooks {
     brush: u32
     brush2: u32
     salt: u32
-    floor: u32
-    earth: u32
     cut: u32
     cloth: u32
     cloth_in: u32
-    tile: u32
-    dado: u32
     crust: u32
     wetbrush: u32
     twig: u32
@@ -60,30 +45,24 @@ struct QyLooks {
 
 fn Kit.qy_looks(mut k: Kit) -> QyLooks {
     QyLooks {
-        walk: k.stuff(Look { lay: .Flags, w: 0.7, h: 0.5, bevel: 0.018, rough: 0.04, pale: 1.0, mixed: 0.12, motley: 0.5, wash: qy_hex(0xd9d2c4), pitch: 8.0, ink: 11, most: 0.4 }),
         chalk: k.stuff(Look { pale: 1.1, rough: 0.06, motley: 0.15, wash: qy_hex(0xf1ece2), pitch: 8.0, ink: 11, edge: 8, line: 0.95, most: 0.4 }),
-        chalk_in: k.stuff(Look { pale: 1.6, rough: 0.03, wash: qy_hex(0xeee4d4), pitch: 8.0, ink: 16, edge: 11, line: 0.8, most: 0.15 }),
         plinth: k.stuff(Look { lay: .Ashlar, w: 0.55, h: 0.28, bevel: 0.025, rough: 0.1, pale: 1.0, motley: 0.6, wash: qy_hex(0xb9b2a6), pitch: 8.5, ink: 11, edge: 11, most: 0.5 }),
         beam: k.stuff(Look { lay: .Plank, w: 6.0, h: 0.07, bevel: 0.004, rough: 0.08, pale: 1.05, mixed: 0.12, motley: 0.35, wash: qy_hex(0xb4b0a8), pitch: 7.0, ink: 11, edge: 11, line: 0.9, most: 0.5, level: true }),
         post: k.stuff(Look { lay: .Plank, w: 6.0, h: 0.07, bevel: 0.004, rough: 0.08, pale: 1.05, mixed: 0.12, motley: 0.35, wash: qy_hex(0xb4b0a8), pitch: 7.0, ink: 11, edge: 11, line: 0.9, most: 0.5, upright: true }),
         board: k.stuff(Look { lay: .Plank, w: 2.6, h: 0.16, bevel: 0.012, rough: 0.08, pale: 1.0, mixed: 0.16, motley: 0.5, wash: qy_hex(0xa9a59e), pitch: 7.5, ink: 11, edge: 11, most: 0.5, level: true }),
         board_up: k.stuff(Look { lay: .Plank, w: 3.0, h: 0.15, bevel: 0.012, rough: 0.08, pale: 1.0, mixed: 0.16, motley: 0.5, wash: qy_hex(0xa9a59e), pitch: 7.5, ink: 11, edge: 11, most: 0.5, upright: true }),
         dark_wood: k.stuff(Look { pale: 1.0, rough: 0.1, motley: 0.3, wash: qy_hex(0x7d746c), pitch: 7.0, ink: 11, edge: 11, line: 0.9, most: 0.55 }),
-        indigo: k.stuff(Look { lay: .Plank, w: 4.0, h: 0.13, bevel: 0.012, rough: 0.04, pale: 1.05, mixed: 0.12, motley: 0.25, wash: qy_hex(0x34407e), pitch: 7.5, ink: 8, edge: 8, most: 0.5, level: true }),
-        indigo_up: k.stuff(Look { lay: .Plank, w: 4.0, h: 0.14, bevel: 0.012, rough: 0.04, pale: 1.05, mixed: 0.12, motley: 0.25, wash: qy_hex(0x34407e), pitch: 7.5, ink: 8, edge: 8, most: 0.5, upright: true }),
-        indigo_flat: k.qy_matte(0x323c78, 8, 0.9, 0.5),
+        indigo: k.stuff(Look { lay: .Plank, w: 4.0, h: 0.13, bevel: 0.012, rough: 0.04, pale: 1.05, mixed: 0.12, motley: 0.25, wash: qy_hex(0x3a467e), pitch: 7.5, ink: 8, edge: 8, most: 0.5, level: true }),
+        indigo_up: k.stuff(Look { lay: .Plank, w: 4.0, h: 0.14, bevel: 0.012, rough: 0.04, pale: 1.05, mixed: 0.12, motley: 0.25, wash: qy_hex(0x3a467e), pitch: 7.5, ink: 8, edge: 8, most: 0.5, upright: true }),
+        indigo_flat: k.qy_matte(0x3a447a, 8, 0.9, 0.5),
         roof: k.stuff(Look { lay: .Slate, w: 0.30, h: 0.26, bevel: 0.02, rough: 0.05, pale: 1.05, mixed: 0.16, motley: 0.6, wash: qy_hex(0xa39a90), pitch: 7.5, ink: 11, edge: 11, most: 0.55 }),
         ridge: k.qy_matte(0x6f6c78, 8, 0.9, 0.5),
         brush: k.stuff(Look { pale: 1.0, rough: 0.5, motley: 0.4, wash: qy_hex(0x4e403c), pitch: 5.0, ink: 25, edge: 25, line: 0.7, most: 0.8, least: 0.35 }),
         brush2: k.stuff(Look { pale: 1.0, rough: 0.5, motley: 0.4, wash: qy_hex(0x62524a), pitch: 5.0, ink: 25, edge: 25, line: 0.6, most: 0.75, least: 0.3 }),
         salt: k.stuff(Look { pale: 1.15, rough: 0.12, wash: qy_hex(0xfbf8f4), pitch: 6.0, ink: 28, edge: 28, line: 0.75, most: 0.35, crease: 0.4 }),
-        floor: k.stuff(Look { lay: .Flags, w: 0.6, h: 0.45, bevel: 0.015, rough: 0.03, pale: 1.5, mixed: 0.1, motley: 0.4, wash: qy_hex(0xcdbfae), pitch: 8.0, ink: 11, most: 0.3 }),
-        earth: k.stuff(Look { lay: .Soil, pale: 1.05, rough: 0.12, wash: qy_hex(0xc8b49a), lined: false, ink: 16, edge: 16, line: 0.6, most: 0.5 }),
         cut: k.stuff(Look { pale: 0.9, rough: 0.05, wash: qy_hex(0x6e6670), pitch: 6.5, ink: 25, edge: 8, most: 0.5, least: 0.12 }),
         cloth: k.stuff(Look { pale: 1.05, rough: 0.0, wash: qy_hex(0xf3eee4), pitch: 7.0, ink: 11, edge: 11, line: 0.85, crease: 0.5, thin: 0.6, most: 0.45 }),
-        cloth_in: k.stuff(Look { pale: 1.05, rough: 0.0, wash: qy_hex(0x3a4686), pitch: 7.0, ink: 8, edge: 8, line: 0.85, crease: 0.5, thin: 0.5, most: 0.5 }),
-        tile: k.tiling(.Harlequin, 0.16, 0.16, CHALK, INDIGO, CHALK, INDIGO),
-        dado: k.stuff(Look { pale: 1.2, rough: 0.03, wash: qy_hex(0x7f8bb0), pitch: 8.0, ink: 8, edge: 8, line: 0.7, most: 0.25 }),
+        cloth_in: k.stuff(Look { pale: 1.05, rough: 0.0, wash: qy_hex(0x46528a), pitch: 7.0, ink: 8, edge: 8, line: 0.85, crease: 0.5, thin: 0.5, most: 0.5 }),
         crust: k.stuff(Look { pale: 1.05, rough: 0.5, motley: 0.4, wash: qy_hex(0x8c807c), pitch: 5.0, ink: 11, edge: 11, line: 0.6, most: 0.7, least: 0.3 }),
         wetbrush: k.stuff(Look { pale: 1.0, rough: 0.5, motley: 0.3, wash: qy_hex(0x3e3438), pitch: 5.0, ink: 25, edge: 25, line: 0.6, most: 0.8, least: 0.4 }),
         twig: k.stuff(Look { pale: 1.0, rough: 0.0, wash: qy_hex(0x7a665a), lined: false, ink: 7, edge: 7, line: 0.3, most: 0.5 }),
@@ -93,8 +72,6 @@ fn Kit.qy_looks(mut k: Kit) -> QyLooks {
     }
 }
 
-fn qy_ahead(p: V3, turn: f32, d: f32, s: f32) -> V3 { v3(p.x + sin(turn) * d + cos(turn) * s, p.y, p.z + cos(turn) * d - sin(turn) * s) }
-fn qy_at(p: V3, turn: f32) -> Xf { stand_at(p.x, p.y, p.z, turn) }
 fn qy_frac(t: f32) -> f32 { t - std.f32.floor(t) }
 fn qy_ease(t: f32) -> f32 { 0.5 - 0.5 * cos(t * TAU) }
 
@@ -117,4 +94,43 @@ fn Kit.qy_cone(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, seed: f32) {
         let flare = 1.0 + 0.12 * (1.0 - step(0.0, 0.2, v))
         v3(x + cos(a) * q * flare + 0.05 * r * v * sin(seed), y + h * (1.0 - power(1.0 - v, 1.05)) - 0.02 * (1.0 - v), z + sin(a) * q * flare)
     })
+}
+
+fn Kit.qy_warp(mut k: Kit, from: Since, w: Xf) {
+    for i in from.tris..k.tris.len() {
+        let t = k.tris[i]
+        k.tris[i] = Tri { a: w.point(t.a), b: w.point(t.b), c: w.point(t.c), na: w.normal(t.na), nb: w.normal(t.nb), nc: w.normal(t.nc), ..t }
+    }
+    for i in from.dots..k.dots.len() { k.dots[i] = w.point(k.dots[i]) }
+    for i in from.lamps..k.lamps.len() { k.lamps[i].p = w.point(k.lamps[i].p) }
+    for i in from.trails..k.trails.len() { k.trails[i] = w.point(k.trails[i]) }
+    for i in from.movers..k.movers.len() { k.movers[i] = Mover { a: w.point(k.movers[i].a), ..k.movers[i] } }
+}
+
+fn Kit.qy_grass(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, n: u64) {
+    k.look = BLADE
+    for i in 0..n {
+        let a = k.dice.roll() * TAU
+        let o = v3(cos(a), 0.0, sin(a))
+        let dir = o.mul(k.dice.span(0.15, 0.7)).add(v3(0.15, 1.0, 0.0)).norm()
+        k.dye = [SAGE, OLIVE, MOSS, KHAKI, CELADON, OLIVE][i % 6]
+        let l = tall * k.dice.span(0.55, 1.2)
+        k.leaf(v3(x, y - 0.01, z).go(o, tall * 0.15), dir, v3(o.x * 0.4, 0.4, 1.0).norm(), l, max(l * 0.1, 0.02))
+    }
+    k.dye = 0
+}
+
+fn Kit.qy_samphire(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    for i in 0..9 {
+        let a = f(i) * 2.4
+        let r = 0.12 * s * sqrt(f(i) / 9.0)
+        let p = v3(x + cos(a) * r, y, z + sin(a) * r * 0.7)
+        let h = s * k.dice.span(0.14, 0.26)
+        let tip = p.add(v3(cos(a) * 0.06 * s, h, 0.0))
+        k.use(BLADE, if i % 2 == 0 { MOSS } else { OLIVE })
+        k.rod(p, p.lerp(tip, 0.65), 0.016 * s, 4)
+        k.use(BLADE, if i % 4 == 0 { CORALSTONE } else { SAGE })
+        k.tube([p.lerp(tip, 0.6), tip], [0.017 * s, 0.008 * s], 4)
+        k.rod(p.lerp(tip, 0.4), p.lerp(tip, 0.75).add(v3(0.05 * s, 0.0, 0.0)), 0.011 * s, 4)
+    }
 }

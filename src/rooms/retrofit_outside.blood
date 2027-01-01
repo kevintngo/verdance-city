@@ -1,0 +1,179 @@
+namespace town
+
+const RF_TREADS: u64 = 16
+
+fn Kit.rf_flight(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, paint: u32) {
+    let n = RF_TREADS
+    let run = (x1 - x0) / f(n)
+    k.use(OAK, ASHWOOD)
+    for i in 0..n {
+        let xa = x0 + run * f(i)
+        let y = mix(y0, y1, f(i + 1) / f(n))
+        k.box(min(xa, xa + run) - 0.015, y - 0.045, z0, max(xa, xa + run) + 0.015, y, z1)
+    }
+    k.use(STEEL, paint)
+    for z in [z0, z1] { k.strut(v3(x0, y0 - 0.02, z), v3(x1, y1 - 0.10, z), 0.17, 0.05) }
+    let posts = umax(n / 4, 1)
+    for i in 0..posts + 1 { let t = f(i) / f(posts); let p = v3(mix(x0, x1, t), mix(y0, y1, t), z1); k.rod(p, p.add(v3(0.0, 0.85, 0.0)), 0.018, 6) }
+    k.rod(v3(x0, y0 + 0.45, z1), v3(x1, y1 + 0.45, z1), 0.012, 5)
+    k.use(ENAMEL, RF_MUSTARD); k.rod(v3(x0, y0 + 0.87, z1), v3(x1, y1 + 0.87, z1), 0.028, 7)
+}
+
+fn rf_flight_a() -> [f32; 4] { let b = rf_high(); [b.x0 - 0.75, RF_L2, b.x0 + 2.05, RF_L3] }
+fn rf_tread() -> f32 { (RF_L3 - RF_L2) / f(RF_TREADS) }
+fn rf_tread_at(s: f32) -> V3 { let p = rf_stair_pt(s / f(RF_TREADS)); rf_w(p.x, p.y + 0.5 * rf_tread(), p.z) }
+fn rf_stair_pt(t: f32) -> V3 { let q = rf_flight_a(); v3(mix(q[0], q[2], t), mix(q[1], q[3], t), rf_high().zf + 0.5) }
+
+fn rf_deck_end() -> f32 { rf_tower().x0 + 1.1 }
+fn rf_deck_z() -> f32 { rf_tower().zf + 0.85 }
+
+fn Kit.rf_stairs(mut k: Kit) {
+    let q = rf_flight_a()
+    let z = rf_high().zf
+    let t = rf_tower()
+    k.rf_flight(q[0], q[1], q[2], q[3], z + 0.12, z + 0.88, RF_COBALT)
+    let zf = rf_deck_z()
+    let x1 = rf_deck_end()
+    k.use(OAK, ASHWOOD)
+    k.box(q[2], q[3] - 0.06, z - 0.02, t.x0, q[3], zf)
+    k.box(t.x0, q[3] - 0.06, t.zf + 0.08, x1, q[3], zf)
+    k.use(STEEL, RF_COBALT)
+    k.box(q[2], q[3] - 0.2, zf - 0.05, x1, q[3] - 0.05, zf)
+    k.box(x1 - 0.05, q[3] - 0.2, t.zf, x1, q[3] - 0.05, zf)
+    k.box(q[2], q[3] - 0.2, z + 0.88, q[2] + 0.05, q[3] - 0.05, zf)
+    k.railing(v3(q[2] + 0.02, q[3], zf - 0.02), v3(x1 - 0.02, q[3], zf - 0.02), 0.85, 1, RF_COBALT)
+    k.use(STEEL, RF_COBALT)
+    k.rod(v3(x1 - 0.02, q[3] + 0.85, zf - 0.02), v3(x1 - 0.02, q[3] + 0.85, t.zf + 0.1), 0.02, 6)
+    k.rod(v3(q[2] + 0.02, q[3] + 0.85, zf - 0.02), v3(q[2] + 0.02, q[3] + 0.85, z + 0.88), 0.02, 6)
+    k.rod(v3(q[2] + 0.02, q[3], z + 0.88), v3(q[2] + 0.02, q[3] + 0.87, z + 0.88), 0.02, 6)
+    for x in [q[2] + 0.15, t.x0 - 0.15] { k.strut(v3(x, q[3] - 1.0, z), v3(x, q[3] - 0.15, zf - 0.08), 0.06, 0.05) }
+    for x in [t.x0 + 0.15, x1 - 0.12] { k.strut(v3(x, q[3] - 0.85, t.zf + 0.02), v3(x, q[3] - 0.15, zf - 0.08), 0.06, 0.05) }
+    let p = rf_stair_pt(0.6)
+    k.strut(v3(p.x, p.y - 0.85, z), v3(p.x, p.y - 0.12, z + 0.84), 0.06, 0.05)
+}
+
+fn rf_crown_at() -> V3 { let b = rf_tower(); rf_w(b.x1 - 1.55, b.y1 + 0.1, -1.7) }
+fn rf_tank(c: V3, r: f32, s: f32, h: f32, off: f32) -> V3 { let a = PI * 0.5 - s / r; v3(c.x + cos(a) * (r + off), c.y + h, c.z + sin(a) * (r + off)) }
+
+fn Kit.rf_crown(mut k: Kit, m: RfLooks) {
+    let o = rf_crown_at()
+    let x = o.x
+    let y = o.y
+    let z = o.z
+    let r: f32 = 0.78
+    let legs: f32 = 0.6
+    let h: f32 = 1.2
+    k.use(STEEL, RF_INK)
+    for i in 0..4 {
+        let a = f(i) * PI * 0.5 + PI * 0.25
+        let c = a + PI * 0.5
+        let p = v3(x + cos(a) * 0.8, y - 0.05, z + sin(a) * 0.8)
+        let q = v3(x + cos(a) * 0.62, y + legs, z + sin(a) * 0.62)
+        let p2 = v3(x + cos(c) * 0.8, y - 0.05, z + sin(c) * 0.8)
+        let q2 = v3(x + cos(c) * 0.62, y + legs, z + sin(c) * 0.62)
+        k.strut(p, q, 0.1, 0.1)
+        k.strut(p.lerp(q, 0.1), q2.lerp(p2, 0.1), 0.04, 0.04); k.strut(p2.lerp(q2, 0.1), q.lerp(p, 0.1), 0.04, 0.04)
+    }
+    k.use(ENAMEL, RF_CHALK); k.turned(x, y + legs - 0.08, z, [v2(0.0, 0.0), v2(r + 0.13, 0.0), v2(r + 0.13, 0.1), v2(0.0, 0.1)], 32)
+    let c = v3(x, y + legs + 0.02, z)
+    let b = c.y
+    k.use(m.gloss, RF_COBALT); k.turned(x, b, z, [v2(0.0, 0.0), v2(r, 0.0), v2(r, h), v2(0.0, h)], 40)
+    k.use(m.paint, RF_CHALK)
+    let half = r * PI
+    for q in 0..2 {
+        k.dye = [RF_CHALK, RF_MUSTARD][q]
+        let rr = [0.37f32, 0.30][q]
+        let off = 0.008 + 0.006 * f(q)
+        k.sheet(24, 2, { u, v => let s = (u * 2.0 - 1.0) * rr; let e = sqrt(max(rr * rr - s * s, 0.0)); rf_tank(c, r, s - 0.1, min(0.72 + (v * 2.0 - 1.0) * e, h), off) })
+    }
+    for i in 0..3 {
+        k.dye = [RF_CHALK, RF_MINT, RF_JADE][i]
+        let base = 0.55 - 0.14 * f(i)
+        let off = 0.025 + 0.006 * f(i)
+        k.sheet(64, 2, { u, v => let s = mix(-half, half, u); rf_tank(c, r, s, v * (base + 0.07 * sin(s * 6.0 + f(i) * 1.7)), off) })
+    }
+    k.use(STEEL, RF_CHALK)
+    for t in [0.0f32, 0.965] { k.turned(x, b + h * t, z, [v2(r + 0.05, 0.0), v2(r + 0.05, 0.045)], 40) }
+    k.skin(48, 6, { u, v => (m.gloss, if v > 0.7 { RF_MUSTARD } else if (u * 12.0).to_u64() % 2 == 0 { RF_CHALK } else { OATMEAL }) }, { u, v => v2(u * 5.0, v) }, { u, v => let a = u * TAU; let q = mix(r + 0.14, 0.06, v); v3(x + cos(a) * q, b + h + 0.52 * v, z + sin(a) * q) })
+    k.use(ENAMEL, RF_MUSTARD); k.ball(v3(x, b + h + 0.58, z), v3(0.09, 0.1, 0.09), 10)
+    k.use(STEEL, RF_INK)
+    for s in [-0.13f32, 0.13] { k.rod(v3(x + 0.45 + s, y, z + 0.86), v3(x + 0.42 + s, b + 0.25, z + 0.84), 0.014, 5) }
+    for i in 0..3 { let yy = y + 0.18 + 0.22 * f(i); k.rod(v3(x + 0.31, yy, z + 0.85), v3(x + 0.57, yy, z + 0.85), 0.01, 4) }
+    k.pipe([v3(x - 0.2, b, z), v3(x - 0.2, y + 0.2, z), v3(x - 1.1, y + 0.2, z + 0.2)], 0.05, RF_MUSTARD)
+}
+
+fn Kit.rf_decking(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    k.use(DECK, 0); k.box(x0, y - 0.02, z0, x1, y + 0.05, z1)
+}
+fn Kit.rf_turf(mut k: Kit, m: RfLooks, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    k.use(m.lawn, 0); k.box(x0, y - 0.02, z0, x1, y + 0.05, z1)
+    let none: Vec<u32> = []
+    k.meadow(x0 + 0.1, x1 - 0.1, y + 0.05, z0 + 0.1, z1 - 0.1, 0.2, none, 0.35)
+}
+fn Kit.rf_hedge(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, r: f32, bloom_: u32) {
+    let n = umax(((x1 - x0) / (r * 1.5)).to_u64(), 1)
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n)) + k.dice.sway(r * 0.3)
+        k.shrub(x, y - 0.05, z + k.dice.sway(0.15), r * k.dice.span(0.8, 1.25), RF_LEAFY, if i % 3 == 1 { bloom_ } else { 0 })
+    }
+}
+
+fn Kit.rf_gardens(mut k: Kit, m: RfLooks) {
+    let a = rf_low()
+    let b = rf_mid()
+    let c = rf_high()
+    let d = rf_tower()
+    k.rf_turf(m, a.x0 + 0.15, b.x0, a.y1, a.zb + 0.15, a.zf - 0.15)
+    k.rf_hedge(a.x0 + 0.45, b.x0 - 0.3, a.y1, a.zb + 0.7, 0.45, 0)
+    k.crop_bed(a.x0 + 0.5, b.x0 - 0.5, a.y1 + 0.03, -1.9, -1.1, 0)
+    k.rf_trough(a.x0 + 0.1, b.x0 - 0.1, a.y1, a.zf - 0.08, m.concrete, 0, GINKGO)
+    k.spill(a.x0 + 0.2, a.x0 + 1.5, a.y1 + 0.3, a.zf + 0.06, 0.8, 1.3, 0)
+
+    k.rf_decking(b.x0 + 0.15, b.x1 - 0.1, b.y1, b.zb + 0.15, b.zf - 0.12)
+    k.rf_hedge(b.x0 + 0.45, c.x0 - 0.3, b.y1, b.zb + 0.7, 0.42, IVORY)
+    k.crop_bed(b.x0 + 0.4, b.x0 + 2.2, b.y1 + 0.03, -2.3, -1.5, 1)
+    k.rf_trough(b.x0 + 0.1, b.x0 + 1.7, b.y1, b.zf - 0.08, m.concrete, 0, IVORY)
+    k.spill(b.x0 + 0.6, b.x0 + 1.6, b.y1 + 0.3, b.zf + 0.06, 0.8, 1.2, 0)
+
+    k.rf_decking(c.x0 + 0.12, d.x0, c.y1, c.zb + 0.12, c.zf - 0.1)
+    k.crop_bed(c.x0 + 0.3, c.x0 + 2.6, c.y1 + 0.03, c.zb + 0.3, c.zb + 1.1, 0)
+    k.rf_hedge(c.x0 + 0.5, c.x0 + 1.4, c.y1 + 0.03, c.zb + 1.7, 0.3, 0)
+    k.rf_trough(c.x0 + 0.1, c.x0 + 1.2, c.y1, c.zf - 0.08, m.concrete, 0, GINKGO)
+    k.rf_rail(v3(c.x0 + 1.2, c.y1, c.zf - 0.08), v3(rf_flight_a()[2], c.y1, c.zf - 0.08), RF_COBALT)
+
+    k.rf_turf(m, d.x0 + 0.1, d.x1 - 0.1, d.y1 + 0.1, d.zb + 0.1, d.zf - 0.08)
+    k.rf_trough(d.x0 + 0.15, d.x0 + 2.1, d.y1 + 0.08, d.zf - 0.1, m.concrete, 0, GINKGO)
+    k.rf_hedge(d.x0 + 0.5, d.x0 + 1.9, d.y1 + 0.12, d.zb + 0.8, 0.38, 0)
+}
+
+fn rf_apron(x: f32) -> f32 {
+    let wide = step(-3.6, -0.6, x)
+    let side = step(4.5, 9.0, x)
+    mix(-3.0, 3.4, wide) - 2.6 * side + (0.7 * noise2(x * 0.5, 3.0, 5) + 0.3 * noise2(x * 1.7, 8.0, 6)) * wide
+}
+
+fn Kit.rf_ground(mut k: Kit, m: RfLooks) {
+    k.footing(-14.0, 14.0, 0.0, 12.0, 12.0, m.lawn, 0)
+    let g = k.since()
+    k.use(m.paving, 0)
+    k.sheet(110, 14, { u, v => let x = mix(-4.0, 11.0, u); v3(x, 0.012, mix(rf_apron(x), -12.0, v)) })
+    k.tag(g, MELTS)
+}
+
+fn Kit.rf_verge(mut k: Kit) {
+    let a = rf_low()
+    k.shrub(a.x0 + 0.2, 0.0, a.zf + 0.5, 0.48, RF_LEAFY, GINKGO)
+    k.shrub(a.x0 + 0.95, 0.0, a.zf + 0.45, 0.34, RF_LEAFY, 0)
+    k.rf_tussock(a.x0 - 0.4, 0.0, a.zf - 0.3, 0.75, 26)
+    k.rf_tussock(a.x0 + 1.6, 0.0, a.zf + 0.4, 0.5, 20)
+    k.shrub(a.x1 - 0.5, 0.0, a.zf + 0.4, 0.3, RF_LEAFY, 0)
+    let b = rf_base()
+    k.shrub(b.x1 + 0.7, 0.0, -1.0, 0.5, RF_LEAFY, 0)
+    k.shrub(b.x1 + 0.9, 0.0, -0.1, 0.38, RF_LEAFY, IVORY)
+    k.rf_tussock(b.x1 + 1.3, 0.0, 0.5, 0.6, 24)
+    for i in 0..30 {
+        let x = k.dice.span(-7.6, 7.4)
+        let z = max(rf_apron(x) + k.dice.span(-0.05, 1.0), if x < -2.4 { a.zf + 0.25 } else { 0.6 })
+        k.tuft(x, 0.0, z, k.dice.span(0.18, 0.34), 6)
+    }
+}

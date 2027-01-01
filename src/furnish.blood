@@ -40,66 +40,6 @@ pub fn Kit.milk_stool(mut k: Kit, x: f32, y: f32, z: f32, h: f32, r: f32, paint:
     k.dye = dye
 }
 
-pub fn Kit.drawers(mut k: Kit, w: f32, h: f32, d: f32, rows: u64, cols: u64, paint: u32) {
-    let look = k.look
-    let dye = k.dye
-    let a = w * 0.5
-    k.wood(paint)
-    for s in 0..4 { k.turned(if s & 1 == 0 { a - 0.05 } else { 0.05 - a }, 0.0, if s & 2 == 0 { d - 0.05 } else { 0.05 }, [v2(0.018, 0.0), v2(0.030, 0.025), v2(0.024, 0.06)], 9) }
-    k.box(-a, 0.055, 0.0, a, h - 0.03, d)
-    k.box(-a - 0.02, h - 0.03, 0.0, a + 0.02, h, d + 0.025)
-    k.box(-a - 0.01, 0.055, 0.0, a + 0.01, 0.085, d + 0.014)
-    let y0: f32 = 0.105
-    let tall = (h - 0.05 - y0) / f(rows)
-    let wide = (w - 0.05) / f(cols)
-    for r in 0..rows { for c in 0..cols {
-        let x = -a + 0.025 + wide * f(c)
-        let y = y0 + tall * f(r)
-        k.wood(paint)
-        k.raised(x + 0.012, y + 0.008, x + wide - 0.012, y + tall - 0.012, d, 0.014, 0.014)
-        k.look = GOLD
-        k.dye = 0
-        if wide > 0.30 { for q in [0.26f32, 0.74] { k.ball(v3(x + wide * q, y + tall * 0.48, d + 0.024), v3(0.013, 0.013, 0.012), 7) } } else { k.ball(v3(x + wide * 0.5, y + tall * 0.48, d + 0.024), v3(0.013, 0.013, 0.012), 7) }
-    } }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.ledge(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32, paint: u32) {
-    let look = k.look
-    let dye = k.dye
-    k.wood(paint)
-    k.box(x0, y - 0.024, z, x1, y, z + deep)
-    let n = umax(((x1 - x0) / 0.9).to_u64(), 1) + 1
-    for i in 0..n {
-        let x = mix(x0 + 0.07, x1 - 0.07, f(i) / f(n - 1))
-        let b = k.put(shift(x, y - 0.024, z).then(turn_y(-PI * 0.5)))
-        k.prism([v2(0.0, 0.0), v2(0.0, -deep * 0.85), v2(deep * 0.10, -deep * 0.80), v2(deep * 0.18, -deep * 0.45), v2(deep * 0.45, -deep * 0.18), v2(deep * 0.80, -deep * 0.10), v2(deep * 0.85, 0.0)], -0.012, 0.012)
-        k.at = b
-    }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.shelves(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, rows: u64, paint: u32) -> Vec<f32> {
-    let look = k.look
-    let dye = k.dye
-    k.wood(paint)
-    let at: Vec<f32> = []
-    k.box(x0, y0, z, x1, y1, z + 0.014)
-    for x in [x0, x1 - 0.030] { k.box(x, y0, z, x + 0.030, y1, z + deep) }
-    for i in 0..rows { let y = mix(y0 + 0.05, y1, f(i) / f(rows)); k.box(x0 + 0.03, y - 0.022, z, x1 - 0.03, y, z + deep - 0.008); at.push(y) }
-    k.box(x0 - 0.03, y1, z, x1 + 0.03, y1 + 0.030, z + deep + 0.03)
-    k.box(x0 - 0.015, y1 - 0.030, z, x1 + 0.015, y1, z + deep + 0.012)
-    let n = umax(((x1 - x0) / 0.22).to_u64(), 2)
-    let shape: Vec<V2> = [v2(x1 - 0.03, y1 - 0.03), v2(x0 + 0.03, y1 - 0.03)]
-    for i in 0..n * 4 + 1 { let t = f(i) / f(n * 4); shape.push(v2(mix(x0 + 0.03, x1 - 0.03, t), y1 - 0.050 - 0.028 * abs(sin(t * f(n) * PI)))) }
-    k.prism(shape, z + deep - 0.016, z + deep)
-    k.look = look
-    k.dye = dye
-    at
-}
-
 pub fn Kit.counter(mut k: Kit, x0: f32, x1: f32, z: f32, deep: f32, h: f32, paint: u32, top: u32) {
     let look = k.look
     let dye = k.dye

@@ -56,11 +56,11 @@ fn Kit.gr_gleaning(mut k: Kit, m: Xf, grey: bool, t: f32, mode: u64) {
 }
 
 const GR_GOOSE_S: f32 = 1.1
-fn gr_gaggle_at() -> V3 { gr_flat(-3.3, -0.8) }
+fn gr_gaggle_at() -> V3 { gr_b(-2.4, 0.0, 3.1) }
+fn gr_goose_at(i: u64) -> V3 { [gr_b(-1.6, 0.0, 3.5), gr_b(-3.6, 0.0, 3.0), gr_b(-2.6, 0.0, 2.75)][i] }
 
 fn Kit.gr_gaggle(mut k: Kit, t: f32) {
-    k.gr_gleaning(gr_sized(gr_flat(-4.9, -0.7), 1.15, GR_GOOSE_S), false, t, 0)
-    k.gr_gleaning(gr_sized(gr_flat(-3.85, -0.6), -1.25, GR_GOOSE_S), true, gr_fract(t + 0.3), 2)
-    k.gr_gleaning(gr_sized(gr_flat(-1.7, -0.55), 1.25, GR_GOOSE_S), false, gr_fract(t + 0.6), 2)
-    k.gr_gleaning(gr_sized(gr_flat(-2.35, -0.95), 0.9, GR_GOOSE_S), false, gr_fract(t + 0.15), 1)
+    k.gr_gleaning(gr_sized(gr_goose_at(0), 1.25, GR_GOOSE_S), false, t, 0)
+    k.gr_gleaning(gr_sized(gr_goose_at(1), 1.4, GR_GOOSE_S), true, gr_fract(t + 0.3), 2)
+    k.gr_gleaning(gr_sized(gr_goose_at(2), 1.3, GR_GOOSE_S), false, gr_fract(t + 0.15), 1)
 }

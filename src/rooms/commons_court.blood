@@ -1,0 +1,95 @@
+namespace town
+
+fn Kit.cm_slab(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
+    k.flat([v3(x0, y, z1), v3(x1, y, z1), v3(x1, y, z0), v3(x0, y, z0)])
+}
+
+fn cm_court_reach(x: f32, z: f32) -> f32 {
+    let a = abs(x) / 7.6
+    let b = abs(z - 0.8) / 7.4
+    let walk = 1.0 - 0.2 * step(2.6, 1.6, abs(x)) * step(0.0, 2.0, z)
+    sqrt(a * a + b * b) * walk + 0.10 * noise2(x * 0.6, z * 0.5, 77)
+}
+
+fn Kit.cm_paver_field(mut k: Kit, m: CmLooks, x0: f32, x1: f32, z0: f32, rows: u64, depth: f32, seed: u32) {
+    let d = dice(seed)
+    for j in 0..rows {
+        let za = z0 + depth * f(j)
+        let x = x0 - d.span(0.0, 1.0)
+        while x < x1 {
+            let w = d.span(0.9, 1.7)
+            let a = max(x, x0)
+            let b = min(x + w, x1)
+            let cx = (a + b) * 0.5
+            let cz = za + depth * 0.5
+            let reach = cm_court_reach(cx, cz)
+            let hidden = cz < 0.0 && abs(cx) < CM_PW - 0.7
+            if b - a > 0.3 && !hidden && d.roll() > step(0.60, 1.02, reach) {
+                let gap = 0.02 + 0.05 * step(0.5, 1.0, reach)
+                k.use(m.paver, CM_PAVE + d.among(3).to_u32())
+                k.cm_slab(a + gap, za + gap * 1.8, b - gap, za + depth - gap * 1.8, 0.0)
+            }
+            x += w
+        }
+    }
+}
+
+fn Kit.cm_paving(mut k: Kit, m: CmLooks) {
+    k.footing(-11.0, 11.0, -0.01, 13.0, 0.0, m.paver, CM_PAVE + 3)
+    for s in [-1.0f32, 1.0] {
+        let a = s * (CM_PW - 0.2)
+        let b = s * 11.0
+        k.footing(min(a, b), max(a, b), -0.01, 0.0, 9.0, m.paver, CM_PAVE + 3)
+    }
+    let g = k.since()
+    let walk: f32 = 2.0
+    k.cm_paver_field(m, -10.0, 10.0, -7.6, 8, 0.95, 31)
+    k.cm_paver_field(m, -10.0, -walk - 0.36, 0.0, 12, 0.95, 32)
+    k.cm_paver_field(m, walk + 0.36, 10.0, 0.0, 12, 0.95, 33)
+    let d = dice(34)
+    for j in 0..9 {
+        let za = 1.3 + 1.2 * f(j)
+        let cut = if j % 2 == 0 { 0.0 } else { 0.7 }
+        let edges: [f32; 4] = [-walk, -0.7 + cut * 0.5, 0.7 + cut * 0.5 - 0.2, walk]
+        for i in 0..3 {
+            k.use(m.paver, if d.roll() < 0.6 { CM_PAVE + 2 } else { CM_LIME })
+            k.cm_slab(edges[i] + 0.02, za + 0.04, edges[i + 1] - 0.02, za + 1.16, 0.0)
+        }
+        for s in [-1.0f32, 1.0] {
+            for q in 0..2 {
+                k.use(m.paver, if q == 0 { CM_PAVE + 5 } else { CM_PAVE + 4 })
+                let x0 = s * (walk + 0.18)
+                k.cm_slab(x0 - 0.15, za + 0.6 * f(q) + 0.04, x0 + 0.15, za + 0.6 * f(q) + 0.56, 0.0)
+            }
+        }
+    }
+    k.tag(g, MELTS)
+}
+
+fn Kit.cm_stair(mut k: Kit, m: CmLooks, w: f32, top: f32, z1: f32, back: f32) {
+    k.use(m.stone, CM_PAVE + 3)
+    k.box(-w, 0.0, 0.0, w, top - 0.07, z1 - 0.05)
+    k.use(m.stone, CM_LIME)
+    k.box(-w - 0.05, top - 0.07, 0.0, w + 0.05, top, z1)
+    let n = (w * 2.0 / 1.2).to_u64()
+    for i in 1..n {
+        let x = mix(-w, w, (f(i) + if back > 0.0 { 0.4 } else { 0.0 }) / f(n))
+        k.touch([v3(x, 0.02, z1 - 0.045), v3(x, top - 0.08, z1 - 0.045)], 1.5, 7, 2, 0.8)
+        k.touch([v3(x, top + 0.004, z1), v3(x, top + 0.004, back)], 1.4, 7, 2, 0.6)
+    }
+}
+
+fn Kit.cm_forecourt(mut k: Kit, m: CmLooks) {
+    k.cm_paving(m)
+    for s in [-1.0f32, 1.0] {
+        let a = s * (CM_HW - 0.05)
+        let b = s * CM_PW
+        k.use(m.ashlar, 0)
+        k.box(min(a, b), 0.0, -0.9, max(a, b), CM_F0 - 0.09, 0.12)
+        k.use(m.stone, 0)
+        k.box(min(a, b), CM_F0 - 0.09, -0.2, max(a, b), CM_F0, 0.18)
+    }
+    let w = CM_HW + CM_BAND + 0.10
+    k.cm_stair(m, w, CM_F0, 0.80, 0.0)
+    k.cm_stair(m, w + 0.32, CM_F0 * 0.5, 1.55, 0.80)
+}

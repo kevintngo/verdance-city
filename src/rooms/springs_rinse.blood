@@ -1,0 +1,152 @@
+namespace town
+
+fn Kit.tr_pail(mut k: Kit, s: f32) {
+    let e = k.put(scale(s, s, s))
+    k.use(CASK, SANDSTONE)
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.125, 0.15), v2(0.11, 0.15), v2(0.09, 0.02), v2(0.0, 0.02)], 16)
+    k.use(COPPER, 0)
+    k.turned(0.0, 0.03, 0.0, [v2(0.108, 0.0), v2(0.112, 0.022)], 16)
+    k.turned(0.0, 0.10, 0.0, [v2(0.12, 0.0), v2(0.124, 0.022)], 16)
+    k.at = e
+}
+
+fn Kit.tr_towels(mut k: Kit, p: V3, n: u64) {
+    for i in 0..n {
+        k.use(WOOL, [CHALK, TR_ROSE, CHALK, TR_OCHRE, TR_SAGE1][i % 5])
+        let o = p.add(v3(k.dice.sway(0.015), 0.035 + 0.065 * f(i), 0.0))
+        k.ball(o, v3(0.17, 0.04, 0.13), 10)
+        k.box(o.x - 0.14, o.y - 0.03, o.z - 0.1, o.x + 0.14, o.y + 0.03, o.z + 0.1)
+    }
+}
+
+fn Kit.tr_basin(mut k: Kit, x: f32, y: f32, z: f32, r: f32, kind: u64) {
+    let h = r * 0.55
+    match kind % 3 {
+        0 => k.use(CASK, SANDSTONE)
+        1 => k.use(COPPER, 0)
+        _ => k.use(ENAMEL, CHALK)
+    }
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.62, 0.0), v2(r * 0.9, h * 0.55), v2(r, h), v2(r * 0.93, h), v2(r * 0.82, h * 0.55), v2(r * 0.58, h * 0.15), v2(0.0, h * 0.15)], 18)
+    match kind % 3 {
+        0 => k.use(COPPER, 0)
+        1 => k.use(STEEL, TR_UMBER)
+        _ => k.use(ENAMEL, TR_TILE)
+    }
+    k.turned(x, y + h * 0.72, z, [v2(r * 0.955, 0.0), v2(r * 1.0, h * 0.2)], 18)
+}
+
+fn Kit.tr_flume(mut k: Kit, m: TrLooks, a: V3, b: V3, w: f32, deep: f32) {
+    let d = b.sub(a).norm()
+    let side = d.cross(v3(0.0, 1.0, 0.0)).norm()
+    let up = side.cross(d).norm()
+    let len = b.sub(a).len()
+    let e = k.put(Xf { x: d, y: up, z: side, o: a })
+    let h = w * 0.5
+    k.tr_box(BEAMS, TR_WOOD, 0.0, -0.05, -h - 0.04, len, 0.0, h + 0.04)
+    let near: f32 = if side.z > 0.0 { 1.0 } else { -1.0 }
+    for s in [-1.0f32, 1.0] { k.tr_box(BEAMS, TR_RUST, 0.0, -0.05, s * h, len, if s == near { deep * 0.6 } else { deep * 1.2 }, s * (h + 0.04)) }
+    k.use(m.water, TR_AQUA2)
+    k.flat([v3(0.0, deep * 0.6, h), v3(len, deep * 0.6, h), v3(len, deep * 0.6, -h), v3(0.0, deep * 0.6, -h)])
+    let n = umax((len / 0.6).to_u64(), 1)
+    for i in 0..n + 1 {
+        let x = mix(0.08, len - 0.08, f(i) / f(n))
+        for s in [-1.0f32, 1.0] { k.tr_box(STEEL, CHARCOAL, x - 0.025, -0.065, s * (h + 0.04), x + 0.025, if s == near { deep * 0.6 } else { deep * 1.2 }, s * (h + 0.055)) }
+    }
+    k.at = e
+    for q in [-0.4f32, 0.3] {
+        let line = [a.lerp(b, f(i) / 6.0).go(up, deep * 0.6 + 0.015).go(side, q * h) for i in 0..7]
+        k.faint_mark(line, 1.5, 1, 0.8)
+        k.strand(line, 2.0, 1)
+    }
+}
+
+fn Kit.tr_stream(mut k: Kit, m: TrLooks, a: V3, b: V3, r: f32) {
+    let line: Vec<V3> = [v3(mix(a.x, b.x, sqrt(f(i) / 8.0)), mix(a.y, b.y, power(f(i) / 8.0, 1.6)), mix(a.z, b.z, sqrt(f(i) / 8.0))) for i in 0..9]
+    k.use(m.fall, TR_AQUA1)
+    k.tube(line, [r, r * 0.9, r * 0.85, r * 0.8, r * 0.8, r * 0.82, r * 0.9, r, r * 1.2], 8)
+    k.strand([q.add(v3(0.0, 0.0, r + 0.02)) for q in line], 2.6, 1)
+    k.faint_mark([q.add(v3(-r * 0.3, 0.0, r + 0.02)) for q in line], 1.8, 1, 0.9)
+    k.splash(b.add(v3(0.0, 0.05, 0.1)), 0.45)
+    k.use(FOAM, 0)
+    for i in 0..6 { k.ball(b.add(v3(k.dice.sway(0.1), 0.01, k.dice.sway(0.08))), v3(0.045, 0.022, 0.045), 6) }
+}
+
+fn Kit.tr_bath_stool(mut k: Kit, p: V3) {
+    k.use(CASK, TR_WOOD)
+    k.turned(p.x, p.y, p.z, [v2(0.16, 0.0), v2(0.13, 0.22), v2(0.18, 0.24), v2(0.18, 0.28), v2(0.0, 0.28)], 14)
+}
+
+fn Kit.tr_sandals(mut k: Kit, x: f32, y: f32, z: f32, c: u32) {
+    for s in [-1.0f32, 1.0] {
+        let e = k.tr_at(x + s * 0.07, y, z + s * 0.02, s * 0.15)
+        k.tr_box(OAK, TR_STRAW2, -0.05, 0.02, -0.11, 0.05, 0.045, 0.11)
+        k.use(FABRIC, c); k.tube([v3(-0.05, 0.045, 0.0), v3(0.0, 0.09, 0.03), v3(0.05, 0.045, 0.0)], [0.014], 5)
+        k.at = e
+    }
+}
+
+fn tr_shelf() -> V3 { let p = TR_TARNS[4]; v3(p.c.x + 2.55, p.c.y - 0.95, p.c.z + 1.25) }
+fn tr_pourer() -> TrSpot { let c = tr_shelf(); tr_spot(c.x - 0.72, c.y, c.z + 0.22, 0.25) }
+fn tr_rester() -> TrSpot { let c = tr_shelf(); tr_spot(c.x + 0.95, c.y, c.z + 0.2, -0.5) }
+
+fn Kit.tr_ledge(mut k: Kit, m: TrLooks, c: V3, rx: f32, rz: f32, seed: f32) {
+    let p = TrTarn { c, rx, rz, lobes: 7.0, seed, flare: 0.25 }
+    let g = k.since()
+    let trav = m.trav
+    k.skin(80, 14, { u, v => (trav, tr_trav_tone(u * 8.0 + seed, 0.2 + v * 2.2)) }, { u, v => v2(u * 8.0, v * 2.4) }, { u, v => let e = p.skirt(-u * TAU, 2.4 * v); v3(e.x, c.y - 2.4 * v, e.z) })
+    k.tag(g, MELTS)
+    k.use(m.trav, TR_TRAV1)
+    k.sheet(80, 2, { u, v => let e = p.edge(u * TAU, v, 0.13 * v); v3(e.x, c.y, e.z) })
+}
+
+fn Kit.tr_rinse(mut k: Kit, m: TrLooks) {
+    let c = tr_shelf()
+    k.tr_ledge(m, c, 1.4, 0.68, 3.3)
+    for i in 0..8 { let x = c.x - 0.9 + 0.2 * f(i); k.tr_box(OAK, if i % 3 == 0 { TR_RUST } else { TR_STRAW2 }, x, c.y, c.z - 0.05, x + 0.17, c.y + 0.03, c.z + 0.48 - 0.04 * f(i % 2)) }
+
+    let x0 = c.x - 0.2
+    let x1 = c.x + 0.75
+    let top = c.y + 0.62
+    let z = c.z - 0.25
+    let hw: f32 = 0.2
+    k.use(POSTS, TR_WOOD)
+    for i in 0..3 {
+        let x = mix(x0 + 0.12, x1 - 0.12, f(i) / 2.0)
+        for s in [-1.0f32, 1.0] { k.strut(v3(x, c.y - 0.05, z + s * 0.22), v3(x, top - 0.2, z + s * 0.12), 0.07, 0.07) }
+        k.tr_box(BEAMS, TR_WOOD, x - 0.05, top - 0.3, z - 0.24, x + 0.05, top - 0.22, z + 0.24)
+    }
+    k.tr_box(BEAMS, TR_WOOD, x0 + 0.1, c.y + 0.14, z - 0.03, x1 - 0.1, c.y + 0.2, z + 0.03)
+    k.tr_box(BEAMS, TR_WOOD, x0, top - 0.23, z - hw - 0.05, x1, top - 0.18, z + hw + 0.05)
+    for s in [-1.0f32, 1.0] { k.tr_box(BEAMS, TR_RUST, x0, top - 0.23, z + s * hw, x1, if s > 0.0 { top - 0.04 } else { top + 0.04 }, z + s * (hw + 0.05)) }
+    for x in [x0, x1 - 0.05] { k.tr_box(BEAMS, TR_RUST, x, top - 0.23, z - hw, x + 0.05, top, z + hw) }
+    k.tr_box(m.water, TR_AQUA2, x0 + 0.05, top - 0.1, z - hw, x1 - 0.05, top - 0.05, z + hw)
+    for i in 0..4 { let x = mix(x0 + 0.1, x1 - 0.1, f(i) / 3.0); k.tr_box(STEEL, CHARCOAL, x - 0.025, top - 0.24, z + hw + 0.05, x + 0.025, top - 0.035, z + hw + 0.065) }
+    let flow = [v3(mix(x1 - 0.1, x0 + 0.1, f(i) / 8.0), top - 0.035, z + 0.03 * sin(f(i))) for i in 0..9]
+    k.strand(flow, 2.2, 1)
+    let sx = c.x + 0.2
+    k.tr_box(BEAMS, TR_WOOD, sx - 0.05, top - 0.12, z + hw, sx + 0.05, top - 0.06, z + hw + 0.2)
+    k.tr_basin(sx, c.y + 0.03, z + hw + 0.3, 0.17, 0)
+    k.use(m.water, TR_AQUA2); k.disc(v3(sx, c.y + 0.1, z + hw + 0.3), 0.15, 0.005)
+    k.tr_stream(m, v3(sx, top - 0.07, z + hw + 0.2), v3(sx, c.y + 0.1, z + hw + 0.3), 0.022)
+
+    let feed = TR_TARNS[3]
+    let a = feed.edge(feed.toward(v3(x1, c.y, z)), 1.0, 0.05).add(v3(0.0, -0.08, 0.0))
+    let b = v3(x1 - 0.2, top + 0.3, z - 0.05)
+    k.tr_flume(m, a, b, 0.22, 0.13)
+    k.tr_stream(m, b.add(v3(0.0, 0.06, 0.0)), v3(b.x - 0.12, top - 0.05, z), 0.04)
+    k.use(POSTS, TR_WOOD)
+    let mid = a.lerp(b, 0.75)
+    k.strut(v3(mid.x, c.y - 0.05, mid.z - 0.1), v3(mid.x, mid.y, mid.z - 0.05), 0.07, 0.07)
+
+    let w = tr_pourer()
+    k.tr_bath_stool(w.at())
+    let wet = w.ahead(0.15, 0.24)
+    k.use(m.water, TR_AQUA1); k.turned(wet.x, c.y + 0.036, wet.z, [v2(0.22, 0.0), v2(0.0, 0.0)], 16)
+    let e = k.tr_at(c.x - 0.18, c.y + 0.03, c.z + 0.32, 0.0); k.tr_pail(1.25); k.at = e
+
+    let r = tr_rester()
+    k.use(m.trav, TR_TRAV2)
+    k.turned(r.x, r.y - 0.05, r.z, [v2(0.3, 0.0), v2(0.27, 0.3), v2(0.24, 0.35), v2(0.0, 0.35)], 16)
+    k.tr_towels(v3(c.x + 0.55, c.y + 0.03, c.z + 0.32), 3)
+    k.tr_sandals(r.x - 0.3, r.y, r.z + 0.35, TR_TILE)
+}

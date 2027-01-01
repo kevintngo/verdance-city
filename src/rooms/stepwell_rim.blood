@@ -1,0 +1,109 @@
+namespace town
+
+fn Kit.sw_cusp(mut k: Kit, x0: f32, x1: f32, spring: f32, top: f32, z: f32, thick: f32) {
+    let cx = (x0 + x1) * 0.5
+    let a = (x1 - x0) * 0.5
+    let rise = (top - spring) * 0.82
+    let out: Vec<V2> = [v2(x0, top), v2(x0, spring)]
+    let n: u64 = 30
+    for i in 1..n {
+        let t = f(i) / f(n)
+        let u = t * 2.0 - 1.0
+        let arch = power(1.0 - abs(u), 0.6) * 0.55 + 0.45 * sqrt(1.0 - u * u)
+        let cusp = 0.12 * abs(sin(t * PI * 5.0))
+        out.push(v2(cx + u * a, spring + rise * max(arch - cusp * (1.0 - abs(u) * 0.6), 0.0)))
+    }
+    out.push(v2(x1, spring))
+    out.push(v2(x1, top))
+    k.prism(out, z - thick, z)
+}
+
+fn Kit.sw_pillar(mut k: Kit, x: f32, y: f32, z: f32, h: f32, r: f32) {
+    k.use(SW_TRIM, 0)
+    k.block(x, y, z, r * 2.8, r * 2.2, r * 2.8)
+    k.turned(x, y, z, [v2(r * 1.2, r * 2.2), v2(r, r * 3.0), v2(r * 0.85, h * 0.5), v2(r * 1.15, h * 0.52), v2(r * 0.85, h * 0.55), v2(r * 0.8, h - r * 3.0), v2(r * 1.4, h - r * 1.2)], 10)
+    k.block(x, y + h - r * 1.3, z, r * 3.0, r * 1.3, r * 3.0)
+}
+
+fn Kit.sw_chhatri(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    let a = w * 0.5
+    k.use(SW_STONE, 0)
+    k.block(x, y, z, w + 0.26, 0.10, w + 0.26)
+    k.use(SW_TRIM, 0)
+    k.block(x, y + 0.10, z, w + 0.18, 0.05, w + 0.18)
+    let y0 = y + 0.15
+    for i in 0..4 { k.sw_pillar(x + if i % 2 == 0 { -a } else { a }, y0, z + if i < 2 { -a } else { a }, h, w * 0.065) }
+    k.use(SW_TRIM, 0)
+    for s in [-1.0f32, 1.0] { k.sw_cusp(x - a, x + a, y0 + h * 0.60, y0 + h, z + s * a + 0.04, 0.08) }
+    k.use(SW_BRICK, 0)
+    k.block(x, y0 + h, z, w + 0.14, 0.09, w + 0.14)
+    k.use(SW_TRIM, 0)
+    k.taper(x, y0 + h + 0.05, z, w + 0.45, w + 0.45, 0.12, w + 0.02, w + 0.02)
+    k.turned(x, y0 + h + 0.17, z, [v2(a * 0.85, 0.0), v2(a * 0.85, 0.10), v2(0.0, 0.10)], 20)
+    let dy = y0 + h + 0.27
+    let r = a * 0.95
+    let prof: [V2; 8] = [v2(0.92, 0.0), v2(1.06, 0.22), v2(1.05, 0.45), v2(0.88, 0.70), v2(0.6, 0.90), v2(0.3, 1.06), v2(0.1, 1.2), v2(0.0, 1.28)]
+    k.use(SW_PATINA, 0)
+    k.turned(x, dy, z, [v2(q.x * r, q.y * r) for q in prof], 24)
+    k.use(COPPER, 0)
+    for i in 0..8 { let t = f(i) / 8.0 * TAU + 0.2; k.tube([sw_round(x, z, prof[j].x * r + 0.01, t, dy + prof[j].y * r) for j in 0..7], [0.014], 4) }
+    k.turned(x, dy + r * 1.22, z, [v2(0.05, 0.0), v2(0.065, 0.05), v2(0.03, 0.10), v2(0.045, 0.14), v2(0.0, 0.28)], 10)
+}
+
+fn Kit.sw_parapet(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32) {
+    let l = min(x0, x1)
+    let r = max(x0, x1)
+    let n = umax(((r - l) / 0.16).to_u64(), 1)
+    k.use(SW_TRIM, 0)
+    k.box(l, y + 0.24, z - 0.06, r, y + 0.30, z + 0.06)
+    k.box(l, y, z - 0.05, r, y + 0.05, z + 0.05)
+    for i in 0..n + 1 { let x = mix(l, r, f(i) / f(n)); k.box(x - 0.025, y + 0.05, z - 0.03, x + 0.025, y + 0.24, z + 0.03) }
+}
+
+fn sw_kiosk_at(s: f32) -> V3 { v3(s * (sw_wall_x(SW_TIERS - 1, -1.1) + 1.0), SW_RIM, -1.1) }
+
+fn Kit.sw_well_rim(mut k: Kit) {
+    let top = SW_TIERS - 1
+    let zb = sw_rim_z()
+    let w = sw_back_w(top)
+    let g = k.since()
+    k.use(SW_PAVE, 0)
+    k.sw_floor(-w - 1.2, w + 1.2, SW_RIM + 0.008, zb, zb - 1.3)
+    for s in [-1.0f32, 1.0] {
+        k.sw_flank_top(top, s, 0.0, 1.2, SW_RIM + 0.008, -0.001, zb)
+        k.sw_flank_top(top, s, 1.2, 2.0, SW_RIM + 0.008, -0.001, -2.3)
+    }
+    k.tag(g, MELTS)
+    k.use(SW_TRIM, 0)
+    k.box(-w - 0.3, SW_RIM - 0.02, zb - 0.3, w + 0.3, SW_RIM + 0.10, zb + 0.06)
+    for s in [-1.0f32, 1.0] {
+        k.sw_flank_bar(top, s, -0.06, 0.32, SW_RIM - 0.02, SW_RIM + 0.10, -SW_STAIR_D, zb)
+        k.sw_flank_bar(top, s, 0.0, 0.32, SW_RIM - SW_SHELL, SW_RIM + 0.012, 0.02, -SW_STAIR_D)
+        k.use(SW_STEP, 0)
+        k.sw_flank_top(top, s, 0.0, 2.0, SW_RIM + 0.016, -0.001, -2.2)
+        let c = sw_kiosk_at(s)
+        k.sw_chhatri(c.x, c.y, c.z, 1.15, 1.35)
+        k.sw_pot(c.add(v3(-0.2, 0.15, 0.05)), 1.1, COPPER, 0)
+        k.sw_pot(c.add(v3(0.2, 0.15, 0.12)), 0.9, ENAMEL, TERRACOTTA)
+        k.sw_pot(c.add(v3(0.05, 0.15, -0.25)), 1.0, ENAMEL, TURQUOISE)
+        k.use(SW_TRIM, 0)
+        let px = sw_fx(top, s, -SW_STAIR_D - 0.1, 0.13)
+        k.block(px, SW_RIM, -SW_STAIR_D - 0.1, 0.36, 0.55, 0.36)
+        k.taper(px, SW_RIM + 0.55, -SW_STAIR_D - 0.1, 0.42, 0.42, 0.12, 0.2, 0.2)
+        k.shrub(c.x + s * 1.25, SW_RIM, -1.6, 0.42, SW_GREENS, IVORY)
+        k.shrub(c.x + s * 1.0, SW_RIM, -2.6, 0.5, SW_GREENS, 0)
+        k.shrub(c.x + s * 1.75, SW_RIM, -0.9, 0.28, SW_GREENS, 0)
+        k.use(SW_TRIM, 0)
+    }
+    k.sw_parapet(-w, w, SW_RIM + 0.1, zb - 0.12)
+    let e = k.since()
+    for i in 0..50 {
+        let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let z = k.dice.span(-12.0, -0.3)
+        let x = sw_wall_x(top, z) + k.dice.span(1.4, 3.4)
+        if z > -3.0 && x < sw_wall_x(top, z) + 2.1 { continue }
+        k.tuft(s * x, SW_RIM, z, 0.25, 7)
+    }
+    for i in 0..30 { k.tuft(k.dice.span(-w, w), SW_RIM, zb - k.dice.span(1.5, 4.0), 0.28, 7) }
+    k.tag(e, MELTS)
+}

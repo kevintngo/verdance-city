@@ -1,40 +1,28 @@
 namespace town
 
-const BZ_EYE: V3 = V3 { x: 0.0, y: 5.6, z: 14.0 }
-const BZ_LOW_EYE: V3 = V3 { x: 0.0, y: -3.3, z: 13.0 }
-const BZ_HALL: f32 = -6.6
-const BZ_RISE: f32 = 0.75
-const BZ_EDGE: f32 = -2.9
-const BZ_SKY: f32 = 14.6
+const BZ_EYE: V3 = V3 { x: 0.0, y: 6.0, z: 20.0 }
+const BZ_FRAME: [f32; 4] = [-9.65, -1.1, 9.7, 12.75]
 
 fn bz_at(x: f32, y: f32, z: f32) -> V3 { placed_at(BZ_EYE, x, y, z) }
-fn bz_wx(x: f32, z: f32) -> f32 { bz_at(x, 0.0, z).x }
-fn bz_ground(z: f32) -> f32 { if z < BZ_EDGE { BZ_RISE } else { 0.0 } }
+fn bz_on(x: f32, z: f32) -> V3 { v3(bz_at(x, 0.0, z).x, 0.0, z) }
 fn bz_frac(x: f32) -> f32 { x - std.f32.floor(x) }
 fn bz_rand(i: u64, seed: u32) -> f32 { unit(hash2(i.to_u32(), seed)) }
 fn bz_cell(x: f32) -> u64 { max(x, 0.0).to_u64() }
-fn Kit.bz_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }
 
 @derive(Copy)
 struct BzLooks {
     silk: u32
     ramps: u32
-    cells: u32
-    cells2: u32
+    airy: u32
     earth: u32
     earth2: u32
     cedar: u32
-    band: u32
     brick: u32
     pave: u32
-    ring: u32
-    kilim: u32
+    sand: u32
     ikat: u32
     stripe: u32
-    check: u32
-    bloom: u32
     dusk: u32
-    thread: u32
     weave: u32
     clay: u32
     fruit: u32
@@ -42,31 +30,24 @@ struct BzLooks {
     stone: u32
     powder: u32
     liquor: u32
-    turf: u32
-    path: u32
     hide: u32
+    mud: u32
 }
 
 fn Kit.bz_looks(mut k: Kit) -> BzLooks {
     BzLooks {
         silk: k.stuff(bz_silk(v3(0.92, 0.86, 0.72))),
         ramps: k.bz_ramps(),
-        cells: k.stuff(Look { lay: .Cells, w: 0.22, h: 0.22, bevel: 0.008, rough: 0.0, pale: 1.2, mixed: 0.10, motley: 0.25, wash: hex(0x2c2a66), pair: GLOAM, net: WISTERIA_DEEP, spot: MULBERRY, pitch: 8.0, ink: 8, edge: 0, line: 0.9, most: 0.32, span: 5.0 }),
-        cells2: k.stuff(Look { lay: .Cells, w: 0.18, h: 0.18, bevel: 0.008, rough: 0.0, pale: 1.2, mixed: 0.10, motley: 0.25, wash: hex(0x5a2c5e), pair: MULBERRY, net: HEATHER, spot: GLOAM, pitch: 8.0, ink: 12, edge: 0, line: 0.9, most: 0.32, span: 5.0 }),
-        earth: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.22, bevel: 0.008, pale: 1.05, rough: 0.08, motley: 0.25, wash: hex(0xc98a58), pitch: 8.0, ink: 7, most: 0.42, level: true, span: 20.0 }),
-        earth2: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.26, bevel: 0.008, pale: 1.05, rough: 0.08, motley: 0.3, wash: hex(0xb86a44), pitch: 8.0, ink: 7, most: 0.42, level: true }),
+        airy: k.bz_airy(),
+        earth: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.24, bevel: 0.008, pale: 1.05, rough: 0.08, motley: 0.25, wash: hex(0xc98a58), pitch: 8.0, ink: 7, most: 0.4, level: true, span: 20.0 }),
+        earth2: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.28, bevel: 0.008, pale: 1.05, rough: 0.08, motley: 0.3, wash: hex(0xb86a44), pitch: 8.0, ink: 7, most: 0.4, level: true }),
         cedar: k.stuff(Look { lay: .Plank, w: 3.0, h: 0.14, bevel: 0.008, rough: 0.06, pale: 0.95, mixed: 0.14, motley: 0.45, wash: hex(0x7a3e26), pitch: 7.0, ink: 7, tinted: true, line: 0.85, most: 0.6 }),
-        band: k.tiling(.Harlequin, 0.16, 0.16, SAND, MADDER, SAFFRON, INDIGO),
-        brick: k.stuff(Look { lay: .Subway, w: 0.28, h: 0.11, bevel: 0.012, rough: 0.05, pale: 1.05, mixed: 0.16, motley: 0.7, wash: v3(0.72, 0.40, 0.28), pitch: 8.0, ink: 7, tinted: true, most: 0.40 }),
-        pave: k.stuff(Look { lay: .Cobble, w: 0.46, h: 0.34, pale: 1.0, bevel: 0.025, mixed: 0.12, motley: 0.7, rough: 0.04, wash: v3(0.82, 0.68, 0.54), pitch: 10.0, ink: 7, line: 0.8, most: 0.32 }),
-        ring: k.stuff(Look { lay: .Rings, w: 0.55, h: 0.36, pale: 1.0, bevel: 0.02, pitch: 10.0, motley: 0.4, rough: 0.03, wash: hex(0xb5563a), pair: SANDSTONE, ink: 7, most: 0.32 }),
-        kilim: k.print(.Harlequin, 0.14, 0.20, MADDER, SAFFRON, INDIGO, OATMEAL),
-        ikat: k.print(.Damask, 0.16, 0.24, INDIGO, GLOAM, SAFFRON, PERSIMMON),
-        stripe: k.print(.Stripes, 0.22, 0.22, MADDER, OATMEAL, SAFFRON, OATMEAL),
-        check: k.print(.Gingham, 0.07, 0.07, OATMEAL, SAFFRON, PERSIMMON, MADDER),
-        bloom: k.print(.Bands, 0.3, 0.42, MULBERRY, SAFFRON, AUBERGINE, PERSIMMON),
+        brick: k.stuff(Look { lay: .Subway, w: 0.28, h: 0.11, bevel: 0.012, rough: 0.05, pale: 1.05, mixed: 0.16, motley: 0.7, wash: v3(0.72, 0.44, 0.32), pitch: 8.0, ink: 7, tinted: true, most: 0.40 }),
+        pave: k.stuff(Look { lay: .Cobble, w: 0.5, h: 0.36, pale: 1.0, bevel: 0.02, mixed: 0.1, motley: 0.5, rough: 0.04, wash: v3(0.80, 0.66, 0.52), pitch: 10.0, ink: 7, line: 0.5, most: 0.3 }),
+        sand: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.1, wash: hex(0xd4b48e), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.4 }),
+        ikat: k.print(.Damask, 0.16, 0.24, INDIGO, GLOAM, OCHRE, OATMEAL),
+        stripe: k.print(.Stripes, 0.22, 0.22, OATMEAL, SANDSTONE, OATMEAL, KHAKI),
         dusk: k.stuff(Look { pale: 0.9, rough: 0.0, wash: hex(0x4a2c30), pitch: 8.0, ink: 7, tinted: true, most: 0.4 }),
-        thread: k.stuff(Look { pale: 0.9, rough: 0.0, wash: v3(0.9, 0.86, 0.76), lined: false, ink: 7, edge: 7, line: 0.3, tinted: true, most: 0.3 }),
         weave: k.stuff(Look { pale: 0.85, rough: 0.05, wash: v3(0.9, 0.86, 0.76), pitch: 5.0, ink: 7, tinted: true, line: 0.8, most: 0.35 }),
         clay: k.stuff(Look { pale: 1.0, rough: 0.04, wash: v3(0.76, 0.42, 0.28), pitch: 6.5, ink: 7, tinted: true, line: 0.8, most: 0.45 }),
         fruit: k.stuff(Look { pale: 1.05, rough: 0.0, wash: v3(0.85, 0.3, 0.2), pitch: 6.0, ink: 7, tinted: true, line: 0.6, most: 0.35 }),
@@ -74,63 +55,32 @@ fn Kit.bz_looks(mut k: Kit) -> BzLooks {
         stone: k.stuff(Look { lay: .Ashlar, w: 0.8, h: 0.4, bevel: 0.015, rough: 0.06, pale: 1.0, mixed: 0.1, motley: 0.4, wash: hex(0xc89a6a), pitch: 9.0, ink: 7, most: 0.38 }),
         powder: k.stuff(Look { pale: 1.1, rough: 0.12, wash: v3(0.85, 0.5, 0.15), pitch: 5.0, ink: 7, tinted: true, line: 0.6, most: 0.4 }),
         liquor: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: hex(0xa8323a), lined: false, edge: 7, line: 0.4 }),
-        turf: k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.15, wash: hex(0x5f7f78), lined: false, ink: 9, edge: 9, line: 0.7, most: 0.55 }),
-        path: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.1, wash: hex(0xb49a84), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.45 }),
-        hide: k.stuff(Look { pale: 1.05, rough: 0.06, wash: hex(0xc89a62), pitch: 6.0, ink: 7, tinted: true, line: 0.85, most: 0.5 }),
-    }
-}
-
-fn Kit.bz_square(mut k: Kit, m: BzLooks) {
-    k.use(m.pave, 0)
-    k.flat([v3(-16.0, 0.0, 0.0), v3(16.0, 0.0, 0.0), v3(16.0, 0.0, -16.0), v3(-16.0, 0.0, -16.0)])
-    let c = v3(BZ_BUSKER.x, 0.0, -1.5)
-    let r: f32 = 1.45
-    let ring = m.ring
-    let tile = m.band
-    k.skin(64, 6, { _, _ => (ring, 0) }, { u, v => let a = u * TAU; let q = mix(r, 0.3, v); v2(cos(a) * q, sin(a) * q) }, { u, v => let a = u * TAU; let q = mix(r, 0.3, v); v3(c.x + cos(a) * q, 0.008, clamp_(c.z + sin(a) * q, BZ_EDGE, -0.02)) })
-    k.skin(64, 1, { _, _ => (tile, 0) }, { u, v => v2(u * 12.0, v * 0.24) }, { u, v => let a = u * TAU; let q = r + v * 0.2; v3(c.x + cos(a) * q, 0.012, clamp_(c.z + sin(a) * q, BZ_EDGE, -0.02)) })
-    let e = bz_wx(5.25, BZ_EDGE)
-    let far = bz_wx(5.25, -16.0)
-    k.use(m.earth, 0)
-    k.box(-e, 0.0, BZ_EDGE - 0.3, e, BZ_RISE - 0.08, BZ_EDGE)
-    for s in [-1.0f32, 1.0] { k.flat([v3(s * e, 0.0, BZ_EDGE), v3(s * far, 0.0, -16.0), v3(s * far, BZ_RISE, -16.0), v3(s * e, BZ_RISE, BZ_EDGE)]) }
-    k.use(m.pave, 0)
-    k.flat([v3(-e, BZ_RISE, BZ_EDGE), v3(e, BZ_RISE, BZ_EDGE), v3(far, BZ_RISE, -16.0), v3(-far, BZ_RISE, -16.0)])
-    k.use(CARVED, SAND)
-    k.box(-e - 0.04, BZ_RISE - 0.1, BZ_EDGE - 0.25, e + 0.04, BZ_RISE + 0.01, BZ_EDGE + 0.05)
-    k.use(m.band, 0)
-    k.box(-e, 0.22, BZ_EDGE, e, 0.5, BZ_EDGE + 0.015)
-    for i in 0..4 {
-        let y = BZ_RISE * f(4 - i) / 5.0
-        let z1 = BZ_EDGE + 0.26 * f(i + 1)
-        k.use(m.brick, 0)
-        k.box(BZ_STEPS.x, 0.0, BZ_EDGE, BZ_STEPS.y, y - 0.04, z1)
-        k.use(PAINTED, SAND)
-        k.box(BZ_STEPS.x - 0.01, y - 0.04, z1 - 0.27, BZ_STEPS.y + 0.01, y, z1 + 0.025)
-        k.use(m.stone, 0)
-        for x in [BZ_STEPS.x - 0.08, BZ_STEPS.y + 0.08] { k.box(x - 0.08, 0.0, z1 - 0.26, x + 0.08, y + 0.12, z1) }
+        mud: k.stuff(Look { pale: 1.0, rough: 0.1, wash: hex(0xcfa27a), pitch: 9.0, ink: 7, edge: 7, line: 0.9, most: 0.35 }),
+        hide: k.stuff(Look { pale: 1.0, rough: 0.06, wash: hex(0xb07440), pitch: 6.0, ink: 7, tinted: true, line: 1.0, most: 0.5 }),
     }
 }
 
 pub fn bazaar() -> Room {
     let k = city_kit("bazaar", 209)
     let m = k.bz_looks()
-    k.city_deck(m.pave, 0, 10)
     k.bz_square(m)
-    let up = k.put(shift(0.0, BZ_RISE, 0.0))
-    k.bz_kasbah(m)
+    k.bz_tower(m)
+    k.bz_mast(m)
+    k.bz_swags(m)
     k.bz_dye_works(m)
-    k.at = up
-    k.bz_canopy(m)
+    k.bz_wall(m)
     k.bz_market(m)
-    k.bz_under(m)
-    k.bz_valley(m)
-    let fronts: Vec<Front> = [
-        under_front(BZ_LOW_EYE.y, BZ_LOW_EYE.z, v3(0.82, 0.84, 0.9)),
-        open_front(BZ_EYE.y, BZ_EYE.z, v3(0.78, 0.84, 0.92)),
-    ]
-    let room = city_room(k, "bazaar", BZ_SKY, fronts)
-    room.graded(v3(1.04, 1.06, 0.98), 1.12, 1.05)
+    let fronts: Vec<Front> = [Front { y0: -4.0, ..open_front(BZ_EYE.y, BZ_EYE.z, v3(0.78, 0.84, 0.92)) }]
+    let room = city_room(k, "bazaar", BZ_FRAME[3], fronts)
+    room.graded(v3(1.04, 1.06, 0.98), 1.1, 1.05)
+    let v = vignette(bz_ground_edge(), v2(0.2, 5.8), v2(10.5, 8.5))
+    v.open = true
+    v.melt = 1.0
+    v.ragged = 1.2
+    v.hush = 0.3
+    v.seed = 7
+    room.shaped(v)
+    room.bound(BZ_FRAME[0], BZ_FRAME[1], BZ_FRAME[2], BZ_FRAME[3])
     room.moves = bz_moves()
     room
 }
@@ -138,16 +88,8 @@ pub fn bazaar() -> Room {
 pub fn bazaar_folk() -> Stage needs { std.tasks.Tasks } {
     let s = Stage.new(209)
     bz_hands_on(mut s)
-    bz_vendors(mut s)
-    bz_shoppers(mut s)
-    bz_busking(mut s)
-    bz_under_folk(mut s)
-    bz_beasts(mut s)
+    bz_crowd(mut s)
     s
 }
 
-pub fn bazaar_cover(p: V3) -> f32 {
-    if p.y > -6.0 && p.z > -6.0 { return 0.25 }
-    let trodden = step(0.6, 1.6, abs(p.z + 1.5))
-    mix(0.35, 1.0, max(trodden, step(4.5, 6.0, abs(p.x))))
-}
+pub fn bazaar_cover(p: V3) -> f32 { 1.0 }

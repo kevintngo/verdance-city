@@ -35,7 +35,7 @@ fn bz_blanket(y: f32, u: f32, v: f32) -> V3 {
 }
 
 @derive(Copy)
-struct BzCamel { at: V3, turn: f32, s: f32 = 0.92, coat: u32 = SAND, sett: u64 = 0, look_: f32 = 0.0, load: u64 = 2, near: f32 = 1.0 }
+struct BzCamel { at: V3, turn: f32, s: f32 = 0.92, sett: u64 = 0, look_: f32 = 0.0 }
 
 fn BzCamel.xf(c: BzCamel) -> Xf { stand_at(c.at.x, c.at.y, c.at.z, c.turn).then(scale(c.s, c.s, c.s)) }
 fn BzCamel.pt(c: BzCamel, x: f32, y: f32, z: f32) -> V3 { c.xf().point(v3(x, y, z)) }
@@ -79,12 +79,11 @@ fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
     let at = c.at
     let turn = c.turn
     let s = c.s
-    let coat = c.coat
     let look_ = c.look_
     let b = k.put(stand_at(at.x, at.y, at.z, turn).then(scale(s, s, s)))
     let y = BZ_BARREL
-    let dark = if coat == SAND { SANDSTONE } else { NUT }
-    k.use(m.hide, coat)
+    let dark = NUT
+    k.use(m.hide, 0)
     k.carve(v3(-0.5, y - 0.5, -1.0), v3(0.5, y + 0.85, 1.5), 0.035, { p =>
         let body = bz_camel_body(p, y)
         let n1 = v3(look_ * 0.1, y - 0.14, 0.88)
@@ -95,13 +94,13 @@ fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
         blend(body, cap(p, n2, n3, 0.1, 0.085), 0.08)
     })
     let h = k.put(shift(look_ * 0.35, y + 0.55, 1.14).then(turn_y(look_ * 0.8)).then(turn_x(0.12)))
-    k.use(m.hide, coat)
+    k.use(m.hide, 0)
     k.ball(v3(0.0, 0.02, 0.04), v3(0.11, 0.11, 0.14), 14)
     k.soft_limb([v3(0.0, 0.02, 0.08), v3(0.0, 0.0, 0.24), v3(0.0, -0.04, 0.36)], [0.09, 0.07, 0.068], 4, 12)
     k.ball(v3(0.0, -0.05, 0.37), v3(0.07, 0.065, 0.06), 12)
     k.ball(v3(0.0, -0.1, 0.3), v3(0.05, 0.035, 0.09), 10)
     for q in [-1.0f32, 1.0] {
-        k.use(m.hide, coat)
+        k.use(m.hide, 0)
         k.tube([v3(q * 0.07, 0.09, -0.04), v3(q * 0.12, 0.17, -0.08)], [0.035, 0.012], 6)
         k.use(RUBBER, 0)
         k.ball(v3(q * 0.1, 0.05, 0.1), v3(0.018, 0.022, 0.026), 8)
@@ -114,7 +113,7 @@ fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
     k.at = h
 
     for q in [-1.0f32, 1.0] {
-        k.use(m.hide, coat)
+        k.use(m.hide, 0)
         for e in [0.42f32, -0.48] {
             let o: f32 = if q * e > 0.0 { 0.08 } else { -0.06 }
             let knee = v3(q * 0.17, 0.55, e + o * 0.5 + if e < 0.0 { -0.08 } else { 0.02 })
@@ -122,7 +121,7 @@ fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
             k.ball(knee, v3(0.07, 0.08, 0.07), 8)
             k.use(m.hide, dark)
             k.ball(v3(q * 0.17, 0.04, e + o + 0.03), v3(0.08, 0.045, 0.1), 10)
-            k.use(m.hide, coat)
+            k.use(m.hide, 0)
         }
     }
     k.use(m.hide, dark)
@@ -133,24 +132,14 @@ fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
     k.skin(30, 20, { u, v => (stuff, bz_weave_cell(sett, std.f32.floor(v * 20.0), std.f32.floor(u * 30.0), 20.0)) }, { u, v => v2(u * 1.5, v * 0.75) }, { u, v => bz_blanket(y, u, v) })
     k.bz_pack_saddle(y)
     for q in [-1.0f32, 1.0] {
-        let full = c.load == 2 || (c.load == 1 && q != c.near)
         let o = bz_flank(q)
-        let bar = bz_camel_hide(y, -0.08, q * 0.95).add(v3(q * 0.14, 0.03, 0.0))
-        if full {
-            k.bz_bale(o, BZ_PACK, PI * 0.5, [3u64, 0, 2, 5, 6, 8][(c.sett + if q > 0.0 { 0 } else { 1 }) % 6])
-            for e in [-1.0f32, 1.0] {
-                let bow = v3(q * 0.05, bz_bow_top(if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R }), if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R })
-                k.bz_rope(bow, o.add(v3(q * 0.12, BZ_PACK.y * 0.85, e * 0.2)), 0.016)
-            }
-        } else if c.load == 1 {
-            for e in [-0.22f32, 0.22] { k.use(CASK, KHAKI); k.tube(curve([bar.add(v3(0.0, 0.0, e)), o.add(v3(-q * 0.06, 0.1, e)), o.add(v3(-q * 0.08, -0.3, e * 1.1))], 4), [0.015], 5) }
+        k.bz_bale(o, BZ_PACK, PI * 0.5, if q > 0.0 { 3 } else { 5 })
+        for e in [-1.0f32, 1.0] {
+            let bow = v3(q * 0.05, bz_bow_top(if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R }), if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R })
+            k.bz_rope(bow, o.add(v3(q * 0.12, BZ_PACK.y * 0.85, e * 0.2)), 0.016)
         }
-    }
-    if c.load == 2 {
-        for q in [-1.0f32, 1.0] {
-            let r = bz_flank(q).add(v3(-q * 0.06, BZ_PACK.y + 0.08, 0.0))
-            k.bz_roll(r.add(v3(0.0, 0.0, -0.46)), r.add(v3(0.0, 0.0, 0.46)), 0.1, if q > 0.0 { sett.one } else { sett.two }, OATMEAL)
-        }
+        let r = o.add(v3(-q * 0.06, BZ_PACK.y + 0.08, 0.0))
+        k.bz_roll(r.add(v3(0.0, 0.0, -0.46)), r.add(v3(0.0, 0.0, 0.46)), 0.1, if q > 0.0 { sett.one } else { sett.two }, OATMEAL)
     }
     k.at = b
 }

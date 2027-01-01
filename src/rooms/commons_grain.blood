@@ -1,6 +1,6 @@
 namespace town
 
-const CM_GRAINS: [u32; 14] = [CM_WHEAT, CM_SORGHUM, CM_MAIZE, CM_PEA, CM_KIDNEY, CM_CHICKPEA, CM_BLUEMAIZE, CM_LENTIL, CM_BLACKRICE, CM_BARLEY, CM_AMARANTH, CM_MILLET, CM_FLAX, CM_OATS]
+const CM_GRAINS: [u32; 14] = [CM_WHEAT, CM_SORGHUM, CM_MAIZE, CM_MILLET, CM_KIDNEY, CM_CHICKPEA, CM_BARLEY, CM_LENTIL, CM_BLACKRICE, CM_WHEAT, CM_BLUEMAIZE, CM_MILLET, CM_FLAX, CM_OATS]
 fn cm_grain_of(i: u64) -> u32 { CM_GRAINS[i % 14] }
 
 fn Kit.cm_kernel(mut k: Kit, a: V3, b: V3, r: f32) {
@@ -147,7 +147,7 @@ fn Kit.cm_cob(mut k: Kit, base: V3, dir: V3, long: f32, c: u32, c2: u32, husk: b
 
 fn Kit.cm_maize_braid(mut k: Kit, knot: V3, s: f32, n: u64, seed: u64) {
     let d = dice(k.dice.seed())
-    let cols: [(u32, u32); 6] = [(CM_MAIZE, CM_LENTIL), (CM_KIDNEY, CM_AMARANTH), (CM_BLUEMAIZE, CM_BLACKRICE), (CM_OATS, CM_AMARANTH), (CM_LENTIL, CM_MAIZE), (CM_BLACKRICE, CM_BLUEMAIZE)]
+    let cols: [(u32, u32); 6] = [(CM_MAIZE, CM_LENTIL), (CM_KIDNEY, CM_SORGHUM), (CM_OATS, CM_MILLET), (CM_LENTIL, CM_MAIZE), (CM_WHEAT, CM_BARLEY), (CM_SORGHUM, CM_LENTIL)]
     let long = s * (0.12 + 0.13 * f(n))
     k.use(STRAW, KHAKI)
     k.tube([knot.add(v3(0.0, 0.06 * s, 0.0)), knot.add(v3(0.0, -long, 0.0))], [0.03 * s, 0.018 * s], 6)
@@ -160,47 +160,8 @@ fn Kit.cm_maize_braid(mut k: Kit, knot: V3, s: f32, n: u64, seed: u64) {
     }
 }
 
-fn Kit.cm_plume_bundle(mut k: Kit, knot: V3, s: f32, c: u32, tie: u32) {
-    let d = dice(k.dice.seed())
-    for i in 0..6 {
-        let a = (f(i) - 2.5) * 0.16 + d.sway(0.06)
-        let l = s * d.span(0.45, 0.65)
-        let out = v3(sin(a), 0.0, d.sway(0.2))
-        let p0 = knot.add(v3(0.0, 0.10 * s, 0.0))
-        let p1 = knot.go(out, l * 0.5).add(v3(0.0, -l * 0.35, 0.0))
-        let p2 = knot.go(out, l * 0.9).add(v3(0.0, -l * 0.7, 0.0))
-        let p3 = knot.go(out, l * 1.0).add(v3(0.0, -l, 0.0))
-        k.use(STRAW, KHAKI)
-        k.rod(p0, p1, 0.008 * s, 4)
-        k.use(STRAW, c)
-        k.soft_limb([p1, p1.lerp(p2, 0.5), p2, p3], [0.02 * s, 0.045 * s, 0.04 * s, 0.008 * s], 3, 7)
-    }
-    k.use(FABRIC, tie)
-    k.turned(knot.x, knot.y - 0.03 * s, knot.z, [v2(0.04 * s, 0.0), v2(0.045 * s, 0.03 * s), v2(0.04 * s, 0.06 * s)], 14)
-}
-
 fn Kit.cm_bundle(mut k: Kit, p: V3, drop: f32, s: f32, kind: u64) {
     let knot = p.add(v3(0.0, -drop - 0.10 * s, 0.0))
     k.mark([p, knot], 1.5, 7)
-    let tie = [CM_DEEPTEAL, CM_MADDER, CM_COBALT, CM_IVORY][kind % 4]
-    match kind % 8 {
-        0 => k.cm_wheat_sheaf(knot, s, CM_WHEAT, tie)
-        1 => k.cm_maize_braid(knot, s, 4, kind)
-        2 => k.cm_sorghum_bundle(knot, s, CM_SORGHUM, CM_LENTIL, tie)
-        3 => k.cm_wheat_sheaf(knot, s, CM_SORGHUM, tie)
-        4 => k.cm_plume_bundle(knot, s, CM_AMARANTH, tie)
-        5 => k.cm_maize_braid(knot, s, 3, kind + 1)
-        6 => k.cm_sorghum_bundle(knot, s, CM_LENTIL, CM_MAIZE, tie)
-        _ => k.cm_plume_bundle(knot, s, CM_PEA, tie)
-    }
-}
-
-fn Kit.cm_drying_rail(mut k: Kit, a: V3, b: V3, n: u64, s: f32, seed: u64) {
-    k.use(OAK, WALNUT)
-    k.rod(a, b, 0.03, 8)
-    let d = dice(seed.to_u32() * 13 + 5)
-    for i in 0..n {
-        let p = a.lerp(b, (f(i) + 0.5) / f(n))
-        k.cm_bundle(p, d.span(0.04, 0.22) * s, s * d.span(0.9, 1.1), seed + i * 3)
-    }
+    if kind == 0 { k.cm_wheat_sheaf(knot, s, CM_WHEAT, CM_DEEPTEAL) } else { k.cm_sorghum_bundle(knot, s, CM_SORGHUM, CM_LENTIL, CM_DEEPTEAL) }
 }

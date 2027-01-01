@@ -1,0 +1,106 @@
+namespace town
+
+fn rf_sk_hill(q: V2) -> f32 {
+    let rise = step(-10.0, 7.0, q.x)
+    let back = q.y - mix(-2.6, 0.4, rise)
+    0.6 * rise + mix(0.0, 0.8, rise) + mix(0.12, 0.28, rise) * clamp_(back, -5.0, 10.0) + 1.5 * rf_bump(q.x, 5.5, 5.0) * step(-1.0, 6.0, back)
+}
+
+fn rf_sk_bank(rim: f32, hill: f32, o: f32) -> f32 { mix(rim, hill, step(0.0, 1.5 + 1.6 * abs(rim - hill), o)) }
+
+fn RfRun.grass(g: RfRun, q: V2) -> f32 {
+    let (r, l) = g.find(q)
+    let o = l - r.edge()
+    if o < -0.12 { return r.y(l) - 0.4 }
+    let hill = rf_sk_hill(q) + 0.12 * noise2(q.x * 0.3, q.y * 0.3, 21)
+    let own = rf_sk_bank(r.top() - 0.04, hill, o)
+    let y = own
+    if o > 0.3 {
+        let sum: f32 = 0.0
+        let all: f32 = 0.0
+        let first: u64 = 24
+        let i = first
+        while i <= RF_SK_N {
+            let k = g.knots[i]
+            let d = q.sub(k.p)
+            let w = d.dot(v2(-k.t.y, k.t.x))
+            let along = d.dot(k.t)
+            let a = if i == RF_SK_N && along > 0.0 { std.f32.atan2(along, w) } else if w < 0.0 { PI } else { 0.0 }
+            let c = if i == first && along < 0.0 { rf_sk_fan(k, std.f32.atan2(-along, w), -1.0, k.s) } else { rf_sk_make(k, a) }
+            let far = max(d.len() - c.edge(), 0.0)
+            let wt = 1.0 / power(far + 0.3, 4.0)
+            sum += rf_sk_bank(c.top() - 0.04, hill, far) * wt
+            all += wt
+            i += 6
+        }
+        y = mix(own, sum / all, step(0.3, 2.0, o))
+    }
+    let l2 = g.st.local(q)
+    let outer = rf_sk_outer()
+    let wide = 2.0 * RF_SK_SEAT_A * RF_SK_SEAT_R
+    let side = max(max(-l2.x, l2.x - 1.0), 0.0) * wide
+    let away = max(max(l2.y - outer, -0.6 - l2.y), 0.0)
+    let gap = sqrt(side * side + away * away)
+    let full = RF_SK_RISE * f(RF_SK_TIERS)
+    let stair = g.st.y + full * sat((l2.y + 0.3) / outer) - 0.1
+    let held = mix(y, max(stair, mix(stair, y, 0.5)), step(3.5, 0.4, gap) * step(0.0, 0.8, o))
+    let inner = min(min(l2.x, 1.0 - l2.x) * wide, min(outer - l2.y, l2.y + 0.6))
+    mix(held, min(held, g.st.y + full * sat((l2.y - 0.2) / outer) - 0.1), step(0.0, 0.3, inner))
+}
+fn RfRun.on(g: RfRun, q: V2) -> V3 { rf_sk_world(q.x, q.y, g.grass(q)) }
+
+fn Kit.rf_sk_ground(mut k: Kit, m: RfSkLooks, g: RfRun) {
+    let from = k.since()
+    k.use(m.turf, 0)
+    k.sheet(240, 150, { u, v => g.on(v2(mix(-24.0, 24.0, u), mix(-9.5, 20.0, v))) })
+    k.sheet(300, 6, { u, v =>
+        let r = g.ray(u * g.rim_len())
+        let o = -0.1 + 1.6 * v
+        let q = r.plan(r.edge() + o)
+        rf_sk_world(q.x, q.y, if o < 0.0 { r.top() - 0.04 } else { g.grass(q) + 0.005 })
+    })
+    k.tag(from, MELTS)
+}
+
+fn RfRun.beside(g: RfRun, s: f32, o: f32) -> V3 { let r = g.ray(s); g.on(r.plan(r.edge() + o)) }
+
+fn RfRun.outline(g: RfRun) -> Vec<V2> {
+    let pts: Vec<V2> = []
+    for i in 0..56 {
+        let t = f(i) / 55.0
+        let s = mix(g.back(0.0), g.fore(0.0), t)
+        let r = g.ray(s)
+        let u = r.s / g.len
+        let seat = if r.side > 0.5 { step(0.1, 0.26, u) * step(0.72, 0.52, u) } else { 0.0 }
+        let tail = step(0.3, 0.1, u)
+        let reach_ = mix(2.1, 2.5, sat(r.side * 0.5 + 0.5)) - 0.4 * tail + 2.5 * seat + 0.45 * sin(t * 19.0 + 1.0)
+        let q = r.plan(r.edge() + reach_)
+        let p = rf_sk_seen(g.on(q))
+        let trail = 1.8 * rf_bump(t, 0.6, 0.08)
+        pts.push(v2(p.x + trail + 0.3 * tail * sat(-r.e.x), p.y))
+    }
+    eased(pts, 2)
+}
+
+fn Kit.rf_sk_planting(mut k: Kit, g: RfRun) {
+    let spots: [V3; 6] = [v3(g.back(0.165), 0.95, 0.55), v3(g.back(0.135), 1.2, 0.4), v3(g.back(0.56), 1.5, 0.45), v3(g.cap(0.7), 0.9, 0.55), v3(g.cap(0.8), 1.0, 0.38), v3(g.cap(0.74), 1.7, 0.34)]
+    for i in 0..spots.len() {
+        let q = spots[i]
+        let p = g.beside(q.x, q.y)
+        k.shrub(p.x, p.y - 0.1, p.z, q.z, RF_LEAFY, if i == 0 || i == 3 { GINKGO } else { 0 })
+    }
+    for q in [v2(g.back(0.2), 0.55), v2(g.cap(0.62), 0.9), v2(g.fore(0.66), 0.9), v2(g.fore(0.36), 0.7)] {
+        let p = g.beside(q.x, q.y)
+        k.rf_tussock(p.x, p.y - 0.05, p.z, 0.75, 28)
+    }
+    let from = k.since()
+    for i in 0..40 {
+        let r = g.ray(mix(g.back(0.12), g.fore(0.12), k.dice.roll()))
+        let q = r.plan(r.edge() + k.dice.span(0.3, 2.0))
+        let l = g.st.local(q)
+        if l.x > -0.1 && l.x < 1.1 && l.y > -1.5 && l.y < rf_sk_outer() + 0.3 { continue }
+        let p = g.on(q)
+        k.tuft(p.x, p.y, p.z, k.dice.span(0.25, 0.45), 6)
+    }
+    k.tag(from, MELTS)
+}

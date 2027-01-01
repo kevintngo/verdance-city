@@ -1,13 +1,13 @@
 namespace town
 
-const CM_LW: f32 = 3.30
-const CM_LD: f32 = 5.40
+const CM_LW: f32 = 3.85
+const CM_LD: f32 = 5.20
 const CM_LG: f32 = 2.80
-const CM_LSPRING: f32 = 4.70
-const CM_LCROWN: f32 = 7.70
-const CM_REVEAL: f32 = 0.55
+const CM_LSPRING: f32 = 4.90
+const CM_LCROWN: f32 = 8.10
+const CM_REVEAL: f32 = 0.75
 
-fn cm_ex(x: f32, y: f32, z: f32) -> V3 { v3(CM_CX + x, CM_F1 + y, z) }
+fn cm_ex(x: f32, y: f32, z: f32) -> V3 { v3(x, CM_F1 + y, z) }
 
 fn cm_vault_y(x: f32) -> f32 {
     let t = sat(abs(x) / CM_LW)
@@ -40,28 +40,22 @@ fn Kit.cm_back_window(mut k: Kit, m: CmLooks, y0: f32, hw: f32, spring: f32, z: 
     let sharp: f32 = 1.3
     let top = y0 + spring + cm_rise(hw, sharp, 0.0)
     let _ = k.fresh()
-    k.use(FARAWAY, MORNING)
-    k.cm_rect(-hw - 0.3, y0 - 0.2, hw + 0.3, top + 0.3, z - 0.5)
-    k.dye = HAZE
-    k.cm_rect(-hw - 0.3, y0 + 1.6, hw + 0.3, top + 0.3, z - 0.49)
-    k.dye = DUCK
-    k.cm_rect(-hw - 0.3, y0 + 2.4, hw + 0.3, top + 0.3, z - 0.48)
-    k.dye = MEADOW
-    k.ridge(-hw - 0.3, hw + 0.3, y0 - 0.2, z - 0.45, 12, { u => y0 + 0.75 + 0.12 * sin(u * 5.0) })
-    k.dye = BUTTER
-    k.ridge(-hw - 0.3, hw + 0.3, y0 - 0.2, z - 0.44, 12, { u => y0 + 0.45 + 0.08 * sin(u * 7.0 + 1.0) })
+    k.use(m.sky, CM_DAYLIGHT)
+    k.cm_rect(-hw - 0.4, y0 - 0.3, hw + 0.4, top + 0.4, z - 0.5)
+    for i in 1..6 { k.dye = CM_DAYLIGHT + i.to_u32(); k.cm_rect(-hw - 0.4, y0 + 0.65 * f(i), hw + 0.4, top + 0.4, z - 0.5 + 0.01 * f(i)) }
     k.use(m.matt, CM_DARKWOOD)
-    k.bar(cm_portal(0.0, y0 + spring, y0, hw, sharp, 0.0, 14), z - 0.05, 0.12, 0.12, false)
+    k.bar(cm_portal(0.0, y0 + spring, y0, hw, sharp, 0.0, 16), z - 0.05, 0.12, 0.12, false)
     k.box(-hw - 0.1, y0 - 0.08, z - 0.1, hw + 0.1, y0, z + 0.12)
     k.use(m.lam, 0)
     let zz = z - 0.06
-    for i in 1..3 {
-        let x = mix(-hw, hw, f(i) / 3.0)
+    for i in 1..4 {
+        let x = mix(-hw, hw, f(i) / 4.0)
         let r = hw * sharp
         let q = abs(x) - hw + r
-        k.box(x - 0.025, y0, zz - 0.03, x + 0.025, y0 + spring + sqrt(r * r - q * q), zz + 0.03)
+        k.box(x - 0.02, y0, zz - 0.03, x + 0.02, y0 + spring + sqrt(r * r - q * q), zz + 0.03)
     }
-    for j in 1..4 { let y = y0 + 0.85 * f(j); let h = cm_arch_half(hw, sharp, y - y0 - spring); k.box(-h, y - 0.02, zz - 0.03, h, y + 0.02, zz + 0.03) }
+    let y = y0 + spring
+    k.box(-hw, y - 0.02, zz - 0.03, hw, y + 0.02, zz + 0.03)
 }
 
 fn Kit.cm_lining(mut k: Kit, p: [V2], z0: f32, z1: f32) {
@@ -92,7 +86,7 @@ fn Kit.cm_exchange_shell(mut k: Kit, m: CmLooks) {
     let r = CM_REVEAL
     let spring = CM_SPRING - CM_F1
     let line = cm_portal(0.0, spring, 0.0, CM_HW, CM_SHARP, -0.015, 20)
-    let bands: [(f32, f32, u32); 3] = [(0.0, 0.14, CM_SAFFRON), (0.14, 0.40, CM_DEEPTEAL), (0.40, 0.55, CM_IVORY)]
+    let bands: [(f32, f32, u32); 3] = [(0.0, 0.14, CM_SAFFRON), (0.14, 0.40, CM_DEEPTEAL), (0.40, 0.75, CM_IVORY)]
     for q in bands { k.use(m.glaze, q.2); k.cm_lining(line, -q.1, -q.0) }
     let g0: f32 = -0.20
     k.use(m.glaze, CM_COBALT)
@@ -105,17 +99,17 @@ fn Kit.cm_exchange_shell(mut k: Kit, m: CmLooks) {
     k.cm_archband(0.0, spring, 0.0, CM_HW, CM_SHARP, g0 + 0.09, g0 + 0.14, -r + 0.006)
 
     k.use(HERRINGBONE, 0)
-    k.box(-w, -0.1, -d, w, 0.0, -0.005)
+    k.box(-w, -0.1, -d, w, 0.0, CM_SCREEN_Z)
     k.use(m.plaster, CM_LIME)
     k.box(-w - 0.08, 0.0, -d, -w, CM_LSPRING + 0.1, -r)
     k.box(w, 0.0, -d, w + 0.08, CM_LSPRING + 0.1, -r)
-    let wy: f32 = CM_LG + 0.62
-    let whw: f32 = 1.02
-    let wsp: f32 = 2.05
+    let wy: f32 = CM_LG + 0.55
+    let whw: f32 = 1.60
+    let wsp: f32 = 2.20
     let back: Vec<V2> = [v2(w + 0.1, -0.05)]
     for i in 0..33 { let x = mix(w + 0.1, -w - 0.1, f(i) / 32.0); back.push(v2(x, cm_vault_y(x) + 0.15)) }
     back.push(v2(-w - 0.1, -0.05))
-    k.plate(back, [cm_portal(0.0, wy + wsp, wy, whw, 1.3, 0.0, 14)], -d - 0.15, -d)
+    k.plate(back, [cm_portal(0.0, wy + wsp, wy, whw, 1.3, 0.0, 16)], -d - 0.15, -d)
     k.cm_back_window(m, wy, whw, wsp, -d)
 
     k.use(m.ceil, 0)

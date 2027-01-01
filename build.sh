@@ -2,9 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-places="windfarm spillway terraces grove commons skyfarm transit canal retrofit bazaar dome saltern"
-street="way1 way2 way3"
-country="west1 west2 east1 east2"
+places="windfarm spillway stepwell terraces springs grove commons skyfarm transit canal retrofit skatepark bazaar dome cenote saltern"
 
 what=${1:-all}
 [ $# -gt 0 ] && shift
@@ -23,10 +21,9 @@ ink() {
 }
 
 draw() {
-    case " $country " in *" $1 "*) ;; *) "$bake" cast page "$1" ;; esac
-    case " $street " in *" $1 "*) return ;; esac
+    "$bake" cast page "$1"
     "$bake" page page "$1"
-    case " $1 " in west2|east2) ;; *) for kind in fill dusk air; do "$bake" chart page $kind "$1"; done ;; esac
+    for kind in fill dusk air; do "$bake" chart page $kind "$1"; done
 }
 
 in_pairs() {
@@ -46,14 +43,14 @@ picture() {
         n=$((n + 1))
         [ "$p" = "$1" ] && break
     done
-    "$bake" view "pictures/for-x/$(printf %02d $n)-$1.jpg" 2400 3600 1 "$1:0:5.6:20:60"
+    "$bake" portrait "pictures/for-x/$(printf %02d $n)-$1.jpg" "$1" 3200
 }
 
 pictures() {
     if [ $# -gt 0 ]; then in_pairs picture "$@"; return; fi
     "$bake" share page/share.jpg
-    "$bake" view pictures/city.jpg 2040 1180 1 town:-50.5:5.6:51:0 town:0.5:5.6:51:0 town:51.5:5.6:51:0
-    "$bake" view pictures/for-x/film-cover.jpg 3840 2160 1 town:-59:9.6:34:100
+    "$bake" portrait pictures/city.jpg town 4000
+    "$bake" view pictures/for-x/film-cover.jpg 3840 2160 1 town:-5:-1:70:100
     in_pairs picture $places
 }
 
@@ -80,7 +77,7 @@ case $what in
     ink) ink ;;
     styles) "$bake" styles page ;;
     all|page)
-        [ $# -gt 0 ] || { ink; "$bake" styles page; set -- $places $street $country; }
+        [ $# -gt 0 ] || { ink; "$bake" styles page; set -- $places; }
         in_pairs draw "$@"
         [ "$what" = page ] || pictures ;;
     pictures) pictures "$@" ;;

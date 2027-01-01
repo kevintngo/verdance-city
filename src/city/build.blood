@@ -4,7 +4,6 @@ namespace town
 pub struct Win { pub x: f32, pub y: f32, pub w: f32 = 1.2, pub h: f32 = 1.2, pub brow: Brow = .Level, pub cols: u64 = 3, pub rows: u64 = 2, pub view: u64 = 0 }
 
 pub fn win(x: f32, y: f32, w: f32, h: f32) -> Win { Win { x, y, w, h } }
-pub fn arch_win(x: f32, y: f32, w: f32, h: f32) -> Win { Win { x, y, w, h, brow: .Round, cols: 2, rows: 2 } }
 
 @derive(Copy)
 pub struct Shell {
@@ -129,35 +128,6 @@ pub fn Kit.interior(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, s: Shell, wi
     k.use(look, dye)
 }
 
-pub fn Kit.slab(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, look_: u32, dye_: u32) {
-    let look = k.look
-    let dye = k.dye
-    k.use(look_, dye_)
-    k.box(x0, y0, -0.10, x1, y1, 0.08)
-    k.use(CUTAWAY, 0)
-    let m = min((y1 - y0) * 0.28, 0.07)
-    k.box(x0, y0 + m, 0.08, x1, y1 - m, 0.085)
-    k.use(look, dye)
-}
-
-pub fn Kit.pier(mut k: Kit, x: f32, y0: f32, y1: f32, w: f32, look_: u32, dye_: u32) {
-    let look = k.look
-    let dye = k.dye
-    k.use(look_, dye_)
-    k.box(x - w * 0.5, y0, -0.10, x + w * 0.5, y1, 0.08)
-    k.use(CUTAWAY, 0)
-    let m = min(w * 0.28, 0.07)
-    k.box(x - w * 0.5 + m, y0, 0.08, x + w * 0.5 - m, y1, 0.086)
-    k.use(look, dye)
-}
-
-pub fn Kit.cut_frame(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, t: f32, look_: u32, dye_: u32) {
-    k.pier(x0 - t * 0.5, y0 - t, y1 + t, t, look_, dye_)
-    k.pier(x1 + t * 0.5, y0 - t, y1 + t, t, look_, dye_)
-    k.slab(x0 - t, x1 + t, y1, y1 + t, look_, dye_)
-    k.slab(x0 - t, x1 + t, y0 - t, y0, look_, dye_)
-}
-
 pub fn Kit.strut(mut k: Kit, a: V3, b: V3, w: f32, d: f32) {
     let way = b.sub(a)
     let l = way.len()
@@ -174,20 +144,6 @@ pub fn Kit.strut(mut k: Kit, a: V3, b: V3, w: f32, d: f32) {
     k.at = back
 }
 
-pub fn Kit.rib_beam(mut k: Kit, path: [V2], w: f32, z0: f32, z1: f32) {
-    let line = curve([v3(q.x, q.y, 0.0) for q in path], 6)
-    let out: Vec<V2> = []
-    let back: Vec<V2> = []
-    for i in 0..line.len() {
-        let q = line[umin(i + 1, line.len() - 1)].sub(line[if i > 0 { i - 1 } else { 0 }])
-        let n = v3(-q.y, q.x, 0.0).norm().mul(w * 0.5)
-        out.push(v2(line[i].x - n.x, line[i].y - n.y))
-        back.push(v2(line[i].x + n.x, line[i].y + n.y))
-    }
-    for i in 0..back.len() { out.push(back[back.len() - 1 - i]) }
-    k.prism(out, z0, z1)
-}
-
 pub fn Kit.face4(mut k: Kit, a: V3, b: V3, c: V3, d: V3) {
     let _ = k.fresh()
     let n = b.sub(a).cross(d.sub(a)).norm()
@@ -195,23 +151,6 @@ pub fn Kit.face4(mut k: Kit, a: V3, b: V3, c: V3, d: V3) {
     let h = d.sub(a).len()
     k.tri(a, b, c, n, n, n, v2(0.0, 0.0), v2(w, 0.0), v2(w, h))
     k.tri(a, c, d, n, n, n, v2(0.0, 0.0), v2(w, h), v2(0.0, h))
-}
-
-pub fn Kit.solar_panel(mut k: Kit, a: V3, u: V3, v: V3) {
-    let look = k.look
-    let dye = k.dye
-    let n = u.cross(v).norm()
-    let b = a.add(u)
-    let c = b.add(v)
-    let d = a.add(v)
-    k.use(SOLAR, 0)
-    k.face4(a, b, c, d)
-    k.use(STEEL, SILVER)
-    let t = n.mul(-0.04)
-    k.flat([d.add(t), c.add(t), b.add(t), a.add(t)])
-    let rim = [a, b, c, d]
-    for i in 0..4 { let p = rim[i]; let q = rim[(i + 1) % 4]; k.flat([p, p.add(t), q.add(t), q]); k.strut(p.go(n, 0.005), q.go(n, 0.005), 0.03, 0.04) }
-    k.use(look, dye)
 }
 
 pub fn Kit.railing(mut k: Kit, a: V3, b: V3, tall: f32, kind: u64, paint: u32) {
@@ -271,8 +210,6 @@ pub fn Kit.pipe(mut k: Kit, path: [V3], r: f32, paint: u32) {
     }
     k.use(look, dye)
 }
-
-pub fn Kit.cable(mut k: Kit, a: V3, b: V3, sag: f32) { k.mark([slung(a, b, sag, f(i) / 14.0) for i in 0..15], 1.8, 0) }
 
 pub fn Kit.door(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, paint: u32) {
     let look = k.look

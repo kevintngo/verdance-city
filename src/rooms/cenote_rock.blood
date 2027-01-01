@@ -1,0 +1,286 @@
+namespace town
+
+@derive(Copy)
+struct DmKarst { cut: u32, outer: u32, outer2: u32, turf: u32, soil: u32, wash: u32, ink: u32, soft: u32, green: u32, hewn: u32 }
+
+fn Kit.dm_karst(mut k: Kit) -> DmKarst {
+    DmKarst {
+        cut: k.dm_wash(11, 0.5),
+        outer: k.stuff(Look { pale: 1.0, rough: 0.10, motley: 0.3, wash: dm_sun(0xcbbba0), pitch: 8.0, ink: 11, edge: 11, line: 0.8, most: 0.4 }),
+        outer2: k.stuff(Look { pale: 1.0, rough: 0.10, motley: 0.3, wash: dm_sun(0xb4a894), pitch: 8.0, ink: 11, edge: 11, line: 0.8, most: 0.4 }),
+        turf: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.1, wash: dm_sun(0x5c9a58), lined: false, ink: 6, edge: 6, line: 0.5, most: 0.45 }),
+        soil: k.stuff(Look { pale: 1.0, rough: 0.0, wash: dm_sun(0x7a5a48), pitch: 8.0, ink: 7, edge: 7, line: 0.5, most: 0.3 }),
+        wash: k.dm_wash(9, 0.0),
+        ink: k.dm_wash(8, 0.55),
+        soft: k.dm_wash(9, 0.3),
+        green: k.dm_wash(6, 0.3),
+        hewn: k.dm_wash(11, 0.7),
+    }
+}
+
+const DM_FAR: f32 = 9.5
+const DM_UNDER: f32 = -13.2
+const DM_ROWS: u64 = 200
+
+fn dm_lip_x(side: f32) -> f32 { dm_pit_at(if side > 0.0 { 0.0 } else { PI }, DM_LIP).x }
+
+fn dm_top(x: f32) -> f32 {
+    let r = dm_lip_x(1.0)
+    let l = dm_lip_x(-1.0)
+    let y = if x >= DM_GAP_X {
+        through([v2(r, DM_LIP), v2(r + 0.25, -3.24), v2(r + 0.7, -3.14), v2(r + 1.5, -3.16), v2(r + 2.2, -3.24), v2(3.8, -3.48), v2(4.3, -3.80), v2(4.9, -3.92), v2(5.6, -3.90), v2(6.4, -4.08), v2(7.4, -4.2), v2(10.0, -4.7)], x)
+    } else {
+        through([v2(-10.0, -4.6), v2(-7.5, -4.12), v2(-6.6, -4.02), v2(-5.9, -3.84), v2(-5.2, -3.86), v2(-4.6, -3.62), v2(l - 2.2, -3.30), v2(l - 1.5, -3.10), v2(l - 0.9, -3.04), v2(l - 0.4, -3.14), v2(l, DM_LIP)], x)
+    }
+    let away = if x >= DM_GAP_X { x - r } else { l - x }
+    let rough = mix(0.5, 1.3, sat((away - 1.6) / 1.5))
+    y + (0.08 * noise2(x * 1.6, 3.0, 71) + 0.035 * noise2(x * 6.0, 1.0, 72)) * sat(away * 3.0) * rough
+}
+
+fn dm_inner(side: f32) -> Vec<V2> {
+    let a: f32 = if side > 0.0 { 0.0 } else { PI }
+    [v2(dm_pit_at(a, mix(DM_LIP, DM_SEA, f(i) / f(DM_ROWS))).x, mix(DM_LIP, DM_SEA, f(i) / f(DM_ROWS))) for i in 0..DM_ROWS + 1]
+}
+
+struct DmCut { edge: Vec<V2>, sh: V2, basin: Vec<f32>, left: Vec<V2>, right: Vec<V2>, field: Vec<f32> }
+
+const DM_FIELD_W: u64 = 191
+const DM_FIELD_H: u64 = 111
+
+fn dm_cut() -> DmCut {
+    let left = dm_inner(-1.0)
+    let right = dm_inner(1.0)
+    let sh = dm_shores()
+    let basin = dm_basin_table()
+    let edge: Vec<V2> = []
+    for i in 0..DM_ROWS { edge.push(left[i]) }
+    for i in 0..DM_BASIN_N + 1 { edge.push(v2(mix(sh.x, sh.y, f(i) / f(DM_BASIN_N)), DM_SEA - basin[i])) }
+    for i in 1..DM_ROWS + 1 { edge.push(right[DM_ROWS - i]) }
+    let field: Vec<f32> = []
+    for j in 0..DM_FIELD_H { for i in 0..DM_FIELD_W {
+        let p = v2(-DM_FAR + 0.1 * f(i), -2.5 - 0.1 * f(j))
+        let best: f32 = 100.0
+        let e: u64 = 0
+        while e < edge.len() {
+            let o = edge[e].sub(p)
+            best = min(best, o.dot(o))
+            e += 3
+        }
+        field.push(sqrt(best))
+    } }
+    DmCut { edge, sh, basin, left, right, field }
+}
+
+fn DmCut.away(c: DmCut, p: V2) -> f32 {
+    let u = clamp_((p.x + DM_FAR) * 10.0, 0.0, f(DM_FIELD_W) - 1.001)
+    let v = clamp_((-2.5 - p.y) * 10.0, 0.0, f(DM_FIELD_H) - 1.001)
+    let i = u.to_u64()
+    let j = v.to_u64()
+    let a = j * DM_FIELD_W + i
+    let fu = u - f(i)
+    mix(mix(c.field[a], c.field[a + 1], fu), mix(c.field[a + DM_FIELD_W], c.field[a + DM_FIELD_W + 1], fu), v - f(j))
+}
+
+fn DmCut.wall_x(c: DmCut, side: f32, y: f32) -> f32 {
+    let s = clamp_((DM_LIP - y) / (DM_LIP - DM_SEA), 0.0, 0.99999) * f(DM_ROWS)
+    let i = s.to_u64()
+    if side > 0.0 { return mix(c.right[i].x, c.right[i + 1].x, s - f(i)) }
+    mix(c.left[i].x, c.left[i + 1].x, s - f(i))
+}
+
+fn DmCut.solid(c: DmCut, p: V2, slack: f32) -> bool {
+    if p.y > dm_top(p.x) - slack { return false }
+    if p.x > c.left[0].x && p.x < c.right[0].x && p.y > DM_LIP { return false }
+    if p.y > DM_SEA {
+        if p.y <= DM_LIP && p.x > c.wall_x(-1.0, p.y) - slack && p.x < c.wall_x(1.0, p.y) + slack { return false }
+    } else if p.x > c.sh.x - slack && p.x < c.sh.y + slack && p.y > DM_SEA - dm_basin_at(c.basin, c.sh, p.x) - slack { return false }
+    slack <= 0.0 || c.away(p) > slack
+}
+
+fn dm_bed_warp(x: f32, y: f32) -> f32 {
+    y + 0.04 * x + 0.30 * noise2(x * 0.3, y * 0.45, 91) + 0.10 * noise2(x * 1.1, y * 1.0, 92) + 0.025 * noise2(x * 5.0, y * 4.0, 93)
+}
+
+fn dm_beds() -> Vec<f32> {
+    let d = dice(5150)
+    let out: Vec<f32> = [-1.5]
+    let y: f32 = -1.5
+    while y > -15.0 {
+        let r = d.roll()
+        y -= if r < 0.25 { d.span(0.14, 0.26) } else if r < 0.7 { d.span(0.4, 0.75) } else { d.span(0.9, 1.4) }
+        out.push(y)
+    }
+    out
+}
+
+fn dm_joint(i: u64, th: f32, x: f32, w: f32) -> (u32, f32, f32) {
+    let h = hash(i.to_u32() * 31 + 7)
+    let span_ = clamp_(th * 2.2, 0.9, 2.6) * (0.8 + 0.5 * unit(h))
+    let s = (x + 0.10 * noise2(w * 3.0, f(i), 94)) / span_ + unit(hash(h + 1)) * 10.0 + 50.0
+    let s2 = s + 0.3 * sin(s * 1.7 + f(i))
+    let c = std.f32.floor(s2)
+    let fr = s2 - c
+    (hash2(c.to_u32(), i.to_u32()), fr, min(fr, 1.0 - fr) * span_)
+}
+
+fn dm_bed_y(beds: [f32], i: u64, x: f32) -> f32 {
+    let y = beds[i]
+    for _ in 0..3 { y += beds[i] - dm_bed_warp(x, y) }
+    y
+}
+
+fn dm_lime(i: u64, v: f32, th: f32, p: V2, away: f32) -> u32 {
+    let w = dm_bed_warp(p.x, p.y)
+    let near = max(step(2.4, 0.4, away), 0.8 * step(3.6, 1.8, v2(p.x - DM_GAP_X, (p.y - DM_LIP) * 1.6).len()))
+    let hb = hash(i.to_u32() + 17)
+    let j = dm_joint(i, th, p.x, w)
+    let mottle = cloud2(p.x * 1.2, p.y * 1.4, 95, 3)
+    let tone = 0.62 + 0.11 * sway(hb) - 0.06 * sat((-p.y - 4.0) / 8.0) + 0.16 * mottle
+    let broken = step(-0.3, 0.3, noise2(p.x * 0.7, f(i) * 2.3, 101))
+    let relief = (0.13 * step(0.3, 0.0, v) - 0.18 * step(0.6, 1.0, v)) * mix(0.5, 1.0, broken)
+    if th > 0.35 {
+        relief += 0.09 * sway(j.0)
+        if unit(hash(j.0 + 11)) < 0.6 { relief -= 0.20 * step(0.10, 0.0, j.2) * step(1.1, 0.4, v) }
+    }
+    if th > 0.8 { relief += 0.05 * noise2(p.x * 0.8, w * 7.0, 97) * broken }
+    relief -= 0.16 * step(0.06, 0.0, (1.0 - v) * th) * mix(0.4, 1.0, broken)
+    tone += relief * mix(0.4, 1.0, near)
+    let rind = 0.12 + 0.14 * (0.5 + noise2(p.x * 2.0, p.y * 2.0, 98))
+    tone -= 0.26 * step(rind * 2.2, 0.0, away)
+    let stain = noise2(p.x * 1.8, p.y * 0.5, 99) + 0.3 * noise2(p.x * 5.0, p.y * 1.2, 100)
+    let damp = stain * step(1.6, 0.2, away)
+    tone -= 0.10 * step(0.1, 0.5, damp)
+    tone = mix(tone + 0.05, tone, near)
+    if unit(hash(hb + 9)) > 0.75 { return dm_tone(DM_R_OCHRE, tone + 0.04) }
+    dm_tone(DM_R_CHALK, tone)
+}
+
+fn Kit.dm_cut_quad(mut k: Kit, a: V2, b: V2, c: V2, e: V2, dye: u32) {
+    let n = v3(0.0, 0.0, 1.0)
+    k.dye = dye
+    k.tri(v3(a.x, a.y, 0.0), v3(b.x, b.y, 0.0), v3(c.x, c.y, 0.0), n, n, n, a, b, c)
+    k.tri(v3(a.x, a.y, 0.0), v3(c.x, c.y, 0.0), v3(e.x, e.y, 0.0), n, n, n, a, c, e)
+}
+
+fn dm_cut_cols(x0: f32, x1: f32) -> Vec<f32> {
+    let out: Vec<f32> = [x0]
+    let x = x0
+    while x < x1 - 0.001 {
+        x = min(x + (if abs(x) < 6.4 { 0.05 } else { 0.15 }), x1)
+        if x1 - x < 0.02 { x = x1 }
+        out.push(x)
+    }
+    out
+}
+
+fn DmCut.clip(c: DmCut, zone: u64, p: V2, top: f32) -> V2 {
+    if zone == 0 { return v2(p.x, clamp_(min(p.y, top), DM_UNDER, DM_SEA)) }
+    if zone == 1 || zone == 2 {
+        let y = clamp_(min(p.y, top), DM_SEA, DM_LIP)
+        if zone == 1 { return v2(min(p.x, c.wall_x(-1.0, y)), y) }
+        return v2(max(p.x, c.wall_x(1.0, y)), y)
+    }
+    v2(p.x, max(min(p.y, top), DM_LIP))
+}
+
+fn Kit.dm_cut_zone(mut k: Kit, c: DmCut, beds: [f32], zone: u64, cols: [f32], tops: [f32], y0: f32, y1: f32) {
+    let nc = cols.len()
+    let upper: Vec<f32> = [dm_bed_y(beds, 0, x) for x in cols]
+    for i in 0..beds.len() - 1 {
+        let lower: Vec<f32> = [dm_bed_y(beds, i + 1, x) for x in cols]
+        let th = beds[i] - beds[i + 1]
+        if beds[i + 1] < y1 + 1.2 && beds[i] > y0 - 1.2 {
+            let rows = umax((th / 0.045 + 0.5).to_u64(), 3)
+            let prev: Vec<V2> = [c.clip(zone, v2(cols[q], upper[q]), tops[q]) for q in 0..nc]
+            for r in 0..rows {
+                let v1 = f(r + 1) / f(rows)
+                let next: Vec<V2> = [c.clip(zone, v2(cols[q], mix(upper[q], lower[q], v1)), tops[q]) for q in 0..nc]
+                for q in 0..nc - 1 {
+                    let a = next[q]
+                    let b = next[q + 1]
+                    let e = prev[q + 1]
+                    let g = prev[q]
+                    let area = abs((e.x - a.x) * (g.y - b.y) - (e.y - a.y) * (g.x - b.x))
+                    if area < 0.000002 { continue }
+                    let m = a.add(b).add(e).add(g).mul(0.25)
+                    k.dm_cut_quad(a, b, e, g, dm_lime(i, (f(r) + 0.5) / f(rows), th, m, c.away(m)))
+                }
+                prev = next
+            }
+        }
+        upper = lower
+    }
+}
+
+fn Kit.dm_rock_face(mut k: Kit, g: DmKarst) {
+    let c = dm_cut()
+    let beds = dm_beds()
+    let ll = c.left[0].x
+    let rl = c.right[0].x
+    k.use(g.wash, dm_tone(DM_R_CHALK, 0.7))
+    for side in [1.0f32, -1.0] {
+        let lip = dm_lip_x(side)
+        let back: Vec<V2> = [v2(mix(lip, side * DM_FAR, f(i) / 80.0), dm_top(mix(lip, side * DM_FAR, f(i) / 80.0)) - 0.02) for i in 0..81]
+        back.push(v2(side * DM_FAR, DM_SEA))
+        back.push(v2(if side > 0.0 { c.sh.y } else { c.sh.x }, DM_SEA))
+        for i in 1..DM_ROWS { let q = if side > 0.0 { c.right[DM_ROWS - i] } else { c.left[DM_ROWS - i] }; if i % 2 == 0 { back.push(v2(q.x + side * 0.02, q.y)) } }
+        k.dm_face(back, -0.004)
+    }
+    k.flat([v3(-DM_FAR, DM_UNDER, -0.06), v3(DM_FAR, DM_UNDER, -0.06), v3(DM_FAR, DM_SEA - 0.01, -0.06), v3(-DM_FAR, DM_SEA - 0.01, -0.06)])
+    let _ = k.fresh()
+    k.look = g.cut
+    let bc: Vec<f32> = dm_cut_cols(-DM_FAR, c.sh.x)
+    for i in 1..DM_BASIN_N { bc.push(mix(c.sh.x, c.sh.y, f(i) / f(DM_BASIN_N))) }
+    for x in dm_cut_cols(c.sh.y, DM_FAR) { bc.push(x) }
+    let bt: Vec<f32> = [DM_SEA - (if x > c.sh.x && x < c.sh.y { dm_basin_at(c.basin, c.sh, x) } else { 0.0 }) for x in bc]
+    k.dm_cut_zone(c, beds, 0, bc, bt, DM_UNDER, DM_SEA)
+    let lc = dm_cut_cols(-DM_FAR, ll + 0.4)
+    k.dm_cut_zone(c, beds, 1, lc, [if x < ll { dm_top(x) } else { 0.0 } for x in lc], DM_SEA, DM_LIP)
+    let rc = dm_cut_cols(rl - 0.4, DM_FAR)
+    k.dm_cut_zone(c, beds, 2, rc, [if x > rl { dm_top(x) } else { 0.0 } for x in rc], DM_SEA, DM_LIP)
+    let tl = dm_cut_cols(-DM_FAR, ll)
+    k.dm_cut_zone(c, beds, 3, tl, [dm_top(x) for x in tl], DM_LIP, -2.5)
+    let tr = dm_cut_cols(rl, DM_FAR)
+    k.dm_cut_zone(c, beds, 3, tr, [dm_top(x) for x in tr], DM_LIP, -2.5)
+    k.dye = 0
+    k.dm_lime_marks(c, beds, g)
+    for side in [1.0f32, -1.0] {
+        let lip = dm_lip_x(side)
+        for layer in 0..2 {
+            if layer == 0 { k.use(g.soil, 0) } else { k.use(g.turf, 0) }
+            let thick: f32 = if layer == 0 { 0.16 } else { 0.09 }
+            let z = 0.016 + 0.004 * f(layer)
+            k.sheet(120, 1, { u, v =>
+                let x = mix(lip, side * DM_FAR, u)
+                let bare = step(3.5, 5.5, abs(x)) * 0.5
+                let w = max(thick * (0.9 - bare + 1.3 * noise2(x * 1.4, side, 9) + 0.5 * noise2(x * 5.0, side, 8)), 0.0) * v * mix(0.4, 1.0, sat(u * 20.0))
+                v3(x, dm_top(x) - w, z)
+            })
+        }
+    }
+}
+
+fn dm_cap(a: f32, s: f32) -> V3 {
+    let lip = dm_pit_at(a, DM_LIP)
+    let ca = cos(a)
+    let sa = sin(a)
+    let reach_ = 7.0
+    let x = lip.x + ca * reach_ * s
+    let z = lip.z - sa * reach_ * 0.8 * s
+    let side_y = dm_top(x)
+    let rise = 0.55 * step(0.0, 0.35, s) * power(sa, 0.8)
+    let fall = 3.2 * step(0.25, 1.0, s) * sa
+    let back_y = lip.y + rise - fall
+    let w = step(0.0, 0.7, sa)
+    let sink = 1.2 * step(0.05, 0.5, sa) * step(3.0, 6.0, abs(x))
+    let y = mix(side_y, max(back_y, side_y - 1.0), w) - sink + 0.12 * noise2(x * 0.9, z * 0.9, 81) * sat(s * 6.0) * sat(sa * 4.0)
+    v3(x, y, z)
+}
+
+fn Kit.dm_cap_build(mut k: Kit, g: DmKarst) {
+    k.skin(64, 30, { u, v =>
+        let p = dm_cap(u * PI, v)
+        let n = noise2(p.x * 1.3, p.z * 1.3, 5)
+        (if (v < 0.05 && n > -0.25) || n > 0.30 { g.outer } else if n > 0.18 { g.outer2 } else { g.turf }, 0)
+    }, { u, v => v2(u * 12.0, v * 7.0) }, { u, v => dm_cap(u * PI, v) })
+}

@@ -1,0 +1,64 @@
+namespace town
+
+const CN_WATER: u32 = 152
+const CN_TONES: u64 = 12
+const CN_DAB: u32 = 164
+const CN_DABS: u64 = 8
+const CN_RENDER: u32 = 172
+const CN_TRIM: u32 = 173
+const CN_PAINT: u32 = 174
+const CN_GLASS: u32 = 175
+const CN_DELFT: u32 = 176
+const CN_FOAMY: u32 = 177
+const CN_WOOD: u32 = 178
+const CN_TILE: u32 = 179
+const CN_WET: u32 = 180
+const CN_WEEDY: u32 = 181
+const CN_CHECK: u32 = 182
+const CN_TURF: u32 = 183
+const CN_GUSH: u32 = 184
+const CN_DELFT_BIG: u32 = 185
+const CN_COPE: u32 = 186
+const CN_FALL: u32 = 187
+const CN_FLAGS: u32 = 188
+const CN_BAND: u32 = 189
+
+fn cn_ramp(list: [V3], t: f32) -> V3 {
+    let n = list.len() - 1
+    let u = sat(t) * (f(n) - 0.001)
+    let i = u.to_u64()
+    list[i].lerp(list[i + 1], u - f(i))
+}
+fn cn_water_tone(t: f32) -> V3 { cn_ramp([v3(0.11, 0.32, 0.47), v3(0.15, 0.42, 0.56), v3(0.21, 0.51, 0.62), v3(0.33, 0.62, 0.70), v3(0.52, 0.73, 0.79), v3(0.76, 0.86, 0.90)], t) }
+fn cn_tone(t: f32) -> u32 { CN_WATER + umin((max(t, 0.0) * 1.2 + 0.5).to_u64(), CN_TONES - 1).to_u32() }
+fn cn_dab_tone(i: u64) -> V3 {
+    let all: [V3; 8] = [v3(0.11, 0.25, 0.36), v3(0.18, 0.36, 0.34), v3(0.46, 0.38, 0.40), v3(0.50, 0.52, 0.46), v3(0.62, 0.72, 0.78), v3(0.24, 0.44, 0.42), v3(0.22, 0.36, 0.58), v3(0.88, 0.92, 0.94)]
+    all[i]
+}
+
+fn Kit.cn_wet_look(mut k: Kit, c: V3, line: f32) {
+    let _ = k.stuff(Look { lay: .Water, pale: 1.0, rough: 0.0, glow: 0.8, wash: c, lined: false, ink: 8, edge: 8, line })
+}
+
+fn Kit.cn_stuff(mut k: Kit) {
+    for i in 0..CN_TONES { k.cn_wet_look(cn_water_tone(f(i) / f(CN_TONES - 1)), 0.06) }
+    for i in 0..CN_DABS { k.cn_wet_look(cn_dab_tone(i), 0.05) }
+    let _ = k.stuff(Look { rough: 0.08, pale: 0.97, wash: v3(0.93, 0.92, 0.88), pitch: 8.0, ink: 8, tinted: true, most: 0.30, line: 0.9 })
+    let _ = k.stuff(Look { rough: 0.05, pale: 1.0, wash: v3(0.93, 0.92, 0.88), pitch: 8.0, ink: 8, most: 0.42, line: 0.85 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.95, 0.94, 0.90), pitch: 7.0, ink: 8, tinted: true, line: 0.9, most: 0.45 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.0, wash: v3(0.22, 0.32, 0.44), pitch: 7.0, ink: 8, line: 0.7, most: 0.4 })
+    let _ = k.tiling(.Flowered, 0.16, 0.16, WHITE, COBALT, LAPIS, NAVY)
+    k.cn_wet_look(v3(0.92, 0.95, 0.96), 0.05)
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.10, along: true, wash: v3(0.64, 0.44, 0.28), pitch: 7.5, ink: 7, tinted: true, line: 0.85, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.24, h: 0.20, bevel: 0.012, pale: 0.95, mixed: 0.16, motley: 0.6, wash: v3(0.74, 0.38, 0.22), pitch: 8.0, ink: 7, most: 0.55 })
+    let _ = k.stuff(Look { lay: .Subway, w: 0.30, h: 0.12, bevel: 0.012, rough: 0.10, pale: 1.05, mixed: 0.16, motley: 0.6, wash: v3(0.62, 0.33, 0.24), pitch: 8.0, ink: 7, most: 0.40 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.26, 0.46, 0.34), lined: false, ink: 6, edge: 6, line: 0.5 })
+    let _ = k.tiling(.Tiles, 0.12, 0.12, WHITE, LAPIS, 0, 0)
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.15, wash: v3(0.42, 0.56, 0.30), lined: false, ink: 6, edge: 6, line: 0.5, most: 0.35 })
+    k.cn_wet_look(v3(0.74, 0.86, 0.92), 0.3)
+    let _ = k.tiling(.Flowered, 0.24, 0.24, WHITE, COBALT, LAPIS, SAFFRON)
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.7, h: 0.4, bevel: 0.014, rough: 0.1, pale: 1.0, mixed: 0.1, motley: 0.4, wash: v3(0.80, 0.72, 0.60), pitch: 8.0, ink: 7, most: 0.45, line: 0.8 })
+    k.cn_wet_look(v3(0.40, 0.64, 0.74), 0.05)
+    let _ = k.stuff(Look { lay: .Flags, w: 0.8, h: 0.6, bevel: 0.02, rough: 0.08, pale: 1.0, mixed: 0.08, motley: 0.5, wash: v3(0.82, 0.76, 0.66), pitch: 9.0, ink: 7, edge: 7, most: 0.35, line: 0.7 })
+    let _ = k.tiling(.Flowered, 0.18, 0.18, WHITE, CERULEAN, LAPIS, NAVY)
+}

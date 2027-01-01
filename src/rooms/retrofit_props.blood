@@ -1,0 +1,39 @@
+namespace town
+
+fn Kit.rf_tin(mut k: Kit, x: f32, y: f32, z: f32, s: f32, c: u32) {
+    k.use(STEEL, SILVER); k.rf_cyl(x, y, z, 0.1 * s, 0.2 * s)
+    k.use(ENAMEL, c); k.rf_cyl(x, y + 0.04 * s, z, 0.103 * s, 0.11 * s)
+    k.rf_cyl(x, y + 0.2 * s, z, 0.09 * s, 0.006)
+}
+
+fn rf_painter_at() -> V3 { let t = rf_tower(); v3(t.x0 + 0.5, RF_L3, t.zf + 0.36) }
+fn rf_mixer() -> V3 { let c = rf_high(); v3(c.x0 + 1.75, c.y1 + 0.05, -1.75) }
+fn rf_pointer() -> V3 { let c = rf_high(); v3(c.x0 + 2.75, c.y1 + 0.05, -0.55) }
+fn rf_buyer() -> V3 { v3(rf_base().x0 - 0.8, 0.0, 1.7) }
+fn rf_seller() -> V3 { v3(rf_base().x0 + 0.3, 0.0, 1.45) }
+
+fn Kit.rf_tin_crate(mut k: Kit, x: f32, y: f32, z: f32) {
+    k.crate(x, y, z, 0.27, 0.165, 0.0)
+    k.rf_tin(x - 0.065, y + 0.06, z, 0.6, RF_MUSTARD)
+    k.rf_tin(x + 0.065, y + 0.06, z, 0.6, RF_COBALT)
+}
+
+fn Kit.rf_props(mut k: Kit) {
+    let p = rf_mixer()
+    let b = k.put(shift(p.x, p.y, p.z))
+    k.rf_bench(0.0, 0.45, 1.0, 0.5, 0.6, RF_INK)
+    k.rf_tin(-0.32, 0.6, 0.5, 0.9, RF_COBALT)
+    k.rf_tin(0.33, 0.6, 0.48, 0.9, RF_CORAL)
+    k.use(ENAMEL, RF_CHALK); k.turned(-0.02, 0.6, 0.36, [v2(0.0, 0.0), v2(0.12, 0.0), v2(0.14, 0.2), v2(0.13, 0.2)], 16)
+    k.use(ENAMEL, RF_MUSTARD); k.rf_cyl(-0.02, 0.79, 0.36, 0.128, 0.01)
+    k.at = b
+    k.rf_tin(p.x - 0.8, p.y, p.z + 0.4, 1.2, RF_JADE)
+    let t = rf_tower()
+    k.rf_tin(t.x0 - 0.25, RF_L3, rf_deck_z() - 0.25, 1.1, RF_MUSTARD)
+
+    let y = rf_buyer()
+    let c = k.put(stand_at(y.x - 1.1, 0.0, y.z - 0.12, 0.1))
+    k.rf_handcart(RF_JADE, false)
+    k.rf_toolbox(-0.1, 0.36, 0.0, 0.4, RF_MUSTARD)
+    k.at = c
+}

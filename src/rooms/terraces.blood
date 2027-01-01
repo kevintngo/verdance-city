@@ -1,79 +1,57 @@
 namespace town
 
 const TR_F0: f32 = 0.20
-const TR_F1: f32 = 3.20
-const TR_F2: f32 = 6.10
-const TR_F3: f32 = 8.90
+const TR_F1: f32 = 2.80
+const TR_F2: f32 = 6.00
+const TR_F3: f32 = 8.40
 const TR_ROOF: f32 = 0.40
-const TR_TOP: f32 = 17.2
+const TR_EAST: f32 = 7.40
 
 @derive(Copy)
 struct TrBay { x0: f32, x1: f32, y0: f32, y1: f32, deep: f32 = 3.2, round: f32 = 0.7, rise: f32 = 3.0 }
 
-const TR_STUDIO: TrBay = TrBay { x0: -2.30, x1: 0.30, y0: 0.20, y1: 2.68, deep: 3.0, round: 0.80, rise: 2.6 }
-const TR_KITCHEN: TrBay = TrBay { x0: 0.72, x1: 5.30, y0: 0.20, y1: 2.68, deep: 3.4, round: 0.72, rise: 4.0 }
-const TR_LIVING: TrBay = TrBay { x0: 0.25, x1: 4.85, y0: 3.20, y1: 5.58, deep: 3.2, round: 0.72, rise: 3.6 }
-const TR_MUSIC: TrBay = TrBay { x0: 2.20, x1: 4.95, y0: 6.10, y1: 8.52, deep: 3.0, round: 0.95, rise: 2.5 }
+const TR_LIVING: TrBay = TrBay { x0: 1.50, x1: 6.50, y0: 2.80, y1: 5.42, deep: 3.2, round: 0.90, rise: 3.4 }
+const TR_STORE: TrBay = TrBay { x0: 3.40, x1: 6.30, y0: 0.20, y1: 2.34, deep: 2.6, round: 0.80, rise: 2.6 }
 
-const TR_B0: V2 = V2 { x: -2.60, y: 5.60 }
-const TR_B1: V2 = V2 { x: -0.05, y: 5.20 }
-const TR_B2: V2 = V2 { x: 1.90, y: 5.25 }
+const TR_B0: V2 = V2 { x: -0.60, y: 7.40 }
+const TR_B1: V2 = V2 { x: 1.10, y: 7.40 }
+const TR_B2: V2 = V2 { x: 2.20, y: 7.70 }
 
-fn TrBay.mid(b: TrBay) -> f32 { (b.x0 + b.x1) * 0.5 }
 fn tr_front(b: TrBay, mood: V3) -> Front { room_front(b.x0, b.y0, b.x1, b.y1, mood) }
 
 pub fn terraces() -> Room {
     let k = city_kit("terraces", 202)
     let m = tr_looks(mut k)
-    k.city_deck(PAVERS, BLUSHSTONE, 3)
     let start = k.tris.len()
-    k.tr_baths(m)
-    k.tr_land(m)
-    k.tr_shells(m)
-    k.tr_wings(m)
-    k.tr_stairs(m)
-    k.tr_gardens(m)
-    k.tr_power(m)
-    k.tr_court(m)
-    k.tr_street(m)
-    k.tr_green(m)
+    k.tr_ground(m)
+    k.tr_hillside(m)
+    k.tr_house(m)
+    k.tr_tower(m)
+    k.tr_roof(m)
     k.tr_dust(start, false)
     let inside = k.tris.len()
-    k.tr_kitchen(m)
-    k.tr_studio(m)
     k.tr_living(m)
-    k.tr_music(m)
+    k.tr_store(m)
     k.tr_dust(inside, true)
     k.tr_stratify(start, m.earth, 1.0, 1.0, TR_EARTH0)
-    k.tr_stratify(start, m.cliff, 2.2, 2.5, TR_CLIFF0)
-    let room = city_room(k, "terraces", TR_TOP, tr_fronts())
+    let room = city_room(k, "terraces", 16.0, [tr_front(TR_LIVING, WARM_MOOD), tr_front(TR_STORE, WARM_MOOD)])
     tr_pigments(mut room.paints)
-    room.graded(v3(0.92, 1.08, 1.05), 1.1, 1.04)
-    room.moves.push(Moving { name: "laundry", frames: 16, hold: 3, at: TR_LINE_A.lerp(TR_LINE_B, 0.5).add(v3(0.0, -0.3, 0.0)), ppm: 160.0 })
-    room.moves.push(Moving { name: "mill", frames: 16, hold: 2, at: TR_MILL.add(v3(0.0, 1.2, 0.0)), ppm: 130.0 })
-    for i in 0..4 { room.moves.push(Moving { name: "bather", frames: 12, hold: 4, at: tr_soaker(i).at().add(v3(0.0, 1.0, 0.0)), ppm: 200.0 }) }
-    room.moves.push(Moving { name: "pour", frames: 16, hold: 3, at: tr_pourer().at().add(v3(0.0, 0.7, 0.0)), ppm: 200.0 })
-    for i in 0..4 { room.moves.push(Moving { name: "steam", frames: 16, hold: 3, at: TR_TARNS[i].c.add(v3(0.0, 0.8, 0.0)), ppm: 110.0 }) }
-    room.moves.push(Moving { name: "bather", frames: 12, hold: 4, at: tr_soaker(4).at().add(v3(0.0, 1.0, 0.0)), ppm: 200.0 })
+    room.tr_warm(m)
+    let v = vignette(tr_ground_edge(), v2(2.0, 6.0), v2(13.0, 12.0))
+    v.open = true
+    v.melt = 1.4
+    v.hush = 0.15
+    v.seed = 4
+    room.shaped(v)
+    room.bound(-10.4, -2.15, 11.3, 15.3)
     for i in 0..2 { room.moves.push(Moving { name: "sorter", frames: 16, hold: 3, at: TR_LIVING.out(tr_l_sorter(i)).at().add(v3(0.0, 0.6, 0.0)), ppm: 200.0 }) }
+    room.moves.push(Moving { name: "rotor", frames: 16, hold: 2, at: TR_TOWER.add(v3(0.0, 1.0, 0.0)), ppm: 130.0 })
+    room.moves.push(Moving { name: "drying", frames: 12, hold: 4, at: TR_RACK_A.lerp(TR_RACK_B, 0.5).add(v3(0.0, -0.3, 0.0)), ppm: 140.0 })
     room
 }
 
-fn tr_fronts() -> Vec<Front> {
-    [tr_front(TR_STUDIO, WARM_MOOD), tr_front(TR_KITCHEN, WARM_MOOD), tr_front(TR_LIVING, WARM_MOOD), tr_front(TR_MUSIC, WARM_MOOD)]
+fn tr_ground_edge() -> Vec<V2> {
+    eased([v2(-10.6, 0.1), v2(-10.2, -0.9), v2(-9.0, -1.5), v2(-7.4, -1.7), v2(-5.6, -2.05), v2(-3.0, -1.95), v2(-0.8, -1.75), v2(1.8, -2.0), v2(4.6, -2.05), v2(7.0, -1.75), v2(9.6, -1.5), v2(11.1, -0.7), v2(11.1, 0.6), v2(9.6, 2.2), v2(6.0, 8.0), v2(-5.0, 6.0), v2(-8.4, 2.0), v2(-10.0, 1.1)], 2)
 }
 
-pub fn terraces_cover(p: V3) -> f32 {
-    let hold: f32 = 1.0
-    for t in TR_TARNS {
-        let q = v2((p.x - t.c.x) / t.rx, (p.z - t.c.z) / t.rz).len()
-        if p.y < t.c.y + 1.2 { hold = min(hold, step(1.25, 1.7, q + 0.3 * noise2(p.x * 0.8, p.z * 1.3, 913))) }
-    }
-    if p.z < -3.0 { hold = min(hold, step(1.1, 1.5, tr_den_r(p.x, p.y))) }
-    let wet = v2((p.x - TR_SHELF.x) / 2.3, (p.z - TR_SHELF.z) / 1.0).len()
-    if p.y < TR_SHELF.y + 1.0 { hold = min(hold, step(0.8, 1.2, wet)) }
-    if p.x > 2.9 && p.x < 5.1 && p.z < -1.1 && p.z > -2.7 && p.y > -6.4 && p.y < -5.2 { hold = min(hold, 0.2) }
-    let c = TR_CHANGE
-    if abs(p.x - c.x) < TR_CHANGE_W + 0.1 && p.z < c.z + 0.1 && p.z > c.z - TR_CHANGE_D - 0.1 && p.y > c.y - 0.2 && p.y < c.y + TR_CHANGE_H - 0.15 { return 0.0 }
-    hold
-}
+pub fn terraces_cover(p: V3) -> f32 { 1.0 }

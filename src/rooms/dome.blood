@@ -1,48 +1,34 @@
 namespace town
 
-const DM_FLOOR: f32 = 0.85
-const DM_EYE: V3 = V3 { x: -0.4, y: 4.8, z: 12.0 }
+const DM_FLOOR: f32 = 0.28
+const DM_EYE: V3 = V3 { x: 0.0, y: 7.2, z: 14.0 }
+const DM_R: f32 = 6.62
+const DM_TALL: f32 = 9.55
+const DM_DEEP: f32 = 8.3
+const DM_STEPS: f32 = -3.0
+const DM_POND: f32 = 0.23
 
-const DM_CX: f32 = -1.05
-const DM_R: f32 = 4.25
-const DM_TALL: f32 = 9.6
-
-const DM_LAB0: f32 = 2.30
-const DM_LAB1: f32 = 5.30
-const DM_LAB_MID: f32 = 3.50
-const DM_LAB_EAVE: f32 = 4.75
-const DM_LAB_TOP: f32 = 6.25
-const DM_LAB_DEEP: f32 = 2.50
-
-const DM_TREE: V3 = V3 { x: -1.55, y: 0.85, z: -3.80 }
-const DM_FALLS: V3 = V3 { x: 1.25, y: 4.15, z: -2.85 }
-const DM_POND: f32 = 0.76
-
-fn dm_main() -> DmShell { DmShell { c: v3(DM_CX, DM_FLOOR, -0.03), r: DM_R, deep: 4.5, tall: DM_TALL, spring: 2.3, tuck: 0.91, full: 2.1 } }
+fn dm_main() -> DmShell { DmShell { c: v3(0.0, DM_FLOOR, -0.03), r: DM_R, deep: DM_DEEP, tall: DM_TALL, spring: 0.9, flare: 0.04, full: 2.15 } }
 
 pub fn dome() -> Room {
     let k = city_kit("dome", 210)
     let m = k.dm_looks()
-    k.city_deck(PAVERS, 0, 11)
-    k.dm_cenote(m)
-    k.dm_plinth(m)
+    k.dm_sward(m)
+    k.dm_curb(m)
     k.dm_conservatory(m)
-    k.dm_lab_shell(m)
-    k.dm_mast(m)
-    k.dm_crag(m)
-    k.dm_paddies(m)
-    k.dm_walkway(m)
-    k.dm_farm(m)
-    k.dm_lab(m)
-    k.dm_outside(m)
-    k.saltern_pier_half()
+    k.dm_interior(m)
 
-    let fronts: Vec<Front> = [Front { x0: -16.0, y0: 0.0, x1: 16.0, y1: 30.0, eye: DM_EYE, mood: v3(0.95, 0.80, 0.92), half: 4.6 },
-        under_front(DM_LOW_EYE.y, DM_LOW_EYE.z, v3(1.0, 0.95, 0.95))]
-    let room = city_room(k, "dome", 16.0, fronts)
+    let fronts: Vec<Front> = [Front { x0: -16.0, y0: -1.0, x1: 16.0, y1: 30.0, eye: DM_EYE, mood: v3(0.92, 0.82, 0.90), half: 4.6 }]
+    let room = city_room(k, "dome", 12.0, fronts)
     dm_paints(mut room.paints)
-    room.day.buried.push([-6.5, -9.0, 2.6, -2.4])
-    room.graded(v3(1.08, 0.95, 0.95), 1.12, 1.04)
+    room.graded(v3(1.04, 0.96, 0.96), 1.06, 1.02)
+    let v = vignette(dm_meadow_edge(), v2(0.0, 4.8), v2(8.2, 7.0))
+    v.open = true
+    v.melt = 1.5
+    v.ragged = 1.6
+    v.hush = 0.3
+    room.shaped(v)
+    room.bound(-10.8, -2.4, 10.8, 10.45)
     room
 }
 
@@ -59,12 +45,7 @@ pub fn dome_folk() -> Stage needs { std.tasks.Tasks } {
     let s = Stage.new(210)
     s.dm_folk()
     s.dm_air()
-    s.dm_below()
     s
 }
 
-pub fn dome_cover(p: V3) -> f32 {
-    if p.x > -4.6 && p.x < 2.8 && p.z < -0.2 && p.y < -2.6 { return -1.0 }
-    if p.x > -2.4 && p.x < 1.1 && p.z < -0.2 && p.z > -1.3 && p.y < -1.2 { return 0.0 }
-    1.0
-}
+pub fn dome_cover(p: V3) -> f32 { 1.0 }

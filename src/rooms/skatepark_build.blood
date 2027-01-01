@@ -1,0 +1,183 @@
+namespace town
+
+@derive(Copy)
+struct RfSkLooks { slab: u32, deck: u32, turf: u32, paint: u32, tiles: u32, seat: u32 }
+
+fn rf_sk_looks(mut k: Kit, m: RfLooks) -> RfSkLooks {
+    RfSkLooks {
+        slab: k.stuff(Look { rough: 0.03, pale: 1.0, wash: v3(0.82, 0.81, 0.78), pitch: 8.0, ink: 11, most: 0.24, tinted: true }),
+        deck: k.stuff(Look { rough: 0.05, pale: 1.0, wash: v3(0.76, 0.74, 0.70), pitch: 8.0, ink: 11, most: 0.28, tinted: true }),
+        turf: m.lawn, paint: m.paint, tiles: m.tiles, seat: m.smooth,
+    }
+}
+
+fn rf_sk_grain(p: V3) -> V2 { v2(p.x, (p.y - RF_SK_Y) - (p.z - RF_SK_Z) * 0.8 + p.x * 0.1) }
+
+fn Kit.rf_sk_bowl(mut k: Kit, m: RfSkLooks, g: RfRun) {
+    let n: u64 = 440
+    let len = g.rim_len()
+    k.skin(n, 50, { _, _ => (m.slab, 0) }, { u, v => rf_sk_grain(g.ray(u * len).skin(v)) }, { u, v => g.ray(u * len).skin(v) })
+    k.use(m.slab, 0)
+    k.sheet(n, 2, { u, v => let r = g.ray(u * len); r.off(r.deck * v, 0.0) })
+    k.use(m.deck, 0)
+    k.sheet(n, 1, { u, v => let r = g.ray(u * len); r.off(r.deck, -0.6 * v) })
+    k.rf_sk_seats(m, g)
+    k.rf_sk_paint(m, g)
+    k.rf_sk_coping(m, g)
+    k.rf_sk_seams(g)
+    k.rf_sk_grind(g)
+}
+
+fn Kit.rf_sk_coping(mut k: Kit, m: RfSkLooks, g: RfRun) {
+    let a1 = g.arc_of(g.rim_len())
+    k.use(STEEL, SILVER)
+    k.tube([g.at(g.s_of(a1 * f(i) / 400.0), 1.0) for i in 0..401], [0.055], 8)
+    k.use(m.tiles, 0)
+    let b0 = g.arc_of(g.back(0.1))
+    let b1 = g.arc_of(g.cap(0.85))
+    k.sheet(600, 2, { u, v => g.wallpt(g.s_of(mix(b0, b1, u)), mix(0.1 + 0.26 * step(0.0, 0.07, u) * step(1.0, 0.96, u), 0.08, v), 0.015) })
+}
+
+fn Kit.rf_sk_seams(mut k: Kit, g: RfRun) {
+    for i in 0..7 {
+        let kn = g.knot(g.len * (0.3 + 0.1 * f(i)))
+        let a = rf_sk_make(kn, 0.0)
+        let b = rf_sk_make(kn, PI)
+        k.faint_mark([b.put(b.r * 0.95, b.base + 0.01), a.put(a.r * 0.95, a.base + 0.01)], 1.2, 11, 0.3)
+    }
+}
+
+fn rf_taper(u: f32) -> f32 { step(0.0, 0.16, u) * step(1.0, 0.84, u) }
+
+fn Kit.rf_sk_band(mut k: Kit, g: RfRun, a0: f32, a1: f32, lift: f32, c: u32, lo: (f32, f32) -> f32, hi: (f32, f32) -> f32) {
+    k.dye = c
+    let n = umax(((a1 - a0) * 14.0).to_u64(), 8)
+    k.sheet(n, 8, { u, v =>
+        let a = mix(a0, a1, u)
+        let s = g.s_of(a)
+        let room = max(g.ray(s).h - 0.42, 0.06)
+        let y = clamp_(mix(lo(u, room), hi(u, room), v), 0.03, room)
+        g.lowpt(s, y, 0.014 + lift)
+    })
+}
+
+fn Kit.rf_sk_disc(mut k: Kit, g: RfRun, a: f32, y: f32, r: f32, lift: f32, c: u32) {
+    k.rf_sk_band(g, a - r * 1.25, a + r * 1.25, lift, c, { u, _ => y - r * sqrt(max(1.0 - (u * 2.0 - 1.0) * (u * 2.0 - 1.0), 0.0)) }, { u, _ => y + r * sqrt(max(1.0 - (u * 2.0 - 1.0) * (u * 2.0 - 1.0), 0.0)) + 0.004 })
+}
+
+fn rf_sk_flow(a: f32, room: f32, g: f32) -> f32 { room * clamp_(g + 0.05 * sin(a * 0.8 + 0.6), 0.02, 0.98) }
+
+fn Kit.rf_sk_paint(mut k: Kit, m: RfSkLooks, g: RfRun) {
+    k.use(m.paint, 0)
+    let crest = g.arc_of(g.back(0.93))
+    let room = g.ray(g.s_of(crest)).h - 0.42
+    let a0 = g.arc_of(g.back(0.3))
+    let a1 = g.arc_of(g.cap(0.7))
+    let fall = min(crest + 8.0, a1 - 1.5)
+    k.rf_sk_band(g, a0, a1, 0.0, RF_COBALT, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.30) }, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.30) + (rm * 1.1 - rf_sk_flow(mix(a0, a1, u), rm, 0.30)) * step(crest - 7.0, crest - 1.5, mix(a0, a1, u)) * step(fall, crest + 2.5, mix(a0, a1, u)) + 0.01 })
+    let sy = room * 0.68
+    let sr: f32 = 0.52
+    for i in 0..14 {
+        let b = f(i) / 14.0 * TAU + 0.1
+        let far = sr * if i % 2 == 0 { 2.05 } else { 1.75 }
+        k.dye = RF_MUSTARD
+        k.sheet(6, 1, { u, v =>
+            let r = mix(sr * 1.42, far, u)
+            let w = (v - 0.5) * 0.16 * (1.0 - 0.85 * u)
+            let s = g.s_of(crest + (cos(b) * r - sin(b) * w) * 1.25)
+            g.lowpt(s, clamp_(sy + sin(b) * r + cos(b) * w, 0.05, g.ray(s).h - 0.45), 0.022)
+        })
+    }
+    k.rf_sk_disc(g, crest, sy, sr * 1.2, 0.012, RF_CHALK)
+    k.rf_sk_disc(g, crest, sy, sr, 0.018, RF_MUSTARD)
+    k.rf_sk_band(g, a0, a1, 0.026, RF_CHALK, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.40) - 0.01 }, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.40) + 0.1 * rf_taper(u) })
+    k.rf_sk_band(g, a0, a1, 0.032, RF_MINT, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.40 - 0.40 * rf_taper(u)) }, { u, rm => rf_sk_flow(mix(a0, a1, u), rm, 0.40) + 0.005 })
+    let b0 = a0 + 0.8
+    let b1 = a1 - 0.6
+    k.rf_sk_band(g, b0, b1, 0.038, CERULEAN, { u, rm => rf_sk_flow(mix(b0, b1, u) + 3.0, rm, 0.25 - 0.25 * rf_taper(u)) }, { u, rm => rf_sk_flow(mix(b0, b1, u) + 3.0, rm, 0.25) + 0.005 })
+    let d0 = a0 + 2.0
+    let d1 = a1 - 1.6
+    k.rf_sk_band(g, d0, d1, 0.044, RF_JADE, { u, rm => rf_sk_flow(mix(d0, d1, u) + 5.5, rm, 0.12 - 0.12 * rf_taper(u)) }, { u, rm => rf_sk_flow(mix(d0, d1, u) + 5.5, rm, 0.12) + 0.005 })
+}
+
+const RF_SK_TIERS: u64 = 3
+const RF_SK_RISE: f32 = 0.34
+const RF_SK_TREAD: f32 = 0.75
+const RF_SK_SEAT_R: f32 = 9.0
+const RF_SK_SEAT_A: f32 = 0.21
+
+@derive(Copy)
+struct RfStand { c: V2, a: f32, y: f32 }
+
+fn RfRun.stand(g: RfRun) -> RfStand {
+    let r = g.ray(g.back(0.34))
+    let p = r.plan(r.edge() + 0.22)
+    RfStand { c: p.sub(r.e.mul(RF_SK_SEAT_R)), a: std.f32.atan2(r.e.y, r.e.x), y: r.top() }
+}
+fn RfStand.plan(t: RfStand, u: f32, o: f32) -> V2 {
+    let a = t.a - (u - 0.5) * 2.0 * RF_SK_SEAT_A
+    t.c.add(v2(cos(a), sin(a)).mul(RF_SK_SEAT_R + o))
+}
+fn RfStand.pt(t: RfStand, u: f32, o: f32, y: f32) -> V3 { let p = t.plan(u, o); rf_sk_world(p.x, p.y, t.y + y) }
+fn RfStand.local(t: RfStand, q: V2) -> V2 {
+    let d = q.sub(t.c)
+    v2(0.5 - (std.f32.atan2(d.y, d.x) - t.a) / (2.0 * RF_SK_SEAT_A), d.len() - RF_SK_SEAT_R)
+}
+fn rf_sk_outer() -> f32 { RF_SK_TREAD * f(RF_SK_TIERS) + 0.1 }
+fn rf_sk_tier_span(i: u64) -> V2 { v2(0.08 * f(i), 1.0 - 0.12 * f(i)) }
+fn RfStand.seat(t: RfStand, i: u64, u: f32) -> V3 { t.pt(u, RF_SK_TREAD * f(i) + 0.1, RF_SK_RISE * f(i) + 0.04) }
+fn RfStand.turn(t: RfStand, u: f32) -> f32 { let d = t.c.sub(t.plan(u, 0.0)); std.f32.atan2(d.x, -d.y) }
+
+fn Kit.rf_sk_tier(mut k: Kit, t: RfStand, u0: f32, u1: f32, o0: f32, o1: f32, lo: f32, hi: f32) {
+    k.sheet(32, 1, { u, v => t.pt(mix(u0, u1, u), o0, mix(lo, hi, v)) })
+    k.sheet(32, 2, { u, v => t.pt(mix(u0, u1, u), mix(o0, o1, v), hi) })
+    k.sheet(32, 1, { u, v => t.pt(mix(u0, u1, u), o1, mix(lo, hi, v)) })
+    for u in [u0, u1] { k.flat([t.pt(u, o0, lo), t.pt(u, o1, lo), t.pt(u, o1, hi), t.pt(u, o0, hi)]) }
+}
+
+fn Kit.rf_sk_seats(mut k: Kit, m: RfSkLooks, g: RfRun) {
+    let t = g.st
+    let outer = rf_sk_outer()
+    k.use(m.deck, 0)
+    k.sheet(32, 4, { u, v =>
+        let p = t.plan(u, 0.05)
+        let (r, _) = g.find(p)
+        let q = r.plan(r.edge() - 0.05).lerp(p, v)
+        rf_sk_world(q.x, q.y, mix(r.top() - 0.004, t.y, v))
+    })
+    for u in [0.0f32, 1.0] {
+        let p = t.plan(u, 0.05)
+        let (r, _) = g.find(p)
+        let q = r.plan(r.edge() - 0.05)
+        k.flat([rf_sk_world(q.x, q.y, r.top() - 0.004), rf_sk_world(p.x, p.y, t.y), rf_sk_world(p.x, p.y, t.y - 0.8), rf_sk_world(q.x, q.y, r.top() - 0.8)])
+    }
+    for i in 0..RF_SK_TIERS {
+        let sp = rf_sk_tier_span(i)
+        let o0 = RF_SK_TREAD * f(i)
+        let lo = RF_SK_RISE * f(i)
+        let hi = lo + RF_SK_RISE
+        k.use(m.seat, 0)
+        k.rf_sk_tier(t, sp.x, sp.y, o0, outer, -1.0, hi)
+        k.use(m.paint, [CERULEAN, DUSK, CERULEAN][i])
+        k.sheet(32, 1, { u, v => t.pt(mix(sp.x + 0.005, sp.y - 0.005, u), o0 - 0.015, mix(lo + 0.07, hi - 0.07, v)) })
+        k.use(OAK, ASHWOOD)
+        k.rf_sk_tier(t, sp.x + 0.03, sp.y - 0.03, o0 + 0.05, o0 + 0.46, hi - 0.01, hi + 0.05)
+    }
+}
+
+fn RfRun.grind_at(g: RfRun) -> Xf {
+    let kn = g.knot(g.len * 0.33)
+    let p = kn.p.add(v2(-kn.t.y, kn.t.x).mul(-0.5))
+    let w = rf_sk_world(p.x, p.y, kn.base)
+    shift(w.x, w.y, w.z).then(turn_y(std.f32.atan2(kn.t.y, kn.t.x)))
+}
+fn Kit.rf_sk_grind(mut k: Kit, g: RfRun) {
+    let b = k.put(g.grind_at())
+    k.use(ENAMEL, RF_CORAL)
+    k.tube([v3(-1.45, 0.42, 0.0), v3(1.45, 0.42, 0.0)], [0.05], 10)
+    for x in [-1.1f32, 1.1] {
+        k.rod(v3(x, -0.05, 0.0), v3(x, 0.42, 0.0), 0.04, 8)
+        k.block(x, -0.05, 0.0, 0.2, 0.09, 0.2)
+    }
+    k.at = b
+}

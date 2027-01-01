@@ -1,0 +1,181 @@
+namespace town
+
+const TN_CAR_Z: f32 = -1.5
+const TN_RUN_Z: f32 = -0.98
+const TN_RUN_X0: f32 = -8.85
+const TN_RUN_X1: f32 = 4.85
+const TN_MR_WEST: f32 = -5.9
+const TN_MR_EAST: f32 = 1.75
+const TN_KNEE_X: f32 = 5.3
+const TN_FILLET: f32 = 7.3
+
+fn tn_mr_low() -> f32 { TN_MR_RAIL + 0.02 }
+
+fn tn_mr_depth(x: f32) -> f32 {
+    let t = sat((x - TN_MR_TIP) / (TN_CROWN_X - TN_MR_TIP))
+    0.05 + (TN_CROWN_D - 0.05) * (1.0 - power(1.0 - power(t, 1.15), 2.1))
+}
+
+fn tn_shoulder(t: f32) -> V2 {
+    let top = tn_mr_low() + TN_CROWN_D
+    tn_bez2(v2(TN_SPINE, TN_SHOULDER), v2(TN_SPINE, top - 0.8), v2(TN_CROWN_X + 2.1, top), v2(TN_CROWN_X, top), t)
+}
+
+fn tn_mr_top(x: f32) -> f32 {
+    if x <= TN_CROWN_X { return tn_mr_low() + tn_mr_depth(x) }
+    let a: f32 = 0.0
+    let b: f32 = 1.0
+    for _ in 0..18 {
+        let m = (a + b) * 0.5
+        if tn_shoulder(m).x > x { a = m } else { b = m }
+    }
+    tn_shoulder((a + b) * 0.5).y
+}
+
+const TN_RAKE: f32 = 0.18
+
+fn tn_rake(y: f32) -> f32 {
+    let d = max(TN_MR_DECK + 0.6 - y, 0.0)
+    -TN_RAKE * (if d < 1.2 { d * d / 2.4 } else { d - 0.6 })
+}
+
+fn tn_spine_x(y: f32) -> f32 { TN_SPINE + tn_rake(y) + 0.22 * power(1.0 - sat((y - TN_FOOT) / 2.2), 2.0) }
+fn tn_stem_x(y: f32) -> f32 { TN_STEM_X + tn_rake(y) - 0.6 * power(1.0 - sat((y - TN_FOOT) / 3.0), 2.2) }
+
+fn tn_spine() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..24 { let y = mix(TN_FOOT, TN_SHOULDER, f(i) / 24.0); out.push(v2(tn_spine_x(y), y)) }
+    for i in 0..28 { out.push(tn_shoulder(f(i) / 28.0)) }
+    for i in 0..61 { let x = mix(TN_CROWN_X, TN_MR_TIP, f(i) / 60.0); out.push(v2(x, tn_mr_top(x))) }
+    out
+}
+
+fn tn_spine_w(t: f32) -> f32 { through([v2(0.0, 0.60), v2(0.2, 0.44), v2(0.46, 0.44), v2(0.72, 0.30), v2(1.0, 0.10)], t) }
+fn tn_spine_d(t: f32) -> f32 { mix(0.32, 0.14, t) }
+fn tn_spine_t(x: f32) -> f32 { (52.0 + 60.0 * sat((TN_CROWN_X - x) / (TN_CROWN_X - TN_MR_TIP))) / 112.0 }
+
+fn tn_fillet(t: f32) -> V2 {
+    let lo = tn_mr_low()
+    tn_bez2(v2(TN_STEM_X, TN_FILLET), v2(TN_STEM_X, lo - 0.55), v2(TN_KNEE_X + 1.0, lo), v2(TN_KNEE_X, lo), t)
+}
+
+fn tn_inner() -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..24 { let y = mix(TN_FOOT, TN_FILLET, f(i) / 24.0); out.push(v2(tn_stem_x(y), y)) }
+    for i in 0..16 { out.push(tn_fillet(f(i) / 16.0)) }
+    for i in 0..49 { out.push(v2(mix(TN_KNEE_X, TN_MR_TIP, f(i) / 48.0), tn_mr_low())) }
+    out
+}
+
+fn tn_inner_w(t: f32) -> f32 { through([v2(0.0, 0.54), v2(0.25, 0.38), v2(0.45, 0.36), v2(1.0, 0.12)], t) }
+fn tn_inner_d(t: f32) -> f32 { through([v2(0.0, 0.30), v2(0.42, 0.20), v2(1.0, 0.14)], t) }
+fn tn_inner_t(x: f32) -> f32 { (40.0 + 48.0 * sat((TN_KNEE_X - x) / (TN_KNEE_X - TN_MR_TIP))) / 88.0 }
+
+fn tn_nodes() -> Vec<f32> {
+    let out: Vec<f32> = [TN_KNEE_X]
+    let x = TN_KNEE_X
+    while x > TN_MR_TIP + 1.7 {
+        x -= clamp_(0.62 * tn_mr_depth(x) + 0.36, 0.72, 1.9)
+        out.push(x)
+    }
+    out
+}
+
+fn Kit.tn_gusset(mut k: Kit, m: TnLooks, p: V2, z: f32, r: f32) {
+    k.use(m.cream, 0)
+    k.tn_coin(p.x, p.y, z - 0.08, r, 0.11, 14)
+    k.use(STEEL, CHARCOAL)
+    k.tn_disc(p.x, p.y, z + 0.035, r * 0.38, 8)
+}
+
+fn Kit.tn_steel(mut k: Kit, m: TnLooks, near: bool) {
+    if near { k.use(m.teal, 0) } else { k.use(STEEL, TN_TEAL) }
+}
+
+fn tn_portal(t: f32) -> V2 {
+    tn_bez2(tn_fillet(0.30), v2(7.1, 9.35), v2(8.5, 9.45), v2(TN_SPINE - 0.02, 8.45), t)
+}
+
+fn tn_fan_in() -> [V2; 4] { [v2(TN_KNEE_X, tn_mr_low()), tn_fillet(0.55), tn_portal(0.42), tn_portal(0.80)] }
+fn tn_fan_out() -> [V2; 3] { [v2(5.95, tn_mr_top(5.95)), tn_shoulder(0.70), tn_shoulder(0.47)] }
+
+fn Kit.tn_elbow(mut k: Kit, m: TnLooks, z: f32, near: bool) {
+    k.tn_steel(m, near)
+    k.tn_beam(tn_at([tn_portal(f(i) / 18.0) for i in 0..19], z), 0.20, 0.16, 0.14, 0.14, v3(0.0, 0.0, 1.0))
+    let a = tn_fan_in()
+    let b = tn_fan_out()
+    for i in 0..3 {
+        k.tn_member(a[i], b[i], z, 0.115, 0.10)
+        k.tn_member(a[i + 1], b[i], z, 0.115, 0.10)
+    }
+    let c = tn_portal(0.16)
+    k.tn_member(a[1].lerp(b[1], 0.5), c, z, 0.055, 0.06)
+    k.tn_member(a[2].lerp(b[1], 0.5), c, z, 0.055, 0.06)
+    k.tn_member(v2(TN_STEM_X, TN_MR_DECK - 0.25), v2(TN_SPINE, TN_MR_DECK - 0.25), z, 0.22, 0.16)
+    if near {
+        k.tn_gusset(m, a[1], z + 0.11, 0.11)
+        k.tn_gusset(m, a[2], z + 0.08, 0.10)
+        k.tn_gusset(m, a[3], z + 0.08, 0.10)
+        for i in 0..3 { k.tn_gusset(m, b[i], z + 0.12, 0.085) }
+    }
+}
+
+fn Kit.tn_frame(mut k: Kit, m: TnLooks) {
+    let lo = tn_mr_low()
+    let spine = tn_spine()
+    let inner = tn_inner()
+    let nodes = tn_nodes()
+    let n = spine.len()
+    let ni = inner.len()
+    let cnt = nodes.len()
+    for side in 0..2 {
+        let near = side == 1
+        let z = TN_MR_Z + if near { TN_MR_HALF } else { -TN_MR_HALF }
+        k.use(m.lam, 0)
+        k.tn_loft(tn_at(spine, z), [tn_spine_w(f(i) / f(n - 1)) for i in 0..n], [tn_spine_d(f(i) / f(n - 1)) for i in 0..n], v3(0.0, 0.0, 1.0))
+        k.use(m.lam2, 0)
+        k.tn_loft(tn_at(inner, z), [tn_inner_w(f(i) / f(ni - 1)) for i in 0..ni], [tn_inner_d(f(i) / f(ni - 1)) for i in 0..ni], v3(0.0, 0.0, 1.0))
+        for i in 0..cnt - 1 {
+            let a = nodes[i]
+            let b = nodes[i + 1]
+            let c = mix(a, b, 0.5)
+            let d = tn_mr_top(c) - lo
+            let w = clamp_(0.04 + 0.03 * d, 0.055, 0.12)
+            k.tn_steel(m, near)
+            let top = v2(c, lo + d)
+            k.tn_member(v2(a, lo), top, z, w, 0.10)
+            k.tn_member(v2(b, lo), top, z, w, 0.10)
+            if d > 1.5 {
+                k.tn_member(v2(a, lo).lerp(top, 0.5), v2(c, lo), z, w * 0.5, 0.06)
+                k.tn_member(v2(b, lo).lerp(top, 0.5), v2(c, lo), z, w * 0.5, 0.06)
+            }
+            if near {
+                k.tn_gusset(m, v2(a, lo), z + tn_inner_d(tn_inner_t(a)) * 0.5, w * 0.95)
+                k.tn_gusset(m, top, z + tn_spine_d(tn_spine_t(c)) * 0.5, w * 0.75)
+            }
+        }
+        k.tn_elbow(m, z, near)
+        if near {
+            k.use(m.cream, 0)
+            let line: Vec<V3> = []
+            for j in 40..ni - 8 { line.push(v3(inner[j].x, inner[j].y, z + tn_inner_d(f(j) / f(ni - 1)) * 0.5 - 0.005)) }
+            k.tn_beam(line, 0.05, 0.03, 0.03, 0.03, v3(0.0, 0.0, 1.0))
+        }
+    }
+    k.use(STEEL, TN_TEAL)
+    for i in 0..cnt - 1 {
+        let a = nodes[i]
+        let c = mix(a, nodes[i + 1], 0.5)
+        k.strut(v3(a, lo, TN_MR_Z - TN_MR_HALF), v3(a, lo, TN_MR_Z + TN_MR_HALF), 0.09, 0.09)
+        k.strut(v3(c, tn_mr_top(c), TN_MR_Z - TN_MR_HALF), v3(c, tn_mr_top(c), TN_MR_Z + TN_MR_HALF), 0.08, 0.08)
+    }
+    for q in tn_fan_out() {
+        k.strut(v3(q.x, q.y, TN_MR_Z - TN_MR_HALF), v3(q.x, q.y, TN_MR_Z + TN_MR_HALF), 0.08, 0.08)
+    }
+    k.use(STEEL, CHARCOAL)
+    k.box(TN_RUN_X0, TN_MR_RAIL - 0.19, TN_RUN_Z - 0.06, TN_RUN_X1, TN_MR_RAIL - 0.04, TN_RUN_Z + 0.04)
+    k.use(STEEL, SILVER)
+    k.box(TN_RUN_X0, TN_MR_RAIL - 0.04, TN_RUN_Z - 0.03, TN_RUN_X1, TN_MR_RAIL, TN_RUN_Z + 0.03)
+    k.tn_canopy(m)
+    k.tn_tip(m)
+}

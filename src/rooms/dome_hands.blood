@@ -1,0 +1,207 @@
+namespace town
+
+const DM_PLANT: u64 = 0
+const DM_REAP: u64 = 1
+const DM_PICK: u64 = 2
+const DM_POLE: u64 = 3
+const DM_CARRY: u64 = 9
+
+fn Kit.dm_actor(mut k: Kit, who: Who, r: DmRole, t: f32) {
+    let place = stand_at(r.at.x, r.at.y, r.at.z, r.turn)
+    match r.kind {
+        DM_PLANT => k.dm_planter(who, place, t, r)
+        DM_REAP => k.dm_reaper(who, place, t, r)
+        DM_PICK => k.dm_picker(who, place, t, r)
+        DM_POLE => k.dm_poler(who, place, t, r)
+        _ => k.dm_carrier(who, place, t, r)
+    }
+    k.folk = false
+    k.kind = 0
+}
+
+fn dm_stoop(t: f32, deep: f32) -> Pose {
+    Pose { hips: v3(0.0, -0.10 - 0.03 * deep, -0.10), hip_turn: v3(0.0, 0.55 + 0.1 * deep, 0.0), chest: v3(0.0, 0.45 + 0.1 * deep, 0.0), head: v3(0.0, -0.55, 0.0),
+        foot_l: v3(0.10, ANKLE, 0.06), foot_r: v3(-0.10, ANKLE, -0.12), knees: v3(0.2, 0.2, 1.0), beat: t * TAU, face: .Calm }
+}
+
+fn Kit.dm_handful(mut k: Kit, g: V3, way: V3, long: f32, ripe: bool) {
+    for i in 0..7 {
+        let a = (f(i) - 3.0) * 0.09
+        let w = way.add(v3(a, 0.0, a * 0.7)).norm()
+        k.dm_grass(g.go(w, -long * 0.35), w, long, 0.035, 0.12, if ripe { if i % 2 == 0 { DM_GRAIN } else { DM_GRAIN2 } } else { if i % 2 == 0 { DM_RICE } else { DM_RICE2 } })
+        if ripe && i % 2 == 0 { k.use(PETAL, DM_GRAIN); k.ball(g.go(w, long * 0.6).add(v3(0.0, -long * 0.1, 0.0)), v3(0.02, 0.045, 0.02), 6) }
+    }
+}
+
+fn Kit.dm_planter(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let g = heave(t * 2.0)
+    let sweep_ = 0.08 * sin(t * TAU)
+    let base = dm_stoop(t, g)
+    let q0 = stand_up(who.body, base)
+    let sh = q0.shoulder[1]
+    let sl = q0.shoulder[0]
+    let p = base.arms(
+        dm_to(sl.add(v3(0.04, -0.24, 0.10)), 1.0, v3(-0.3, -0.3, 0.9), 1),
+        dm_to(v3(sh.x - 0.02 + sweep_, mix(0.36, 0.17, g), sh.z + mix(0.10, 0.16, g)), -1.0, v3(0.0, -1.0, 0.3), 1))
+    let (q, back) = k.dm_posed(who, p, place)
+    let l = grip_at(q, 0)
+    let h = grip_at(q, 1)
+    k.dm_handful(l, v3(0.1, 0.8, 0.6).norm(), 0.36, false)
+    k.dm_handful(h, v3(0.0, 1.0, 0.15).norm(), 0.26, false)
+    k.at = back
+}
+
+fn Kit.dm_reaper(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let g = heave(t)
+    let base = dm_stoop(t, 0.6 * g)
+    let q0 = stand_up(who.body, base)
+    let sh = q0.shoulder[1]
+    let sl = q0.shoulder[0]
+    let p = Pose { face: .Glad, ..base.arms(
+        dm_to(v3(sl.x, mix(0.42, 0.30, g), sl.z + 0.14), 1.0, v3(-0.4, -0.5, 0.7), 1),
+        dm_to(v3(mix(sh.x - 0.16, sh.x + 0.08, g), mix(0.40, 0.26, g), sh.z + mix(0.08, 0.2, g)), -1.0, v3(0.5, -0.4, 0.8), 1)) }
+    let (q, back) = k.dm_posed(who, p, place)
+    let l = grip_at(q, 0)
+    let h = grip_at(q, 1)
+    k.dm_handful(l.add(v3(0.0, 0.05, 0.0)), v3(0.15, 1.0, 0.3).norm(), 0.5, true)
+    k.use(OAK, DM_TIMBER2)
+    k.rod(h.add(v3(0.0, 0.0, -0.05)), h.add(v3(0.02, -0.02, 0.10)), 0.014, 5)
+    k.use(STEEL, SILVER)
+    let o = h.add(v3(0.02, -0.02, 0.10))
+    k.tube([o.add(v3(0.09 - 0.09 * cos(f(i) / 8.0 * 3.4), 0.0, 0.09 * sin(f(i) / 8.0 * 3.4))) for i in 0..9], [0.016, 0.016, 0.015, 0.014, 0.013, 0.012, 0.01, 0.008, 0.003], 4)
+    k.at = back
+}
+
+fn Kit.dm_picker(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let s = TALL / who.body.tall
+    let up = between_(t, 0.05, 0.62, 0.2)
+    let y = r.far * s
+    let high_ = sat((y - 0.8) / 0.4)
+    let basket = v3(0.17, 0.50, 0.14)
+    let goal = v3(-0.14, y, 0.24)
+    let home = basket.add(v3(-0.06, 0.20, 0.04))
+    let p = Pose { chest: v3(-0.1 * up + 0.15 * (1.0 - up), mix(0.10, -0.08, high_ * up), 0.0), head: v3(0.2 * (1.0 - up), mix(0.18, mix(0.05, -0.28, high_), up), 0.0), face: if up > 0.5 { .Calm } else { .Glad }, ..planted(t).arms(
+        dm_to(basket.add(v3(0.06, 0.14, 0.0)), 1.0, v3(-0.2, -0.6, 0.7), 1),
+        reach(home.lerp(goal, up).add(v3(-0.05 * sin(PI * up), 0.0, 0.0)), v3(0.9, -0.7, 0.0), v3(0.1, mix(-0.3, 0.9, up), 0.5), v3(0.6, 0.0, 0.5), 1)) }
+    let (q, back) = k.dm_posed(who, p, place)
+    k.dm_hamper(basket.add(v3(0.03, -0.06, 0.0)), 0.13, 0.17, 0)
+    k.use(FABRIC, r.dye)
+    k.tube([basket.add(v3(0.08, 0.1, 0.0)), q.shoulder[1].add(v3(0.0, 0.03, 0.06)), q.shoulder[1].add(v3(0.0, 0.02, -0.06))], [0.014], 4)
+    if t > 0.3 && t < 0.85 { k.dm_mango(grip_at(q, 1).add(v3(0.0, 0.10, 0.03)), 0.17, 0.8, 0.2) }
+    k.at = back
+}
+
+fn dm_pole_tip(r: DmRole) -> V3 { v3(-0.05, r.far, r.high) }
+
+fn Kit.dm_poler(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let s = TALL / who.body.tall
+    let w = sin(t * TAU)
+    let tug = between_(t, 0.4, 0.7, 0.1)
+    let tip = dm_pole_tip(r).mul(s).add(v3(0.05 * w, -0.12 * tug, 0.04 * w))
+    let lo = v3(-0.10, 0.62, 0.16)
+    let e = tip.sub(lo).norm()
+    let p = Pose { chest: v3(0.0, -0.10, 0.0), head: v3(0.0, -0.32, 0.0), face: .Wow, ..planted(t).arms(
+        dm_to(lo.go(e, 0.36).add(v3(0.03, -0.03, -0.03)), 1.0, v3(-0.5, 0.5, 0.6), 1),
+        dm_to(lo.go(e, 0.08).add(v3(-0.02, -0.02, -0.04)), -1.0, v3(0.5, 0.3, 0.8), 1)) }
+    let (q, back) = k.dm_posed(who, p, place)
+    let a = grip_at(q, 1).lerp(lo.go(e, 0.08), 0.5)
+    let end = tip
+    let dir = end.sub(a).norm()
+    k.use(BAMBOO, DM_CANE)
+    k.tube([a.go(dir, -0.35), end], [0.03, 0.022], 6)
+    let c = end.add(v3(0.0, 0.02, 0.08))
+    k.use(STEEL, SILVER)
+    k.tube([c.add(v3(cos(f(i) / 12.0 * TAU) * 0.10, 0.0, sin(f(i) / 12.0 * TAU) * 0.10)) for i in 0..13], [0.01], 4)
+    for i in 0..4 { let o = c.add(v3((f(i) - 1.5) * 0.05, 0.0, 0.09)); k.rod(o, o.add(v3(0.0, 0.08, 0.02)), 0.007, 4) }
+    k.use(CANVAS, r.dye)
+    k.turned(c.x, c.y - 0.24, c.z, [v2(0.0, 0.0), v2(0.07, 0.04), v2(0.09, 0.14), v2(0.10, 0.24)], 10)
+    k.dm_mango(c.add(v3(0.0, 0.10, 0.0)), 0.16, 0.9, 0.3)
+    k.at = back
+}
+
+fn Kit.dm_carrier(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let w = sin(t * TAU)
+    let y = 0.60 + 0.008 * w
+    let p = Pose { chest: v3(0.0, -0.07, 0.0), head: v3(0.2 * w, 0.05, 0.0), face: .Glad, ..planted(t).arms(
+        arm_so(0.19, y + 0.06, 0.20, v3(-0.1, 0.0, 0.95), v3(-0.35, 0.9, 0.0), 2),
+        arm_so(-0.19, y + 0.06, 0.20, v3(0.1, 0.0, 0.95), v3(0.35, 0.9, 0.0), 2)) }
+    let (_, back) = k.dm_posed(who, p, place)
+    k.dm_crate(v3(0.0, y, 0.30), 0.38, 0.0, r.what, r.dye)
+    k.at = back
+}
+
+fn Kit.dm_crate(mut k: Kit, p: V3, w: f32, turn: f32, kind: u64, paint: u32) {
+    let b = k.put(stand_at(p.x, p.y, p.z, turn))
+    let a = w * 0.5
+    let c = w * 0.34
+    let h = w * 0.5
+    k.use(if paint == 0 { OAK } else { PAINTED }, if paint == 0 { DM_TIMBER } else { paint })
+    for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] { k.block(sx * (a - 0.015), 0.0, sz * (c - 0.015), 0.03, h, 0.03) } }
+    for i in 0..3 {
+        let y = h * (0.04 + 0.34 * f(i))
+        let t = h * 0.26
+        k.box(-a, y, c - 0.015, a, y + t, c + 0.005)
+        k.box(-a, y, -c - 0.005, a, y + t, -c + 0.015)
+        for sx in [-1.0f32, 1.0] { k.box(sx * a - 0.01, y, -c, sx * a + 0.01, y + t, c) }
+    }
+    k.use(OAK, DM_TIMBER3)
+    k.box(-a + 0.01, 0.0, -c + 0.01, a - 0.01, if kind == 5 { 0.03 } else { h * 0.8 }, c - 0.01)
+    k.dm_fill(v3(0.0, h * 0.86, 0.0), a - 0.03, c - 0.03, kind, (abs(p.x * 37.0 + p.y * 11.0) + 3.0).to_u32())
+    k.at = b
+}
+
+fn Kit.dm_hamper(mut k: Kit, p: V3, r: f32, h: f32, kind: u64) {
+    k.use(WICKER, 0)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(r * 0.72, 0.0), v2(r * 0.92, h * 0.5), v2(r, h)], 16)
+    k.use(OAK, DM_TIMBER2)
+    k.tube([v3(p.x + cos(f(i) / 16.0 * TAU) * r, p.y + h, p.z + sin(f(i) / 16.0 * TAU) * r) for i in 0..17], [0.016], 5)
+    k.dm_fill(p.add(v3(0.0, h, 0.0)), r * 0.72, r * 0.72, kind, (abs(p.x * 53.0) + 7.0).to_u32())
+}
+
+fn Kit.dm_fill(mut k: Kit, c: V3, a: f32, e: f32, kind: u64, seed: u32) {
+    if kind > 0 { return }
+    let d = dice(seed)
+    let r: f32 = 0.048
+    let nx = umax((a * 2.0 / (r * 1.9)).to_u64(), 1)
+    let nz = umax((e * 2.0 / (r * 1.9)).to_u64(), 1)
+    for i in 0..nx { for j in 0..nz {
+        let u = (f(i) + 0.5) / f(nx) * 2.0 - 1.0
+        let v = (f(j) + 0.5) / f(nz) * 2.0 - 1.0
+        let q = c.add(v3(u * a, 0.04 * (1.0 - u * u) + d.sway(0.01), v * e))
+        k.use(PETAL, d.pick([DM_MANGO, DM_MANGO2, DM_MANGO, DM_MANGO3, DM_UNRIPE]))
+        k.ball(q, v3(r * 1.25, r * 0.9, r), 8)
+    } }
+}
+
+fn dm_wader_of(n: u32, shirt: u32) -> (Body, Wear) {
+    let p = grower(n)
+    (p.0, Wear { under: shirt, vest: 0, legs: INDIGO, band: shirt, apron: 0, boots: false, shoes: p.1.skin, hat: .Straw, hat_dye: SAND, ..p.1 })
+}
+
+fn dm_roles() -> Vec<DmRole> {
+    [
+        dm_role(DM_PLANT, dm_planter_at(), -1.15),
+        dm_role(DM_REAP, dm_reaper_at(), 1.15),
+        dm_role(DM_PLANT, dm_wader_at(), -1.2),
+        DmRole { kind: DM_PICK, at: DM_PICKER, turn: DM_PICK_TURN, far: 1.45, dye: DM_RUST },
+        dm_pole_role(),
+        DmRole { kind: DM_CARRY, at: DM_CARRIER, turn: -0.6, dye: 0, what: 0 },
+    ]
+}
+
+fn dm_cast(i: u64) -> (Body, Wear) {
+    match i {
+        0 => dm_wader_of(3, DM_SALMON)
+        1 => dm_wader_of(4, DM_IVORY)
+        2 => dm_wader_of(7, DM_GOLD)
+        3 => dm_hand_of(2, DM_RUST, INDIGO, .Straw)
+        4 => dm_hand_of(5, DM_GOLD, DM_TEAL, .Kerchief)
+        _ => dm_hand_of(8, DM_IVORY, DENIM, .Straw)
+    }
+}
+
+fn Stage.dm_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let roles = dm_roles()
+    for i in 0..roles.len() { let _ = s.dress(dm_cast(i)) }
+    s.dm_cast_in(roles)
+}

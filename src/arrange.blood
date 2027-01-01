@@ -1,0 +1,100 @@
+namespace town
+
+@derive(Copy)
+pub struct Since { pub tris: u64 = 0, pub marks: u64 = 0, pub dots: u64 = 0, pub lamps: u64 = 0, pub movers: u64 = 0, pub trails: u64 = 0 }
+
+pub fn Kit.since(k: Kit) -> Since {
+    Since { tris: k.tris.len(), marks: k.marks.len(), dots: k.dots.len(), lamps: k.lamps.len(), movers: k.movers.len(), trails: k.trails.len() }
+}
+
+pub fn Kit.tag(mut k: Kit, from: Since, tag: u8) {
+    for i in from.tris..k.tris.len() { k.tris[i].tag = tag }
+}
+
+fn Tri.middle(t: Tri) -> V3 { t.a.add(t.b).add(t.c).mul(0.3333333) }
+
+fn Mover.moved(m: Mover, by: V3) -> Mover {
+    if m.kind == Motion.Flag || m.kind == Motion.Smoke || m.kind == Motion.Spin { Mover { at: shift(by.x, by.y, by.z).then(m.at), ..m } } else { Mover { a: m.a.add(by), ..m } }
+}
+
+pub fn Kit.shift_since(mut k: Kit, from: Since, by: V3) {
+    for i in from.tris..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { a: t.a.add(by), b: t.b.add(by), c: t.c.add(by), ..t } }
+    for i in from.dots..k.dots.len() { k.dots[i] = k.dots[i].add(by) }
+    for i in from.lamps..k.lamps.len() { k.lamps[i].p = k.lamps[i].p.add(by) }
+    for i in from.trails..k.trails.len() { k.trails[i] = k.trails[i].add(by) }
+    for i in from.movers..k.movers.len() { k.movers[i] = k.movers[i].moved(by) }
+}
+
+pub fn Front.moved(o: Front, by: V3) -> Front {
+    Front { x0: o.x0 + by.x, x1: o.x1 + by.x, y0: o.y0 + by.y, y1: o.y1 + by.y, eye: o.eye.add(by), eave: if o.eave < 999.0 { o.eave + by.y } else { o.eave }, ..o }
+}
+
+fn Actor.settled(move a: Actor) -> Actor {
+    if a.by.len() == 0.0 { return a }
+    let by = a.by
+    for i in 0..a.track.len() { a.track[i].at = a.track[i].at.add(by) }
+    if a.fixed {
+        for i in 0..a.shots.len() {
+            a.shots[i].at = a.shots[i].at.add(by)
+            if a.shots[i].part == 1 { a.shots[i].by = by }
+        }
+    }
+    a.by = V3 {}
+    a
+}
+
+fn Room.admits(r: Room, fr: Frame, p: V3) -> bool {
+    let q = fr.flat(p).0
+    if q.x < -r.left || q.x > r.right || q.y < -r.bottom || q.y > r.top { return false }
+    r.shape.holds(q)
+}
+
+fn admitted(name: str, r: Room, move s: Stage) -> Stage needs { std.tasks.Tasks } {
+    let all: Vec<Actor> = [a.clone().settled() for a in s.actors]
+    s.actors = all
+    if !r.shape.on { return s }
+    let fr = r.frame(DOTS)
+    let who: Vec<u64> = [i for i in 0..s.actors.len()]
+    let stay = std.tasks.par_map_dynamic(who, 4, { i =>
+        let a = s.actors[i]
+        if a.track.len() == 0 || a.shots.len() == 0 { return false }
+        if a.fixed {
+            let shot = a.shots[a.track[a.track.len() / 3].cel.to_u64()]
+            let k = Kit.new(17)
+            build_shot(s, name, shot, mut k)
+            if k.tris.len() == 0 && k.dots.len() == 0 { return false }
+            let sum = V3 {}
+            let n: f32 = 0.0
+            let hop = umax(k.tris.len() / 400, 1)
+            let j: u64 = 0
+            while j < k.tris.len() { sum = sum.add(k.tris[j].middle()); n += 1.0; j += hop }
+            if n == 0.0 { for p in k.dots { sum = sum.add(p); n += 1.0 } }
+            let c = sum.mul(1.0 / n)
+            return r.admits(fr, if shot.part == 0 { v3(shot.at.x, c.y, shot.at.z) } else { c })
+        }
+        let inside: u64 = 0
+        let tried: u64 = 0
+        let hop = umax(a.track.len() / 24, 1)
+        let j: u64 = 0
+        while j < a.track.len() {
+            tried += 1
+            if r.admits(fr, a.track[j].at.add(v3(0.0, if a.airy { 0.0 } else { 0.8 }, 0.0))) { inside += 1 }
+            j += hop
+        }
+        if a.mote { inside * 2 >= tried } else { inside * 10 >= tried * 9 }
+    })
+    let kept: Vec<Actor> = []
+    for i in 0..s.actors.len() { if stay[i] { kept.push(s.actors[i].clone()) } }
+    s.actors = kept
+    s
+}
+
+pub fn Kit.footing(mut k: Kit, x0: f32, x1: f32, y: f32, front: f32, back: f32, look_: u32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    let from = k.since()
+    k.use(look_, dye_)
+    k.sheet(24, 12, { u, v => v3(mix(x0, x1, u), y, mix(front, -back, v)) })
+    k.tag(from, MELTS)
+    k.use(look, dye)
+}

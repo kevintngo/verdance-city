@@ -42,24 +42,6 @@ pub fn Kit.heap(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, r: f32, 
     k.dye = dye
 }
 
-pub fn Kit.fruit_tray(mut k: Kit, x: f32, y: f32, z: f32, w: f32, d: f32, tip: f32, r: f32, colors: [u32], seed: u32) {
-    let look = k.look
-    let dye = k.dye
-    let back = k.put(shift(x, y, z).then(turn_x(tip)))
-    k.look = WOOD
-    k.dye = CLAY
-    let a = w * 0.5
-    let b = d * 0.5
-    k.box(-a, 0.0, -b, a, 0.03, b)
-    k.box(-a, 0.0, b - 0.02, a, 0.11, b + 0.01)
-    k.box(-a, 0.0, -b - 0.01, a, 0.11, -b + 0.02)
-    for s in [-a, a - 0.02] { k.box(s, 0.0, -b, s + 0.02, 0.11, b) }
-    k.heap(-a + 0.03, -b + 0.03, a - 0.03, b - 0.03, 0.04, r, 0.05, colors, seed)
-    k.at = back
-    k.look = look
-    k.dye = dye
-}
-
 pub fn Kit.loaf(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32, kind: u64) {
     let look = k.look
     let dye = k.dye

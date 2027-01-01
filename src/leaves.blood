@@ -18,12 +18,9 @@ pub struct Leaf {
     pub y: f32
     pub w: u64
     pub h: u64
-    pub foot: f32
-    pub street: bool
     pub grown: f32 = 1.0
     pub inked: f32 = 1.0
     pub peopled: f32 = 1.0
-    skirt: Vec<f32>
     lines: Vec<u8> = []
     rinses: Vec<Rinse> = []
     folk: Vec<u8> = []
@@ -58,25 +55,21 @@ pub fn open_leaves(folder: str) -> Leaves needs { std.sys.Fs } fails { std.sys.I
         let bits = [w.clone() for w in line.split("'")]
         let parts = [w.clone() for w in bits[2].split(": ")]
         let n: Vec<f32> = []
-        for p in parts { for w in p.split(",") { n.push(std.num.parse_f32(w) ?? 0.0); break } }
-        let street = parts.len() < 6
-        let sky = if street { 0.0 } else { n[5] }
-        let skirt: Vec<f32> = []
-        if !street { for w in parts[6].split(",") { let q = std.num.parse_f32(if w.starts_with("[") { w[1..w.len()] } else { w }) catch { _ => continue }; skirt.push(q) } }
-        all.list.push(Leaf { name: bits[1].clone(), x: n[1], y: n[2] - sky, w: n[3].to_u64(), h: (n[4] + sky).to_u64(), foot: n[2], street, skirt })
+        for p in parts { for w in p.split(" ") { n.push(std.num.parse_f32(w.replace(",", "")) ?? 0.0); break } }
+        all.list.push(Leaf { name: bits[1].clone(), x: n[1], y: n[2], w: n[3].to_u64(), h: n[4].to_u64() })
     }
     all
 }
 
-pub fn Leaves.need(mut t: Leaves, x0: f32, x1: f32) needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn Leaves.need(mut t: Leaves, box_: [f32; 4]) needs { std.sys.Fs } fails { std.sys.IoError } {
     for i in 0..t.list.len() {
-        let near = t.list[i].x < x1 && t.list[i].x + f(t.list[i].w) > x0
+        let near = t.list[i].x < box_[2] && t.list[i].x + f(t.list[i].w) > box_[0] && t.list[i].y < box_[3] && t.list[i].y + f(t.list[i].h) > box_[1]
         if !near {
             if t.list[i].lines.len() + t.list[i].folk.len() > 0 { t.list[i].shut() }
             continue
         }
         let name = t.list[i].name
-        if !t.list[i].street && t.list[i].lines.len() == 0 {
+        if t.list[i].lines.len() == 0 {
             let none: Vec<u8> = []
             let b = std.sys.Fs.read("${t.folder}/$name.js") ?? none
             if b.len() > 0 { t.list[i].open_sheet(b) }
@@ -218,7 +211,6 @@ struct Sticker { x: f32, y: f32, w: u64, h: u64, d: Vec<u8> }
 pub fn Leaves.people(t: Leaves, mut out: Vec<u8>, v: View, near: f32, beat: u64) needs { std.tasks.Tasks } {
     let parts: Vec<Part> = []
     let some = sat((near - MOTE_FAR) / (MOTE_NEAR - MOTE_FAR))
-    let street: Vec<(u64, Turn)> = []
     for i in 0..t.list.len() {
         let r = t.list[i]
         let here: Vec<(Turn, f32)> = []
@@ -230,19 +222,13 @@ pub fn Leaves.people(t: Leaves, mut out: Vec<u8>, v: View, near: f32, beat: u64)
             let late = f(j) * 0.618
             let come = if r.peopled >= 1.0 { 1.0 } else { sat(r.peopled * 2.5 - 1.5 * (late - std.f32.floor(late))) }
             if come <= 0.0 { continue }
-            if r.street { street.push((i, b)) } else { here.push((b, come * if p.mote { some } else { 1.0 })) }
+            here.push((b, come * if p.mote { some } else { 1.0 }))
         }
         here.sort_by { a, b => b.0.deep.cmp(a.0.deep) }
         for (b, seen) in here { r.add(i, b, true, seen, v, mut parts) }
         for (b, seen) in here { r.add(i, b, false, seen, v, mut parts) }
     }
-    street.sort_by { a, b => b.1.deep.cmp(a.1.deep) }
-    let open = parts.len()
-    for (i, b) in street { t.list[i].add(i, b, true, t.list[i].peopled, v, mut parts) }
-    let shades = parts.len()
-    for (i, b) in street { t.list[i].add(i, b, false, t.list[i].peopled, v, mut parts) }
     let done = std.tasks.par_map_dynamic(parts, 1, { p => t.list[p.leaf].paint(p, v) })
-    let line = t.street_line(v)
     for i in 0..done.len() {
         let s = done[i]
         for y in 0..s.h {
@@ -253,7 +239,6 @@ pub fn Leaves.people(t: Leaves, mut out: Vec<u8>, v: View, near: f32, beat: u64)
                 let a = s.d[(y * s.w + x) * 4 + 3]
                 let px = s.x + f(x)
                 if a == 0 || px < 0.0 || px >= f(v.w) { continue }
-                if i >= open && i < shades && py < line[px.to_u64()] { continue }
                 let k = f(a.to_u64()) / 255.0
                 let at = (row + px.to_u64()) * 3
                 for c in 0..3 { out[at + c] = (f(out[at + c].to_u64()) * (1.0 - k) + f(s.d[(y * s.w + x) * 4 + c].to_u64()) * k + 0.5).to_u8() }
@@ -262,28 +247,13 @@ pub fn Leaves.people(t: Leaves, mut out: Vec<u8>, v: View, near: f32, beat: u64)
     }
 }
 
-fn Leaves.street_line(t: Leaves, v: View) -> Vec<f32> {
-    let out = Vec.filled<f32>(v.w, 1.0e9)
-    for r in t.list {
-        if r.skirt.len() < 2 { continue }
-        let i: u64 = 0
-        for q in 0..v.w {
-            let x = v.x + (f(q) + 0.5) / v.zoom - r.x
-            if x < 0.0 || x >= f(r.w) { continue }
-            while i + 2 < r.skirt.len() && r.skirt[i + 2] <= x { i += 2 }
-            out[q] = (r.foot + r.skirt[i + 1] - v.y) * v.zoom
-        }
-    }
-    out
-}
-
 fn Leaf.add(r: Leaf, i: u64, b: Turn, shade: bool, seen: f32, v: View, mut parts: Vec<Part>) {
     let c = r.slips[b.slip]
     if shade { if c.shade == 0 { return }; c = r.slips[c.shade - 1] }
     if c.w == 0 || ((if shade { b.hid >> 2 } else { b.hid }) & 3) == 2 { return }
     let k = DOTS * b.far / c.ppm
     let x = (r.x + b.x + c.ox * k - v.x) * v.zoom
-    let y = (r.foot + b.y + c.oy * k - v.y) * v.zoom
+    let y = (r.y + b.y + c.oy * k - v.y) * v.zoom
     if x > f(v.w) || y > f(v.h) || x + f(c.w) * k * v.zoom < 0.0 || y + f(c.h) * k * v.zoom < 0.0 { return }
     parts.push(Part { leaf: i, turn: b, slip: c, shade, seen })
 }
@@ -294,7 +264,7 @@ fn Leaf.paint(r: Leaf, p: Part, v: View) -> Sticker {
     let k = DOTS * b.far / c.ppm
     let s = k * v.zoom
     let x = (r.x + b.x + c.ox * k - v.x) * v.zoom
-    let y = (r.foot + b.y + c.oy * k - v.y) * v.zoom
+    let y = (r.y + b.y + c.oy * k - v.y) * v.zoom
     let fx = x - std.f32.floor(x)
     let fy = y - std.f32.floor(y)
     let w = (f(c.w) * s + fx).to_u64() + 1
@@ -319,13 +289,30 @@ fn Leaf.paint(r: Leaf, p: Part, v: View) -> Sticker {
 
 pub fn Leaves.aim(t: Leaves, name: str, x: f32, y: f32, wide: f32, w: u64, h: u64) -> View {
     let zoom = f(w) / (wide * DOTS)
-    let mid = if name == "town" { 0.0 } else { stands(name) }
-    View { x: (mid + x - wide * 0.5) * DOTS, y: (-y) * DOTS - f(h) * 0.5 / zoom, w, h, zoom }
+    let o = origin_of(name)
+    View { x: (o.x + x - wide * 0.5) * DOTS, y: -(o.y + y) * DOTS - f(h) * 0.5 / zoom, w, h, zoom }
 }
 
 pub fn Leaves.look(mut t: Leaves, v: View, beat: u64) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
-    t.need(v.x, v.x + f(v.w) / v.zoom)?
+    t.need([v.x, v.y, v.x + f(v.w) / v.zoom, v.y + f(v.h) / v.zoom])?
     let out = t.sheet(v, (beat / 2 % 3).to_u32())
     t.people(mut out, v, v.zoom, beat)
     out
+}
+
+pub fn Leaves.span_over(t: Leaves, name: str) -> [f32; 4] {
+    let b: [f32; 4] = [1.0e9, 1.0e9, -1.0e9, -1.0e9]
+    for r in t.list {
+        if name != "town" && r.name != name { continue }
+        b = [min(b[0], r.x), min(b[1], r.y), max(b[2], r.x + f(r.w)), max(b[3], r.y + f(r.h))]
+    }
+    b
+}
+
+pub fn Leaves.fitted(t: Leaves, name: str, long: u64, margin: f32) -> View {
+    let b = t.span_over(name)
+    let w = (b[2] - b[0]) * (1.0 + margin)
+    let h = (b[3] - b[1]) * (1.0 + margin)
+    let zoom = f(long) / max(w, h)
+    View { x: (b[0] + b[2] - w) * 0.5, y: (b[1] + b[3] - h) * 0.5, w: (w * zoom).to_u64(), h: (h * zoom).to_u64(), zoom }
 }

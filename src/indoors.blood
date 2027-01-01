@@ -97,8 +97,8 @@ pub fn indoors(name: str, move room: Room, dim: f32) -> Chart needs { std.tasks.
     room.looks.push(Look { pale: 0.0, lined: false })
     let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
     let spots = look_once(scene.all, scene.tris, room.looks, fr)
-    join_chart(mut spots, room.looks, fr)
-    verge_chart(mut spots, fr)
+    let veil = veil_of(room.shape, spots, room.looks, fr)
+    veil.cut(mut spots, fr)
     let top: u32 = 0
     for t in scene.tris { if t.part > top { top = t.part } }
     let unlit: Vec<u32> = Vec.filled<u32>(top.to_u64() + 1, 0)
@@ -114,17 +114,11 @@ pub fn indoors(name: str, move room: Room, dim: f32) -> Chart needs { std.tasks.
     let ghosts = guest(room.ghosts)
     let glows = light_all(scene, ghosts, fr, spots, 48)
     let lit = Vec.filled<V3>(fr.w * fr.h, V3 {})
-    let open_west = name == end_name(false)
-    let open_east = name == end_name(true)
     for i in 0..lit.len() {
         let c = if spots[i].look == SHADE { v3(glows[i].plain.x, glows[i].plain.y * 0.86, glows[i].plain.z * 0.60) } else { glows[i].plain }
         if spots[i].deep < 0.0 || spots[i].look == dark { continue }
         let low = room.looks[spots[i].look.to_u64()].glow > 0.0 && c.x < c.z * 1.12
-        let col = i % fr.w
-        let edge = f(umin(if open_west { fr.w } else { col }, if open_east { fr.w } else { fr.w - 1 - col })) / dim
-        let high = (fr.cy - f(i / fr.w)) / dim
-        let fade = if high < 0.02 && high > -1.25 { 2.4 } else { 0.5 }
-        lit[i] = v3(min(c.x, 2.0), min(c.y, 2.0), min(c.z, 2.0)).mul((if low { 0.34 } else { 1.0 }) * step(0.0, fade, edge))
+        lit[i] = v3(min(c.x, 2.0), min(c.y, 2.0), min(c.z, 2.0)).mul(if low { 0.34 } else { 1.0 })
     }
     lit = soothe(spots, lit, fr.w, fr.h, 1)
     lit = soothe(spots, lit, fr.w, fr.h, 2)
@@ -132,7 +126,12 @@ pub fn indoors(name: str, move room: Room, dim: f32) -> Chart needs { std.tasks.
     let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
     for i in 0..lit.len() {
         let q = [lit[i].x, lit[i].y, lit[i].z]
-        for k in 0..3 { out[i * 4 + k] = if spots[i].deep < 0.0 { 0 } else { ((0.1 + 0.9 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))) * 255.0 + 0.5).to_u8() } }
+        let k0 = veil.kept(i % fr.w, i / fr.w)
+        for k in 0..3 {
+            let full = 0.2 + 0.8 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))
+            let v = if spots[i].deep < 0.0 { 0.0 } else if k0 < 0.97 { 0.2 * k0 } else { full }
+            out[i * 4 + k] = (v * 255.0 + 0.5).to_u8()
+        }
     }
     Chart { w: fr.w, h: fr.h, px: out }
 }

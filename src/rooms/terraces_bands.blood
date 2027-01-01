@@ -1,0 +1,128 @@
+namespace town
+
+@derive(Copy)
+struct TrBand { x0: f32, x1: f32, y: f32, z: f32, deep: f32 = 1.5, tilt: f32 = 0.3, drift: f32 = 0.0, wave: f32 = 0.18, nose: f32 = 0.9, tail: f32 = 0.0, seed: f32 = 0.0, climb: f32 = 0.0 }
+
+const TR_BANDS: u64 = 6
+
+const TR_YARD: u64 = 2
+
+fn tr_band_at(x0: f32, x1: f32, seen: f32, z: f32, seed: f32) -> TrBand { TrBand { x0, x1, y: seen + 0.25 * z, z, seed } }
+
+fn tr_band(i: u64) -> TrBand {
+    match i {
+        0 => TrBand { x0: -8.9, x1: 2.9, y: 0.62, z: 1.7, deep: 2.0, tail: 1.2, nose: 1.6, tilt: 0.30, wave: 0.3, seed: 1.0 }
+        1 => TrBand { x0: -8.0, x1: 1.5, y: 1.68, z: 0.4, deep: 2.0, tail: 1.0, nose: 1.2, tilt: 0.30, wave: 0.16, seed: 2.0 }
+        2 => TrBand { x0: -6.5, x1: 1.3, y: TR_F1, z: -0.9, deep: 2.6, tilt: 0.0, wave: 0.0, nose: 1.0, seed: 4.0 }
+        3 => TrBand { deep: 2.1, tilt: 0.36, drift: 0.05, nose: 1.1, ..tr_band_at(-4.8, 1.3, 4.55, -3.3, 5.0) }
+        4 => TrBand { deep: 2.1, tilt: 0.36, drift: 0.05, nose: 1.1, ..tr_band_at(-3.0, 3.4, 6.05, -4.8, 6.0) }
+        _ => TrBand { deep: 2.0, tilt: 0.36, drift: 0.04, nose: 1.1, ..tr_band_at(-1.5, 3.4, 7.55, -6.3, 7.0) }
+    }
+}
+
+fn tr_ease_in(d: f32, r: f32) -> f32 {
+    if r <= 0.0 { return 1.0 }
+    let q = sat(d / r)
+    sqrt(1.0 - (1.0 - q) * (1.0 - q))
+}
+
+fn TrBand.spine(t: TrBand, x: f32) -> f32 { t.z - t.drift * (x - t.x0) + t.wave * sin(x * 0.55 + t.seed * 2.1) + t.wave * 0.4 * sin(x * 1.6 + t.seed) }
+fn TrBand.edge(t: TrBand, x: f32) -> f32 {
+    t.spine(x) - 0.9 * (1.0 - tr_ease_in(x - t.x0, t.nose)) - 1.6 * (1.0 - tr_ease_in(t.x1 - x, t.tail))
+}
+fn TrBand.top(t: TrBand, x: f32, z: f32) -> f32 { t.y + (t.spine(x) - z) * t.tilt + t.climb * (x - t.x0) }
+fn TrBand.on(t: TrBand, x: f32, z: f32) -> V3 { v3(x, t.top(x, z), z) }
+fn TrBand.at(t: TrBand, x: f32, back: f32) -> V3 { t.on(x, t.edge(x) - back) }
+
+fn tr_rear(i: u64, x: f32) -> f32 {
+    let t = tr_band(i)
+    let own = t.spine(x) - t.deep * mix(0.75, 1.0, tr_ease_in(x - t.x0, 1.5))
+    let r = own
+    if i + 1 < TR_BANDS {
+        let o = tr_band(i + 1)
+        let w = step(o.x0 - 1.2, o.x0 + 0.6, x) * step(o.x1 + 0.5, o.x1 - 0.3, x)
+        r = mix(own, min(own, o.spine(max(x, o.x0)) - 0.5), w)
+    }
+    min(r, t.edge(x) - 0.05)
+}
+
+fn tr_built(x: f32, z: f32, pad: f32, y: f32) -> bool {
+    if y < TR_F1 - 0.05 && x > TR_B0.x - pad && z < -0.85 + pad { return true }
+    if y < TR_F1 - 0.05 && x > TR_B1.x - pad && z < 0.15 + pad { return true }
+    if x > TR_B1.x - pad && z < 0.3 + pad && z > TR_BACK - pad { return true }
+    x > TR_B2.x - pad && z > -10.0
+}
+
+fn tr_covered(i: u64, x: f32, z: f32, pad: f32) -> bool {
+    for j in i + 1..TR_BANDS {
+        let o = tr_band(j)
+        if x > o.x0 - pad && x < o.x1 + pad && z < o.edge(clamp_(x, o.x0, o.x1)) + pad { return true }
+    }
+    false
+}
+
+fn tr_clear(i: u64, x: f32, z: f32, pad: f32) -> bool {
+    let t = tr_band(i)
+    if x < t.x0 + pad || x > t.x1 - pad || z > t.edge(x) - pad || z < tr_rear(i, x) + pad { return false }
+    !tr_covered(i, x, z, pad) && !tr_built(x, z, pad, t.top(x, z)) && !tr_kept(i, x, t.edge(x) - z)
+}
+
+fn tr_reach(i: u64, x: f32, b0: f32) -> f32 {
+    let t = tr_band(i)
+    let d = b0
+    while d < b0 + 5.0 && tr_clear(i, x, t.edge(x) - d, 0.05) { d += 0.1 }
+    d
+}
+
+fn Kit.tr_build_band(mut k: Kit, m: TrLooks, i: u64) {
+    let t = tr_band(i)
+    let n = umax(((t.x1 - t.x0) * 8.0).to_u64(), 12)
+    let low = max(t.y - 2.2, -0.1)
+    let wall = m.drystone
+    let xs: Vec<f32> = [mix(t.x0, t.x1, f(j) / f(n)) for j in 0..n + 1]
+    let rear: Vec<f32> = [tr_rear(i, x) for x in xs]
+    k.skin(n, 3, { u, v => (wall, 0u32) }, { u, v => v2(mix(t.x0, t.x1, u) + t.seed * 3.0, mix(low, t.y, v)) }, { u, v =>
+        let x = mix(t.x0, t.x1, u)
+        let z = t.edge(x)
+        v3(x, mix(low, t.top(x, z) - 0.05, v), z + 0.18 * (1.0 - v) + 0.025 * noise2(x * 3.0, v * 4.0 + t.seed, 21))
+    })
+    k.use(wall, 0)
+    k.sheet(n, 1, { u, v => let j = umin((u * f(n) + 0.5).to_u64(), n); v3(xs[j], mix(low, t.top(xs[j], rear[j]), v), rear[j]) })
+    for j in [0u64, n] {
+        let x = xs[j]
+        let a = t.edge(x)
+        k.flat([v3(x, low, a), v3(x, low, rear[j]), v3(x, t.top(x, rear[j]), rear[j]), v3(x, t.top(x, a), a)])
+    }
+    k.use(m.rock, TR_WALL2)
+    let lip: Vec<V3> = [t.at(clamp_(x, t.x0 + 0.02, t.x1 - 0.02), 0.06).add(v3(0.0, -0.06, 0.0)) for x in xs]
+    k.sweep(lip, [v2(-0.10, -0.08), v2(-0.11, 0.04), v2(-0.07, 0.09), v2(0.12, 0.09), v2(0.14, 0.0)], v3(0.0, 1.0, 0.0), false)
+    k.use(m.sward, TR_MOSSY)
+    k.sheet(n, 4, { u, v =>
+        let j = umin((u * f(n) + 0.5).to_u64(), n)
+        t.on(xs[j], mix(t.edge(xs[j]) - 0.03, rear[j], v))
+    })
+}
+
+fn Kit.tr_plot(mut k: Kit, m: TrLooks, i: u64, x0: f32, x1: f32, b0: f32, rows: u64, gap: f32, kind: u64, s: f32) {
+    let t = tr_band(i)
+    let n = umax(((x1 - x0) * 5.0).to_u64(), 4)
+    let deep = gap * f(rows)
+    let lims: Vec<f32> = [max(tr_reach(i, mix(x0, x1, f(j) / f(n)), b0) - 0.08, b0 + 0.02) for j in 0..n + 1]
+    k.use(m.loam, 0)
+    k.sheet(n, 3, { u, v =>
+        let x = mix(x0, x1, u)
+        let pinch = 0.3 * (1.0 - min(tr_ease_in(x - x0, 0.3), tr_ease_in(x1 - x, 0.3)))
+        let lim = lims[umin((u * f(n) + 0.5).to_u64(), n)]
+        let b = min(b0 + mix(pinch * deep * 0.5, deep - pinch * deep * 0.5, v), lim)
+        t.at(x, b).add(v3(0.0, 0.03 + 0.03 * sin(v * PI), 0.0))
+    })
+    let step_ = tr_crop_gap(kind) * s * 0.85
+    for r in 0..rows {
+        let x = x0 + step_ * (0.5 + 0.4 * f(r % 2))
+        while x < x1 - step_ * 0.3 {
+            let p = t.at(x + k.dice.sway(0.04), b0 + gap * (f(r) + 0.5) + k.dice.sway(0.04))
+            if tr_clear(i, p.x, p.z, 0.14) { k.tr_crop(p.add(v3(0.0, 0.04, 0.0)), s * k.dice.span(0.88, 1.12), kind) }
+            x += step_
+        }
+    }
+}

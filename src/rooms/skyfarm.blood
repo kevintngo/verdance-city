@@ -1,142 +1,65 @@
 namespace town
 
-const SF_F0: f32 = 0.20
+const SF_F0: f32 = 0.30
 const SF_C0: f32 = 3.00
 const SF_F1: f32 = 3.36
-const SF_C1: f32 = 6.10
-const SF_F2: f32 = 6.46
-const SF_C2: f32 = 9.26
+const SF_C1: f32 = 6.30
+const SF_F2: f32 = 6.66
+const SF_C2: f32 = 9.30
 const SF_DEEP: f32 = 3.4
 
-const SF_L0: f32 = -5.25
-const SF_MID0: f32 = -0.75
-const SF_L1: f32 = -3.70
-const SF_L2: f32 = -3.95
-const SF_R: f32 = 3.70
+const SF_IN: f32 = 2.95
+const SF_OUT: f32 = 3.35
 
-const SF_DECK: f32 = 10.05
-const SF_DL: f32 = -5.86
-const SF_DR: f32 = 5.86
-const SF_BACK: f32 = -7.6
-
-const SF_HX: f32 = 4.95
-const SF_HZ: f32 = -0.72
-const SF_HTOP: f32 = 12.45
-
-const SF_SOLAR: u32 = 152
-const SF_BARN: u32 = 153
-const SF_SILO: u32 = 154
-const SF_TILE: u32 = 155
-const SF_WATER: u32 = 156
-const SF_TURF: u32 = 157
-const SF_GROW: u32 = 158
-const SF_DARK: u32 = 159
-const SF_PATH: u32 = 160
-const SF_FURROW: u32 = 161
-const SF_ALLOY: u32 = 162
-const SF_HAY: u32 = 163
-const SF_WHEAT: u32 = 164
-const SF_CONC: u32 = 165
-const SF_EARTH: u32 = 166
-const SF_TRIMBLACK: u32 = 167
-const SF_TRIM: u32 = 168
-const SF_CHECK: u32 = 169
-const SF_SCREED: u32 = 170
-const SF_QUARRY: u32 = 171
-const SF_PLANK: u32 = 172
-const SF_CEIL: u32 = 173
-const SF_TREAD: u32 = 174
-const SF_TAR: u32 = 175
-const SF_RED: u32 = 176
-const SF_RED_UP: u32 = 177
-const SF_BLUE: u32 = 178
-const SF_WHITEWOOD: u32 = 179
-const SF_BODY: u32 = 180
-const SF_PAINT2: u32 = 181
-const SF_GLASS: u32 = 182
-const SF_RUSTY: u32 = 183
-
-fn Kit.sf_looks(mut k: Kit) {
-    let _ = k.stuff(Look { lay: .Cells, w: 0.20, h: 0.20, bevel: 0.008, rough: 0.0, pale: 1.15, mixed: 0.08, motley: 0.15, wash: v3(0.06, 0.14, 0.52), pair: ULTRAMARINE, net: COBALT, spot: SILVER, pitch: 8.0, ink: 8, edge: 0, line: 0.9, most: 0.22, span: 5.0 })
-    let _ = k.stuff(Look { lay: .Plank, w: 5.0, h: 0.15, bevel: 0.012, pale: 1.05, mixed: 0.08, motley: 0.22, wash: v3(0.76, 0.15, 0.10), pitch: 7.5, ink: 7, tinted: true, most: 0.40, upright: true })
-    let _ = k.stuff(Look { lay: .Plank, w: 8.0, h: 0.11, bevel: 0.02, pale: 1.05, mixed: 0.06, motley: 0.2, rough: 0.0, wash: v3(0.16, 0.30, 0.66), pitch: 7.0, ink: 8, tinted: true, most: 0.5, upright: true })
-    let _ = k.stuff(Look { lay: .Subway, w: 0.22, h: 0.10, bevel: 0.008, rough: 0.0, pale: 0.98, mixed: 0.10, motley: 0.4, wash: v3(0.90, 0.94, 0.95), pitch: 8.0, ink: 8, most: 0.35, tinted: true })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.92, wash: v3(0.30, 0.62, 0.66), lined: false, ink: 9, edge: 9, line: 0.2 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: v3(0.40, 0.62, 0.20), lined: false, ink: 6, edge: 6, line: 0.75, most: 0.55 })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.8, wash: v3(1.0, 0.80, 0.86), edge: 12, line: 0.5 })
-    let _ = k.stuff(Look { pale: 0.9, rough: 0.05, wash: v3(0.30, 0.22, 0.18), pitch: 7.0, ink: 7, most: 0.5 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.10, wash: v3(0.82, 0.70, 0.50), lined: false, ink: 7, edge: 7, line: 0.4 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.2, wash: v3(0.50, 0.36, 0.24), pitch: 7.0, ink: 7, edge: 7, line: 0.5, most: 0.5 })
-    let _ = k.stuff(Look { pale: 1.05, rough: 0.02, wash: v3(0.74, 0.76, 0.79), pitch: 7.0, ink: 8, line: 0.8, most: 0.45 })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.25, along: true, wash: v3(0.86, 0.70, 0.38), pitch: 5.5, ink: 7, edge: 7, line: 0.8, most: 0.55, least: 0.25 })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.2, wash: v3(0.84, 0.66, 0.30), pitch: 5.0, ink: 19, edge: 7, line: 0.6, most: 0.5, least: 0.3 })
-    let _ = k.stuff(Look { lay: .Ashlar, w: 1.2, h: 0.6, bevel: 0.010, rough: 0.05, pale: 1.08, mixed: 0.04, motley: 0.1, wash: v3(0.93, 0.93, 0.91), pitch: 8.5, ink: 8, most: 0.32 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: v3(0.42, 0.29, 0.20), pitch: 8.0, ink: 7, edge: 7, line: 0.6, most: 0.40, level: true })
-    let _ = k.stuff(Look { pale: 0.9, rough: 0.05, wash: v3(0.27, 0.28, 0.31), pitch: 7.0, ink: 0, line: 0.8, most: 0.45 })
-    let _ = k.stuff(Look { pale: 1.15, rough: 0.0, wash: v3(0.99, 0.99, 0.98), pitch: 7.0, ink: 8, line: 0.8, most: 0.3 })
-    let _ = k.stuff(Look { lay: .Tiles, w: 0.36, h: 0.36, bevel: 0.0, rough: 0.0, pale: 0.98, mixed: 0.06, motley: 0.2, wash: v3(0.93, 0.92, 0.88), pair: BRICKRED, pitch: 9.0, ink: 7, most: 0.25 })
-    let _ = k.stuff(Look { lay: .Tiles, w: 0.8, h: 0.8, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.04, motley: 0.1, wash: v3(0.84, 0.85, 0.84), pair: CONCRETE, pitch: 9.0, ink: 11, most: 0.22 })
-    let _ = k.stuff(Look { lay: .Subway, w: 0.3, h: 0.15, bevel: 0.0, rough: 0.0, pale: 0.98, mixed: 0.08, motley: 0.3, wash: v3(0.70, 0.42, 0.30), pitch: 9.0, ink: 7, most: 0.25 })
-    let _ = k.stuff(Look { lay: .Plank, w: 2.4, h: 0.2, bevel: 0.0, rough: 0.0, pale: 0.95, mixed: 0.08, motley: 0.3, wash: v3(0.74, 0.54, 0.36), pitch: 9.0, ink: 7, most: 0.28 })
-    let _ = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.24, bevel: 0.0, rough: 0.0, pale: 1.0, mixed: 0.06, motley: 0.2, wash: v3(0.94, 0.92, 0.87), pitch: 9.0, ink: 8, most: 0.22 })
-    let _ = k.stuff(Look { lay: .Soil, pale: 1.05, rough: 0.10, wash: v3(0.86, 0.70, 0.50), lined: false, ink: 7, edge: 7, line: 0.8, most: 0.4 })
-    let _ = k.stuff(Look { pale: 0.95, rough: 0.18, wash: v3(0.36, 0.37, 0.41), pitch: 8.0, ink: 8, edge: 0, line: 0.8, most: 0.45 })
-    let _ = k.stuff(Look { lay: .Plank, w: 6.0, h: 0.09, bevel: 0.005, pale: 1.05, mixed: 0.06, motley: 0.15, wash: v3(0.74, 0.17, 0.12), pitch: 7.5, ink: 7, line: 0.85, most: 0.40, level: true })
-    let _ = k.stuff(Look { lay: .Plank, w: 6.0, h: 0.09, bevel: 0.005, pale: 1.05, mixed: 0.06, motley: 0.15, wash: v3(0.74, 0.17, 0.12), pitch: 7.5, ink: 7, line: 0.85, most: 0.40, upright: true })
-    let _ = k.stuff(Look { lay: .Plank, w: 6.0, h: 0.12, bevel: 0.006, pale: 1.1, mixed: 0.06, motley: 0.15, wash: v3(0.13, 0.27, 0.68), pitch: 7.5, ink: 8, line: 0.85, most: 0.40, level: true })
-    let _ = k.stuff(Look { lay: .Plank, w: 6.0, h: 0.10, bevel: 0.005, pale: 1.1, mixed: 0.04, motley: 0.1, wash: v3(0.96, 0.95, 0.92), pitch: 7.5, ink: 8, line: 0.85, most: 0.32, level: true })
-    let _ = k.stuff(Look { pale: 1.05, rough: 0.03, wash: v3(0.30, 0.62, 0.66), pitch: 7.0, ink: 8, tinted: true, line: 0.9, most: 0.45 })
-    let _ = k.stuff(Look { pale: 1.05, rough: 0.06, wash: v3(0.62, 0.66, 0.70), pitch: 7.0, ink: 8, tinted: true, line: 0.9, most: 0.45 })
-    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.30, 0.40, 0.48), pitch: 7.0, ink: 8, line: 0.8, most: 0.4 })
-    let _ = k.stuff(Look { pale: 0.95, rough: 0.25, wash: v3(0.62, 0.33, 0.18), pitch: 7.5, ink: 7, line: 0.7, most: 0.55 })
-    k.sf_soil_looks()
-    k.sf_malt_looks()
-}
+const SF_DECK: f32 = 10.20
+const SF_SPAN: f32 = 7.9
+const SF_DL: f32 = -7.9
+const SF_DR: f32 = 7.9
+const SF_BACK: f32 = -8.0
+const SF_LIP: f32 = 0.30
 
 pub fn skyfarm() -> Room {
     let k = city_kit("skyfarm", 205)
     k.sf_looks()
-    k.sf_underground()
+    k.sf_meadow()
     k.sf_frame()
-    k.sf_canteen()
-    k.sf_grocer()
+    k.sf_storeys()
     k.sf_maltings()
-    k.sf_hydro()
-    k.sf_hoist()
     k.sf_roof()
     k.sf_barn_all()
-    k.sf_outside()
-    k.sf_balcony()
-    k.cableway_end(v3(SF_HX + 0.2, SF_HTOP, -0.3))
     let fronts: Vec<Front> = [
-        room_front(SF_L0, SF_F0, SF_MID0 - 0.15, SF_C0, WARM_MOOD),
-        room_front(SF_MID0 + 0.15, SF_F0, SF_R, SF_C0, WARM_MOOD),
-        room_front(SF_L1, SF_F1, SF_R, SF_C1, v3(0.62, 0.70, 0.95)),
-        room_front(SF_L2, SF_F2, SF_R, SF_C2, v3(0.92, 0.74, 0.92)),
-        under_front(SF_EYE.y, SF_EYE.z, v3(0.95, 0.92, 0.90)),
+        room_front(-SF_IN, SF_F1, SF_IN, SF_C1, v3(0.62, 0.70, 0.95)),
+        room_front(-SF_IN, SF_F2, SF_IN, SF_C2, v3(0.75, 0.78, 0.9)),
+        room_front(SF_BAY_X - SF_BAY_W * 0.5, SF_F0, SF_BAY_X + SF_BAY_W * 0.5, SF_F0 + SF_BAY_H, WARM_MOOD),
     ]
-    let room = city_room(k, "skyfarm", 19.6, fronts)
+    let room = city_room(k, "skyfarm", 18.9, fronts)
     room.moves = sf_moves()
-    room.graded(v3(1.08, 1.0, 0.94), 1.10, 1.04)
+    room.graded(v3(1.06, 1.0, 0.95), 1.06, 1.03)
+    let v = vignette(sf_outline(), v2(0.0, 11.0), v2(8.5, 8.5))
+    v.open = true
+    v.melt = 1.1
+    v.hush = 0.3
+    v.seed = 7
+    room.shaped(v)
+    room.bound(-8.6, -2.2, 8.6, 18.9)
     room
 }
 
-pub fn skyfarm_part(mut k: Kit, i: u64, t: f32, stage: Stage) { if i >= 20 { k.sf_crew_part(i - 20, t, stage) } else { k.sf_part(i, t) } }
+pub fn skyfarm_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i {
+        20 => k.sf_maltster(t, stage)
+        21 => k.sf_grader(t, stage)
+        _ => k.sf_part(i, t)
+    }
+}
 
 pub fn skyfarm_folk() -> Stage needs { std.tasks.Tasks } {
     let s = Stage.new(205)
-    s.sf_dress_crew()
     s.sf_dress_hands()
-    s.sf_roof_folk()
-    s.sf_hydro_folk()
     s.sf_malt_folk()
-    s.sf_ground_folk()
-    s.sf_dig_folk()
-    s.sf_street_folk()
-    s.travel(SF_LIFT, sf_lift_path(), 1, 1, 160.0)
+    s.sf_loft_folk()
+    s.sf_roof_folk()
     s
 }
 
-pub fn skyfarm_cover(p: V3) -> f32 {
-    if p.x > -3.0 && p.x < 2.8 && p.z > -3.4 && p.y < SF_PIT + 0.4 { 0.3 } else { 1.0 }
-}
+pub fn skyfarm_cover(p: V3) -> f32 { 1.0 }

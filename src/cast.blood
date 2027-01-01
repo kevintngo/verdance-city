@@ -8,9 +8,14 @@ pub struct Sheaf { pub bytes: Vec<u8>, pub cels: u64 }
 
 pub fn crew(name: str, room: Room) -> Stage needs { std.tasks.Tasks } {
     let s = stage_of(name)
-    for i in 0..room.moves.len() { let m = room.moves[i]; s.part(i.to_u32(), m.at, m.frames.to_u64(), m.hold.to_u64(), m.ppm) }
+    for i in 0..room.moves.len() {
+        let m = room.moves[i]
+        if m.off { continue }
+        s.part(i.to_u32(), m.at, m.frames.to_u64(), m.hold.to_u64(), m.ppm)
+        s.actors[s.actors.len() - 1].by = m.by
+    }
     s.join(room.kit)
-    s
+    admitted(name, room, s)
 }
 
 pub fn ghosts_of(room: str, stage: Stage) -> Vec<Tri> needs { std.tasks.Tasks } {

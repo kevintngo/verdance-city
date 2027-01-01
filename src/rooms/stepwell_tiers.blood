@@ -1,0 +1,265 @@
+namespace town
+
+const SW_CLIMB: f32 = 0.98
+const SW_APEX: f32 = 0.50
+const SW_SUNK_N: u64 = 5
+const SW_SUNK_H: f32 = 0.20
+
+fn sw_wall_of(i: u64) -> u32 { if i < 1 { SW_LIME3 } else if i < 3 { SW_LIME2 } else { SW_LIME } }
+fn sw_flank_of(i: u64) -> u32 { if i < 2 { SW_FLANK2 } else { SW_FLANK } }
+fn sw_pool_w(j: u64) -> f32 { SW_POOLW - 0.30 * f(j) }
+fn sw_pool_y(j: u64) -> f32 { SW_WELL - SW_SUNK_H * f(j) }
+
+fn sw_cut_x(y: f32) -> f32 {
+    if y >= SW_QUAY - SW_SHELL {
+        let i = (max(y - SW_QUAY + SW_SHELL, 0.0) / SW_RISE).to_u64()
+        return sw_tier_w(i) + SW_SHELL
+    }
+    let j = umin((max(SW_WELL - y - SW_SHELL, 0.0) / SW_SUNK_H).to_u64(), SW_SUNK_N - 1)
+    sw_pool_w(j) + SW_SHELL
+}
+
+fn sw_fx(i: u64, s: f32, z: f32, off: f32) -> f32 { s * (sw_wall_x(i, z) + off) }
+
+fn Kit.sw_flank(mut k: Kit, i: u64, s: f32, off: f32, y0: f32, y1: f32, z0: f32, z1: f32) {
+    k.flat([v3(sw_fx(i, s, z0, off), y0, z0), v3(sw_fx(i, s, z1, off), y0, z1), v3(sw_fx(i, s, z1, off), y1, z1), v3(sw_fx(i, s, z0, off), y1, z0)])
+}
+
+fn Kit.sw_flank_top(mut k: Kit, i: u64, s: f32, o0: f32, o1: f32, y: f32, z0: f32, z1: f32) {
+    k.flat([v3(sw_fx(i, s, z0, o0), y, z0), v3(sw_fx(i, s, z0, o1), y, z0), v3(sw_fx(i, s, z1, o1), y, z1), v3(sw_fx(i, s, z1, o0), y, z1)])
+}
+
+fn Kit.sw_flank_bar(mut k: Kit, i: u64, s: f32, o0: f32, o1: f32, y0: f32, y1: f32, z0: f32, z1: f32) {
+    k.solid([v2(sw_fx(i, s, z0, o0), z0), v2(sw_fx(i, s, z0, o1), z0), v2(sw_fx(i, s, z1, o1), z1), v2(sw_fx(i, s, z1, o0), z1)], y0, y1)
+}
+
+fn Kit.sw_well_earth(mut k: Kit) {
+    let g = k.since()
+    let far: f32 = 16.0
+    let t = SW_SHELL
+    let low = SW_WELL - SW_SINK - t
+    k.use(SW_SOIL, 0)
+    for s in [-1.0f32, 1.0] {
+        for i in 0..SW_TIERS {
+            let y0 = sw_tier_y(i) - t
+            let y1 = if i + 1 == SW_TIERS { SW_RIM } else { sw_tier_y(i + 1) - t }
+            k.sw_pane(s * (sw_tier_w(i) + t), s * far, y0, y1, 0.0)
+        }
+        for j in 0..SW_SUNK_N {
+            let y1 = if j == 0 { SW_QUAY - t } else { sw_pool_y(j) - t }
+            k.sw_pane(s * (sw_pool_w(j) + t), s * far, sw_pool_y(j + 1) - t, y1, 0.0)
+        }
+    }
+    k.sw_pane(-far, far, -16.0, low, 0.0)
+    k.use(SW_SOIL2, 0)
+    for s in [-1.0f32, 1.0] {
+        for b in 0..9 {
+            let y = -0.55 - 0.95 * f(b) + 0.25 * sin(f(b) * 3.0 + s)
+            let x0 = sw_cut_x(y - 0.2) + 0.02
+            let ph = f(b) * 1.9 + s
+            let len = 0.9 + 1.0 * abs(sin(f(b) * 1.7 + s * 2.0))
+            k.sheet(12, 1, { u, v =>
+                let x = x0 + len * u
+                let th = 0.13 * sin(PI * (0.2 + 0.8 * u)) * (0.7 + 0.6 * noise2(x * 1.3, ph, 5))
+                v3(s * x, y + 0.07 * noise2(x * 0.7, ph, 6) + (v - 0.5) * 2.0 * max(th, 0.005), 0.004)
+            })
+        }
+    }
+    k.use(SW_GRASS, 0)
+    for s in [-1.0f32, 1.0] {
+        let x0 = sw_rim_w() + t
+        k.sheet(24, 1, { u, v => let x = mix(x0, far, u); v3(s * x, mix(-0.14 - 0.08 * noise2(x * 1.5, s, 9), SW_RIM, v), 0.006) })
+    }
+    let zb = sw_rim_z()
+    let top = SW_TIERS - 1
+    for s in [-1.0f32, 1.0] { k.flat([v3(sw_fx(top, s, 0.0, 0.0), SW_RIM, -0.001), v3(s * 30.0, SW_RIM, -0.001), v3(s * 30.0, SW_RIM, zb), v3(sw_fx(top, s, zb, 0.0), SW_RIM, zb)]) }
+    k.sw_floor(-30.0, 30.0, SW_RIM, zb, -60.0)
+    for i in 0..22 {
+        let y = k.dice.span(low + 0.2, -0.5)
+        let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let x = sw_cut_x(y) + k.dice.span(0.12, 0.6)
+        let r = k.dice.span(0.035, 0.085)
+        k.use(ROCK, k.dice.pick([SANDSTONE, CONCRETE, OATMEAL, KHAKI]))
+        k.ball(v3(s * x, y, 0.01), v3(r * 1.4, r * 0.8, 0.02), 8)
+    }
+    for i in 0..30 {
+        let y = k.dice.span(low, -0.4)
+        let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let x = s * (sw_cut_x(y) + k.dice.span(0.1, 0.5))
+        let l = k.dice.span(0.2, 0.5) * s
+        k.touch([v3(x, y, 0.012), v3(x + l * 0.5, y + 0.02, 0.012), v3(x + l, y - 0.01, 0.012)], 1.8, 7, 3, 0.4)
+    }
+    k.tag(g, MELTS)
+}
+
+fn Kit.sw_well_cut(mut k: Kit) {
+    let t = SW_SHELL
+    let z: f32 = 0.02
+    k.use(SW_CUT, 0)
+    for s in [-1.0f32, 1.0] {
+        for i in 0..SW_TIERS {
+            let a = sw_tier_w(i)
+            let y = sw_tier_y(i)
+            let top = y + SW_RISE
+            k.sw_slab(s * a, s * (a + t), y - t, top, 0.0, z)
+            if i + 1 < SW_TIERS { k.sw_slab(s * (a + t), s * (sw_tier_w(i + 1) + t), top - t, top, 0.0, z) }
+        }
+        for j in 0..SW_SUNK_N {
+            let a = sw_pool_w(j)
+            let y1 = if j == 0 { SW_QUAY - t } else { sw_pool_y(j) }
+            k.sw_slab(s * a, s * (a + t), sw_pool_y(j + 1) - t, y1, 0.0, z)
+        }
+    }
+    let e = sw_pool_w(SW_SUNK_N - 1)
+    k.sw_slab(-e, e, SW_WELL - SW_SINK - t, SW_WELL - SW_SINK, 0.0, z)
+    k.use(SW_TRIM, 0)
+    for s in [-1.0f32, 1.0] {
+        for i in 1..SW_TIERS {
+            let y = sw_tier_y(i)
+            k.sw_slab(s * (sw_tier_w(i - 1) - 0.04), s * sw_tier_w(i), y - 0.08, y, z, z + 0.02)
+        }
+    }
+}
+
+fn sw_vee(i: u64, up: f32) -> f32 {
+    let z = sw_tier_z(i) + SW_GRAND
+    (SW_APEX + SW_CLIMB * (f(i) + up)) / sw_scale_at(z)
+}
+
+fn sw_stair_line(foot: f32, head: f32, rise: f32, n: u64) -> Vec<V2> {
+    let dx = (head - foot) / f(n)
+    let dy = rise / f(n)
+    let top: Vec<V2> = [v2(foot, 0.0)]
+    for j in 0..n {
+        let x = foot + dx * f(j)
+        let y = dy * f(j + 1)
+        top.push(v2(x, y))
+        top.push(v2(x + dx, y))
+    }
+    top
+}
+
+fn Kit.sw_flight(mut k: Kit, foot: f32, head: f32, rise: f32, deep: f32, thick: f32, n: u64) {
+    let run = head - foot
+    let top = sw_stair_line(foot, head, rise, n)
+    let out: Vec<V2> = [q for q in top]
+    out.push(v2(head, rise - thick))
+    out.push(v2(foot + run * min(thick / rise, 0.95), 0.0))
+    k.use(SW_STEP, 0)
+    k.prism(out, 0.0, deep)
+    k.touch([v3(q.x, max(q.y - 0.015, 0.0), deep + 0.006) for q in top], 1.5, 7, 2, 0.5)
+}
+
+fn Kit.sw_grand(mut k: Kit, s: f32, foot: f32, head: f32, wall: f32) {
+    let rise = SW_RISE
+    let run = head - foot
+    let n: u64 = 7
+    let end = min(head + 0.32, wall)
+    let top = sw_stair_line(s * foot, s * head, rise, n)
+    let body: Vec<V2> = [q for q in top]
+    body.push(v2(s * end, rise))
+    body.push(v2(s * end, 0.0))
+    k.use(SW_FLANK, 0)
+    k.prism(body, 0.0, SW_GRAND - 0.03)
+    k.sw_flight(s * foot, s * head, rise, SW_GRAND, 0.32, n)
+    k.use(SW_STEP, 0)
+    k.sw_slab(s * head, s * end, rise - 0.32, rise, 0.0, SW_GRAND)
+    k.use(SW_BRICK, 0)
+    k.timber(v2(s * (foot + run * 0.32), 0.0), v2(s * head, rise - 0.38), 0.11, SW_GRAND - 0.04, 0.03)
+    k.sw_slab(s * head, s * end, rise - 0.435, rise - 0.325, SW_GRAND - 0.04, SW_GRAND - 0.01)
+    let x0 = foot + run * 0.62
+    let room_ = end - x0
+    if room_ > 0.34 {
+        let w = min(room_ - 0.16, 0.36)
+        let m = end - 0.08 - w * 0.5
+        let h = min(0.56, min((m - w * 0.5 - foot) / run, 1.0) * rise - 0.50)
+        if h > w * 0.8 {
+            k.use(SW_DARK, 0)
+            k.sw_card(hole(s * m, 0.0, w, h, .Pointed), SW_GRAND - 0.025)
+        }
+    }
+}
+
+const SW_BAY: f32 = 0.92
+
+fn Kit.sw_pair(mut k: Kit, x: f32, half: f32, deep: f32) {
+    let land: f32 = 0.12
+    k.sw_flight(x - half, x - land, SW_RISE, deep, 0.32, 7)
+    k.sw_flight(x + half, x + land, SW_RISE, deep, 0.32, 7)
+    k.use(SW_TRIM, 0)
+    k.box(x - land, SW_RISE - 0.32, 0.0, x + land, SW_RISE, deep)
+}
+
+fn Kit.sw_tier_flights(mut k: Kit, i: u64) {
+    let w = sw_back_w(i)
+    let foot = sw_vee(i, 0.0)
+    let head = min(sw_vee(i, 1.0), w - 0.05)
+    for s in [-1.0f32, 1.0] { k.sw_grand(s, foot, head, w) }
+    let room_ = foot + 0.1
+    let c: f32 = if i % 2 == 1 { 0.0 } else { SW_BAY }
+    while c + SW_BAY <= room_ {
+        k.sw_pair(c, SW_BAY, SW_FLIGHT)
+        if c > 0.0 { k.sw_pair(-c, SW_BAY, SW_FLIGHT) }
+        c += SW_BAY * 2.0
+    }
+    let inner = max(c - SW_BAY, 0.0) + 0.08
+    let head2 = foot + 0.02
+    if inner > 0.5 && head2 - inner > 0.75 {
+        let a = max(inner, head2 - 1.05)
+        for s in [-1.0f32, 1.0] {
+            k.sw_flight(s * a, s * (head2 - 0.1), SW_RISE, SW_FLIGHT, 0.32, 7)
+            k.use(SW_TRIM, 0)
+            k.sw_slab(s * (head2 - 0.1), s * (head2 + 0.1), SW_RISE - 0.32, SW_RISE, 0.0, SW_FLIGHT)
+        }
+    }
+}
+
+fn Kit.sw_well_tiers(mut k: Kit) {
+    for i in 0..SW_TIERS {
+        let y = sw_tier_y(i)
+        let top = y + SW_RISE
+        let z = sw_tier_z(i)
+        let a = sw_back_w(i)
+        k.use(sw_wall_of(i), 0)
+        k.sw_pane(-a, a, y, top, z)
+        k.use(sw_flank_of(i), 0)
+        for s in [-1.0f32, 1.0] { k.sw_flank(i, s, 0.0, y, top, 0.0, z) }
+        if i + 1 < SW_TIERS {
+            let z2 = sw_tier_z(i + 1)
+            let b = sw_back_w(i + 1)
+            k.use(SW_STEP, 0)
+            k.flat([v3(-sw_wall_x(i + 1, z), top, z), v3(sw_wall_x(i + 1, z), top, z), v3(b, top, z2), v3(-b, top, z2)])
+            for s in [-1.0f32, 1.0] { k.sw_flank_top(i, s, 0.0, SW_INSET, top, 0.0, z) }
+        }
+        k.use(SW_TRIM, 0)
+        k.box(-a, top - 0.08, z, a, top, z + 0.05)
+        for s in [-1.0f32, 1.0] { k.sw_flank_bar(i, s, -0.05, 0.0, top - 0.08, top, 0.0, z) }
+        k.use(SW_BRICK, 0)
+        k.sw_pane(-a, a, top - 0.17, top - 0.08, z + 0.01)
+        for s in [-1.0f32, 1.0] { k.sw_flank(i, s, -0.01, top - 0.17, top - 0.08, 0.0, z) }
+
+        let back = k.put(shift(0.0, y, z))
+        k.sw_tier_flights(i)
+        k.at = back
+        if i > 0 { for s in [-1.0f32, 1.0] { k.sw_flank_stair(i, s) } }
+    }
+}
+
+const SW_STAIR_N: u64 = 8
+const SW_STAIR_REST: f32 = 0.16
+
+fn sw_stair_run(i: u64) -> f32 { SW_INSET - SW_STAIR_REST }
+
+fn Kit.sw_flank_stair(mut k: Kit, i: u64, s: f32) {
+    let y = sw_tier_y(i)
+    let run = sw_stair_run(i)
+    let d = SW_STAIR_D
+    let x = sw_wall_x(i, -d * 0.5)
+    let b = k.put(shift(0.0, y, -d))
+    k.sw_flight(s * (x - run), s * x, SW_RISE, d - 0.12, 0.42, SW_STAIR_N)
+    k.use(SW_STEP, 0)
+    k.sw_slab(s * (x - 0.01), s * (x + 0.15), SW_RISE - 0.42, SW_RISE, 0.0, d - 0.12)
+    k.use(SW_BRICK, 0)
+    k.timber(v2(s * (x - run + run * 0.34 / SW_RISE), 0.02), v2(s * x, SW_RISE - 0.34), 0.09, d - 0.125, 0.025)
+    k.at = b
+}

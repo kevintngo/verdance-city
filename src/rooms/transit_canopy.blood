@@ -1,0 +1,108 @@
+namespace town
+
+const TN_ROOF_X0: f32 = -4.8
+const TN_ROOF_X1: f32 = 8.75
+
+fn tn_roof_w(x: f32) -> f32 {
+    let t = sat((x - TN_ROOF_X0) / (TN_ROOF_X1 - TN_ROOF_X0))
+    0.02 + 0.98 * power(sin(PI * power(t, 1.35)), 0.75)
+}
+
+fn tn_roof(x: f32, v: f32) -> V3 {
+    let w = tn_roof_w(x)
+    let front = TN_MR_Z + TN_MR_HALF + 0.45 * w
+    let back = TN_MR_Z - TN_MR_HALF - 1.4 * w
+    let rise = (0.02 + 0.30 * w) * sin(v * PI * 0.70) - 0.10 * w * (1.0 - v)
+    v3(x, tn_mr_top(x) + 0.16 + 0.04 * w + rise, mix(front, back, v))
+}
+
+fn tn_roof_ribs() -> Vec<f32> {
+    let nodes = tn_nodes()
+    let out: Vec<f32> = [TN_ROOF_X0]
+    let i = nodes.len() - 1
+    while i > 0 {
+        let c = mix(nodes[i], nodes[i - 1], 0.5)
+        if c > TN_ROOF_X0 + 0.9 { out.push(c) }
+        i -= 1
+    }
+    for q in tn_fan_out() { out.push(q.x) }
+    out.push(TN_ROOF_X1)
+    out
+}
+
+fn Kit.tn_canopy(mut k: Kit, m: TnLooks) {
+    let ribs = tn_roof_ribs()
+    let bays = ribs.len() - 1
+    for i in 0..bays {
+        let a = ribs[i]
+        let b = ribs[i + 1]
+        k.use(if i % 2 == 0 { m.glass } else { m.glass2 }, 0)
+        k.sheet(5, 10, { u, v => tn_roof(mix(a, b, u), v) })
+    }
+    let c0 = TN_ROOF_X0 + 1.5
+    let c1 = TN_ROOF_X1 - 0.8
+    k.skin(48, 6, { _, _ => (m.cells, 0) }, { u, v => v2(u * 11.0, v * 1.8) }, { u, v =>
+        let half = 0.37 * power(sin(PI * u), 0.55)
+        tn_roof(mix(c0, c1, u), 0.48 + (v * 2.0 - 1.0) * half).add(v3(0.0, 0.03, 0.01))
+    })
+    k.use(m.lam, 0)
+    for i in 1..bays {
+        let a = ribs[i]
+        k.tube([tn_roof(a, f(j) / 10.0).add(v3(0.0, 0.04, 0.02)) for j in 0..11], [0.04], 6)
+    }
+    for v in [0.0f32, 1.0] {
+        let xs: Vec<f32> = [mix(TN_ROOF_X0, TN_ROOF_X1, f(j) / 60.0) for j in 0..61]
+        k.tube([tn_roof(x, v) for x in xs], [mix(0.03, 0.06, tn_roof_w(x)) for x in xs], 6)
+    }
+    k.use(STEEL, TN_TEAL)
+    for i in 1..bays {
+        let a = ribs[i]
+        k.rod(v3(a, tn_mr_top(a), TN_MR_Z - TN_MR_HALF), tn_roof(a, 0.7), 0.025, 5)
+    }
+}
+
+fn tn_nose(u: f32, v: f32) -> V3 {
+    let lo = tn_mr_low()
+    let g = u * TAU
+    let x = TN_MR_TIP + 0.9 - 1.45 * v
+    let e = sqrt(max(1.0 - v * v, 0.0))
+    let swell = 0.75 + 0.25 * sin(min(v * 3.0, 1.0) * PI * 0.5)
+    v3(x, lo + 0.13 - 0.08 * v + sin(g) * 0.21 * e * swell, TN_MR_Z + cos(g) * (TN_MR_HALF + 0.12) * e * (0.9 + 0.1 * swell))
+}
+
+fn Kit.tn_tip(mut k: Kit, m: TnLooks) {
+    k.skin(20, 12, { _, v => (if v > 0.40 && v < 0.50 { m.cream } else { m.red }, 0) }, { u, v => v2(u, v) }, { u, v => tn_nose(u, v) })
+    k.use(m.teal, 0)
+    let _ = k.fresh()
+    let c = v3(TN_MR_TIP + 0.9, tn_mr_low() + 0.13, TN_MR_Z)
+    for i in 0..20 { k.flat3(c, tn_nose(f(i) / 20.0, 0.0), tn_nose(f(i + 1) / 20.0, 0.0)) }
+    for q in [v2(TN_RUN_X0 - 0.05, 1.0), v2(TN_RUN_X1 + 0.05, -1.0)] {
+        let s = q.y
+        let a = q.x
+        k.use(ENAMEL, TN_RED)
+        k.prism([v2(a, TN_MR_RAIL - 0.20), v2(a + s * 0.30, TN_MR_RAIL - 0.20), v2(a + s * 0.30, TN_MR_RAIL + 0.26), v2(a + s * 0.18, TN_MR_RAIL + 0.26)], TN_RUN_Z - 0.06, TN_RUN_Z + 0.10)
+        k.use(ENAMEL, TN_CREAM)
+        k.tn_rect(min(a + s * 0.10, a + s * 0.26), TN_MR_RAIL - 0.04, max(a + s * 0.10, a + s * 0.26), TN_MR_RAIL + 0.03, TN_RUN_Z + 0.105)
+        k.use(STEEL, SILVER)
+        k.rod(v3(a + s * 0.30, TN_MR_RAIL + 0.13, TN_RUN_Z + 0.03), v3(a + s * 0.46, TN_MR_RAIL + 0.13, TN_RUN_Z + 0.03), 0.035, 8)
+        k.use(RUBBER, 0)
+        k.rod(v3(a + s * 0.46, TN_MR_RAIL + 0.13, TN_RUN_Z + 0.03), v3(a + s * 0.52, TN_MR_RAIL + 0.13, TN_RUN_Z + 0.03), 0.08, 10)
+    }
+}
+
+fn Stage.tn_shuttle(mut s: Stage) {
+    let y = TN_MR_RAIL - TN_HC_DROP
+    let a = v3(TN_MR_WEST, y, TN_CAR_Z + TN_HC_FACE)
+    let b = v3(TN_MR_EAST, y, TN_CAR_Z + TN_HC_FACE)
+    let path: Vec<V3> = []
+    let go: u64 = 280
+    let wait: u64 = 80
+    for i in 0..wait { path.push(a) }
+    for i in 0..go { path.push(a.lerp(b, step(0.0, 1.0, f(i) / f(go)))) }
+    for i in 0..wait + 120 { path.push(b) }
+    for i in 0..go { path.push(b.lerp(a, step(0.0, 1.0, f(i) / f(go)))) }
+    let len = path.len()
+    s.travel(TN_MV_SHUTTLE, [path[(i + 240) % len] for i in 0..len], 1, 1, 130.0)
+    let last = s.actors.len() - 1
+    s.actors[last].bright = true
+}

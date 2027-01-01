@@ -1,0 +1,30 @@
+namespace town
+
+pub fn skatepark() -> Room {
+    let k = city_kit("skatepark", 77)
+    let base = rf_looks(mut k)
+    let m = rf_sk_looks(mut k, base)
+    let g = rf_sk_run()
+    k.rf_sk_bowl(m, g)
+    k.rf_sk_ground(m, g)
+    k.rf_sk_planting(g)
+    let r = city_room(k, "skatepark", 2.0, [rf_sk_front()])
+    r.day.sun = v3(0.55, 0.55, 0.62).norm()
+    r.graded(v3(1.04, 1.0, 0.97), 1.06, 1.02)
+    let v = vignette(g.outline(), v2(-0.5, -7.2), v2(10.0, 6.0))
+    v.open = true
+    v.melt = 1.5
+    v.ragged = 1.2
+    v.hush = 0.3
+    v.seed = 4
+    r.shaped(v)
+    r.bound(-10.4, -11.7, 8.7, -2.6)
+    r
+}
+pub fn skatepark_part(mut k: Kit, i: u64, t: f32, stage: Stage) { rf_sk_part(mut k, i, t, stage) }
+pub fn skatepark_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(77)
+    rf_sk_folk(mut s)
+    s
+}
+pub fn skatepark_cover(p: V3) -> f32 { step(-0.2, 0.4, rf_sk_inside(rf_sk_local(p.x, p.z))) }

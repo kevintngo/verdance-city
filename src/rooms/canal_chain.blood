@@ -1,0 +1,154 @@
+namespace town
+
+const CN_EYE: V3 = V3 { x: 6.0, y: 24.0, z: 50.0 }
+const CN_POOLS: u64 = 5
+const CN_FILLS: [f32; 5] = [1.95, 1.52, 0.98, 0.54, 0.14]
+const CN_NEAR_X: [f32; 6] = [-17.0, -8.0, -5.0, 2.0, 5.4, 17.0]
+const CN_NEAR_Z: [f32; 6] = [-4.4, -4.6, -4.2, -3.7, -3.5, -3.0]
+const CN_FAR_X: [f32; 6] = [-17.0, -6.1, -2.8, 4.3, 7.5, 17.0]
+const CN_FAR_Z: [f32; 6] = [-8.8, -8.3, -8.9, -8.9, -7.7, -8.3]
+const CN_BOWS: [f32; 6] = [0.0, 0.5, 0.7, 0.9, 0.6, 0.0]
+const CN_NEAR_SWELL: [f32; 5] = [0.9, 1.0, 1.15, 0.9, 0.6]
+const CN_FAR_SWELL: [f32; 5] = [0.8, 1.0, 0.5, 0.9, 0.9]
+const CN_SPILL_A: [f32; 6] = [0.0, 0.2, 0.18, 0.2, 0.22, 0.0]
+const CN_SPILL_B: [f32; 6] = [0.0, 0.76, 0.72, 0.80, 0.76, 0.0]
+const CN_WALL: f32 = 0.32
+const CN_LIP: f32 = 0.14
+const CN_QUAY: f32 = 0.30
+
+fn cn_size(z: f32) -> f32 { CN_EYE.z / (CN_EYE.z - z) }
+fn cn_seen(p: V3) -> V2 { seen_at(CN_EYE, p) }
+fn cn_wx(x: f32, z: f32) -> f32 { CN_EYE.x + (x - CN_EYE.x) / cn_size(z) }
+fn cn_on(x: f32, y: f32, h: f32) -> V3 { let t = (CN_EYE.y - y) / (CN_EYE.y - h); v3(CN_EYE.x + (x - CN_EYE.x) / t, h, CN_EYE.z - CN_EYE.z / t) }
+fn cn_frac(a: f32) -> f32 { a - std.f32.floor(a) }
+fn cn_heading(m: Xf, turn: f32) -> f32 { let d = m.dir(v3(sin(turn), 0.0, cos(turn))); std.f32.atan2(d.x, d.z) }
+
+fn cn_near_end(b: u64) -> V3 { v3(cn_wx(CN_NEAR_X[b], CN_NEAR_Z[b]), 0.0, CN_NEAR_Z[b]) }
+fn cn_far_end(b: u64) -> V3 { v3(cn_wx(CN_FAR_X[b], CN_FAR_Z[b]), 0.0, CN_FAR_Z[b]) }
+fn cn_chord_out(b: u64) -> V3 {
+    let e = cn_far_end(b).sub(cn_near_end(b)).norm()
+    v3(-e.z, 0.0, e.x)
+}
+fn cn_bound(b: u64, u: f32, y: f32) -> V3 {
+    let p = cn_near_end(b).lerp(cn_far_end(b), u).go(cn_chord_out(b), CN_BOWS[b] * sin(PI * sat(u)))
+    v3(p.x, y, p.z)
+}
+fn cn_bound_out(b: u64, u: f32) -> V3 {
+    let e = cn_bound(b, min(u + 0.02, 1.0), 0.0).sub(cn_bound(b, max(u - 0.02, 0.0), 0.0)).norm()
+    v3(-e.z, 0.0, e.x)
+}
+fn cn_span(i: u64) -> f32 { CN_NEAR_X[i + 1] - CN_NEAR_X[i] }
+fn cn_is_end(i: u64) -> bool { i == 0 || i + 1 == CN_POOLS }
+fn cn_outer(i: u64, s: f32) -> f32 {
+    if i == 0 { return (1.0 - s) * cn_span(i) }
+    if i + 1 == CN_POOLS { return s * cn_span(i) }
+    0.0
+}
+fn cn_reach(i: u64, t: f32, most: f32) -> f32 {
+    if i == 0 { return 1.0 - t * most / cn_span(i) }
+    if i + 1 == CN_POOLS { return t * most / cn_span(i) }
+    t
+}
+fn cn_swell_at(i: u64, s: f32, u: f32) -> f32 {
+    if cn_is_end(i) { return step(0.0, 3.0, cn_outer(i, s)) }
+    let c = sat(s)
+    if i == 2 {
+        if u > 0.5 { return step(0.0, 0.18, c) * step(1.0, 0.82, c) }
+        return power(max(sin(PI * power(c, 0.85)), 0.0), 0.6)
+    }
+    if i == 3 { return power(max(sin(PI * power(c, 1.25)), 0.0), 0.75) }
+    power(max(sin(PI * c), 0.0), 0.7)
+}
+fn cn_pool(i: u64, s: f32, u: f32, y: f32) -> V3 {
+    let p = cn_bound(i, u, y).lerp(cn_bound(i + 1, u, y), s)
+    v3(p.x, y, p.z + mix(CN_NEAR_SWELL[i] * cn_swell_at(i, s, 0.0), -CN_FAR_SWELL[i] * cn_swell_at(i, s, 1.0), u))
+}
+fn cn_wet(i: u64, s: f32, u: f32) -> V3 { cn_pool(i, s, u, CN_FILLS[i]) }
+
+fn cn_ring(i: u64) -> Vec<V2> {
+    let ring: Vec<V2> = []
+    for j in 0..10 { let p = cn_pool(i, f(j) / 10.0, 0.0, 0.0); ring.push(v2(p.x, p.z)) }
+    for j in 0..8 { let p = cn_pool(i, 1.0, f(j) / 8.0, 0.0); ring.push(v2(p.x, p.z)) }
+    for j in 0..10 { let p = cn_pool(i, 1.0 - f(j) / 10.0, 1.0, 0.0); ring.push(v2(p.x, p.z)) }
+    for j in 0..8 { let p = cn_pool(i, 0.0, 1.0 - f(j) / 8.0, 0.0); ring.push(v2(p.x, p.z)) }
+    ring
+}
+fn cn_in_ring(ring: [V2], x: f32, z: f32) -> bool {
+    let inside = false
+    let b = ring[ring.len() - 1]
+    for a in ring {
+        if (a.y > z) != (b.y > z) && x < a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x) { inside = !inside }
+        b = a
+    }
+    inside
+}
+
+fn cn_land_h(i: u64, s: f32, w0: f32) -> f32 {
+    let h = CN_FILLS[i]
+    let w = w0 / cn_span(i)
+    if i > 0 { h = mix((CN_FILLS[i - 1] + CN_FILLS[i]) * 0.5, h, step(0.0, w, s)) }
+    if i + 1 < CN_POOLS { h = mix((CN_FILLS[i + 1] + CN_FILLS[i]) * 0.5, h, step(1.0, 1.0 - w, s)) }
+    h
+}
+fn cn_bank(i: u64, s: f32, side: f32, out: f32) -> V3 {
+    let e = cn_pool(i, s, if side > 0.0 { 0.0 } else { 1.0 }, 0.0)
+    let h = cn_land_h(i, s, 0.9 + 0.3 * max(out, 0.0))
+    let far_out = cn_outer(i, s)
+    let open_ = step(0.0, 2.4, far_out)
+    let z = e.z + side * out
+    let wob = 0.08 * noise2(e.x * 0.5, z * 0.5, 61) * step(0.8, 2.5, out)
+    let walled = if side > 0.0 { -0.2 - 0.04 * max(out, 0.0) } else { CN_QUAY - 0.06 + 0.05 * max(out - 1.5, 0.0) }
+    let spread = if side > 0.0 && i + 1 == CN_POOLS { 4.5 } else { 0.0 }
+    let recede = spread * step(0.2, 4.0, far_out) + (if spread > 0.0 { 0.3 * noise2(e.x * 0.6, side * 3.0, 44) * step(1.0, 3.0, far_out) } else { 0.0 })
+    let soft = mix(-0.16, 0.14, step(-0.4, 1.6, out - recede))
+    let y = h + mix(walled, soft, open_) + wob
+    let from_seam = if i == 3 { (1.0 - s) * cn_span(i) } else if i == 4 { far_out } else { 9.0 }
+    let dam = if side > 0.0 { (1.0 - step(0.2, 1.6, from_seam)) * step(0.2, 0.8, out) } else { 0.0 }
+    v3(e.x, mix(y, max(y, CN_FILLS[4] + 0.12), dam), z)
+}
+
+fn cn_under_pav(x: f32, z: f32) -> f32 {
+    let q = cn_pav_at().back(v3(x, 0.0, z))
+    let dx = max(abs(q.x) - (CN_APRON_W + 0.1), 0.0)
+    let dz = max(max(q.z - 2.8, -CN_PAV_D - 0.5 - q.z), 0.0)
+    1.0 - step(0.0, 1.2, sqrt(dx * dx + dz * dz))
+}
+fn cn_walk_w(i: u64, s: f32) -> f32 {
+    if cn_is_end(i) { return 0.0 }
+    1.3 + (if i == 2 { 1.2 * step(0.0, 0.2, s) * step(1.0, 0.75, s) } else { 0.3 * sin(PI * s) })
+}
+fn cn_walk_y(i: u64) -> f32 { CN_FILLS[i] + CN_QUAY - 0.04 }
+fn cn_ground(i: u64, s: f32, side: f32, out: f32) -> V3 {
+    let p = cn_bank(i, s, side, out)
+    if side > 0.0 { return p }
+    let w = cn_walk_w(i, s)
+    let hold = (1.0 - step(w, w + 1.8, out)) * step(0.0, 0.6, w)
+    let y = mix(p.y, cn_walk_y(i) - 0.05, hold)
+    if i == 0 { y = mix(y, max(y, cn_walk_y(1) - 0.05), (1.0 - step(0.0, 2.5, cn_outer(i, s))) * (1.0 - step(1.5, 3.5, out)) * step(0.0, 0.4, out)) }
+    v3(p.x, mix(y, min(y, CN_FILLS[2] + CN_DECKY - 0.12), cn_under_pav(p.x, p.z)), p.z)
+}
+
+fn cn_locate(x: f32, side: f32) -> (u64, f32) {
+    let u: f32 = if side > 0.0 { 0.0 } else { 1.0 }
+    for i in 0..CN_POOLS {
+        let a = cn_bound(i, u, 0.0).x
+        let b = cn_bound(i + 1, u, 0.0).x
+        if x <= b || i + 1 == CN_POOLS { return (i, sat((x - a) / (b - a))) }
+    }
+    (0, 0.0)
+}
+fn cn_at_bank(sx: f32, side: f32, out: f32) -> V3 {
+    let z: f32 = if side > 0.0 { -4.0 } else { -9.0 }
+    let q = cn_locate(cn_wx(sx, z), side)
+    let p = cn_ground(q.0, q.1, side, out)
+    q = cn_locate(cn_wx(sx, p.z), side)
+    cn_ground(q.0, q.1, side, out)
+}
+fn cn_on_land(x: f32, z: f32) -> V3 {
+    let q = cn_locate(x, -1.0)
+    let e = cn_pool(q.0, q.1, 1.0, 0.0)
+    if z < e.z { return cn_ground(q.0, q.1, -1.0, e.z - z) }
+    q = cn_locate(x, 1.0)
+    e = cn_pool(q.0, q.1, 0.0, 0.0)
+    cn_ground(q.0, q.1, 1.0, z - e.z)
+}

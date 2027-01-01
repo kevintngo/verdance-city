@@ -1,0 +1,83 @@
+namespace town
+
+const CN_MEADOW: [u32; 5] = [SUNLEAF, LICHEN, CLOVER, FERN, SPRUCE]
+
+fn Kit.cn_blade(mut k: Kit, p: V3, tall: f32, lean: V3, wide: f32) {
+    k.sheet(1, 6, { u, v =>
+        let w = wide * (u - 0.5) * power(max(1.0 - v, 0.0), 0.6) * (0.7 + 0.3 * sin(PI * min(v + 0.2, 1.0)))
+        p.go(lean, 0.3 * v + 0.7 * v * v * v).add(v3(w, tall * (v - 0.25 * v * v * v * min(lean.len() / tall, 1.0)), 0.0))
+    })
+}
+
+fn Kit.cn_iris(mut k: Kit, p: V3, tall: f32, s: f32, c: u32) {
+    let e = p.add(v3(k.dice.sway(0.08), tall, 0.0))
+    k.use(BLADE, FERN)
+    k.rod(p, e, 0.012, 4)
+    k.use(PETAL, c)
+    let n = v3(0.0, 0.3, 1.0).norm()
+    for a in [-0.45f32, 0.0, 0.45] { k.leaf(e, v3(a, 1.0, 0.0).norm(), n, s * 0.8, s * 0.5) }
+    for a in [-1.0f32, 0.1, 1.0] { k.leaf(e.add(v3(0.0, 0.0, 0.02)), v3(a, -0.6, 0.25).norm(), n, s, s * 0.6) }
+}
+
+fn Kit.cn_reedbed(mut k: Kit, c: V3, rx: f32, rz: f32, tall: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let g = f(i) / f(n)
+        let a = d.sway(1.0)
+        let p = c.add(v3(a * rx, -0.04, mix(-rz, rz, g) * (1.0 - 0.5 * a * a)))
+        let h = tall * d.span(0.6, 1.05) * (1.0 - 0.35 * a * a)
+        k.use(BLADE, if g < 0.35 { d.pick([SPRUCE, FERN, JADE]) } else if g < 0.7 { d.pick([FERN, CLOVER, MOSS]) } else { d.pick([CLOVER, LICHEN, OLIVE]) })
+        k.cn_blade(p, h, v3((a * 0.35 + d.sway(0.15)) * h, 0.0, d.sway(0.1)), d.span(0.08, 0.13))
+        if i % 7 == 2 {
+            let e = p.add(v3(a * 0.2, h * 1.15, 0.02))
+            k.use(BLADE, OLIVE)
+            k.rod(p, e, 0.012, 4)
+            k.use(FUR, UMBER)
+            let dir = e.sub(p).norm()
+            k.tube([e.go(dir, -0.30), e.go(dir, -0.28), e.go(dir, -0.12), e.go(dir, -0.10)], [0.012, 0.035, 0.035, 0.012], 8)
+        }
+        if i % 14 == 7 { k.cn_iris(p.add(v3(0.0, 0.0, 0.05)), h * 0.85, 0.14, SAFFRON) }
+    }
+}
+
+fn Kit.cn_grasses(mut k: Kit, p: V3, r: f32, tall: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let g = f(i) / f(n)
+        let a = d.sway(1.0)
+        let o = p.add(v3(a * r, -0.05, mix(-0.5, 0.5, g) * r * (1.0 - 0.5 * a * a)))
+        let h = tall * d.span(0.55, 1.05) * (1.0 - 0.45 * a * a)
+        k.use(BLADE, if g < 0.35 { d.pick([SPRUCE, FERN]) } else if g < 0.7 { d.pick([FERN, CLOVER, MOSS]) } else { d.pick([CLOVER, LICHEN, OLIVE]) })
+        k.cn_blade(o, h, v3((a * 0.5 + d.sway(0.2)) * h, 0.0, d.sway(0.1)), d.span(0.06, 0.1))
+    }
+}
+
+fn Kit.cn_stones(mut k: Kit, p: V3, r: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let s = r * (if i == 0 { 1.0 } else { d.span(0.4, 0.7) })
+        let o = if i == 0 { p } else { p.add(v3(d.sway(r * 2.2), -0.03, d.span(-0.3, 0.8) * r)) }
+        k.use(ROCK, d.pick([CONCRETE, SANDSTONE, CHALK, KHAKI]))
+        k.ball(o.add(v3(0.0, s * 0.15, 0.0)), v3(s * 1.35, s * 0.75, s), 12)
+    }
+}
+
+fn Kit.cn_pads(mut k: Kit, c: V3, r: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let a = d.roll() * TAU
+        let q = sqrt(d.roll()) * r
+        let p = c.add(v3(cos(a) * q * 1.4, 0.025 + 0.002 * f(i), sin(a) * q * 0.8))
+        let s = d.span(0.16, 0.28)
+        let from = d.roll() * TAU
+        k.use(CANOPY, d.pick([CLOVER, FERN, LICHEN, MOSS]))
+        let _ = k.fresh()
+        let up = v3(0.0, 1.0, 0.0)
+        for j in 0..12 {
+            let a0 = from + 0.3 + f(j) / 12.0 * (TAU - 0.6)
+            let a1 = from + 0.3 + f(j + 1) / 12.0 * (TAU - 0.6)
+            k.tri(p, p.add(v3(cos(a0) * s, 0.01, sin(a0) * s)), p.add(v3(cos(a1) * s, 0.01, sin(a1) * s)), up, up, up, V2 {}, V2 {}, V2 {})
+        }
+        if i % 5 == 2 { k.bloom(p.add(v3(0.0, 0.03, 0.0)), v3(0.0, 1.0, 0.3).norm(), 0.24, WHITE, SAFFRON, 8) }
+    }
+}

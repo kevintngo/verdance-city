@@ -1,8 +1,9 @@
 namespace town
 
 fn wf_slope(side: f32) -> Vec<V2> {
-    let over: f32 = if side < 0.0 { 0.55 } else { 0.20 }
-    let pts = [v2(WF_HALF + over, WF_EAVE - over * 0.60), v2(WF_HALF, WF_EAVE), v2(1.68, 4.86), v2(1.12, 5.64), v2(0.56, 6.40), v2(0.0, WF_PEAK)]
+    let rise = WF_PEAK - WF_EAVE
+    let over: f32 = 0.62
+    let pts = [v2(WF_HALF + over, WF_EAVE - over * 0.52), v2(WF_HALF, WF_EAVE), v2(1.68, WF_EAVE + rise * 0.23), v2(1.12, WF_EAVE + rise * 0.50), v2(0.56, WF_EAVE + rise * 0.76), v2(0.0, WF_PEAK)]
     wf_smooth([v2(WF_CX + side * q.x, q.y) for q in pts], 5)
 }
 
@@ -13,8 +14,6 @@ fn wf_gable() -> Vec<V2> {
     out
 }
 
-fn wf_under(x: f32) -> f32 { wf_height(wf_gable(), x) }
-
 fn Kit.wf_turf_roof(mut k: Kit, line: [V2], zf: f32, zb: f32, thick: f32, sag: f32, dense: f32, spread: f32, seed: u32) {
     let n = line.len() - 1
     let deep = zf - zb
@@ -22,11 +21,23 @@ fn Kit.wf_turf_roof(mut k: Kit, line: [V2], zf: f32, zb: f32, thick: f32, sag: f
     let total: f32 = 0.0
     for i in 0..n { total += line[i + 1].sub(line[i]).len() }
     let r = WfRoof { zf, zb, thick, sag, ph: f((seed % 97).to_u64()) }
-    k.skin(n, nv, { _, _ => (WF_LINING, 0) }, { u, v => v2(v * deep, u * total) }, { u, v => r.at(line, u, v, 0.0) })
+    k.skin(n, nv, { _, _ => (WF_HEWN, 0) }, { u, v => v2(v * deep, u * total) }, { u, v => r.at(line, u, v, 0.0) })
     k.use(TURF_CUT, 0)
-    k.prism(wf_band(line, 0.0, thick * 0.75), zf - 0.4, zf - 0.02)
-    k.sheet(n, 1, { u, v => r.at(line, u, 1.0, v * thick) })
-    for u in [0.0f32, 1.0] { k.sheet(nv, 1, { a, b => r.at(line, u, a, b * thick * 0.9) }) }
+    k.prism(wf_band(line, 0.0, thick * 0.5), zf - 0.4, zf - 0.02)
+    k.use(WF_SOD, 0)
+    k.sheet(n, 1, { u, v => r.at(line, u, 1.0, v * r.depth(u, zb)) })
+    k.use(WF_SOD, 0)
+    for u in [0.0f32, 1.0] {
+        let nn = wf_along_n(line, u)
+        let out = if u > 0.5 { v2(nn.y, -nn.x) } else { v2(-nn.y, nn.x) }
+        k.sheet(nv, 6, { a, b =>
+            let h = r.depth(u, mix(zf, zb, a))
+            let ang = b * PI
+            let p = r.at(line, u, a, h * (0.5 + 0.5 * cos(ang)))
+            let o = 0.14 * sin(ang) * (0.8 + 0.6 * noise2(a * 14.0, u * 3.0, 8))
+            v3(p.x + out.x * o, p.y + out.y * o, p.z)
+        })
+    }
     k.skin(n * 2, nv * 2, { u, v => let p = r.top(line, u, v); (wf_sod(p.x + p.y * 0.5, p.z), 0) }, { u, v => v2(u * total, v * deep) }, { u, v => r.top(line, u, v) })
     k.use(WF_SOD, 0)
     k.sheet(n * 2, 5, { u, v =>
@@ -45,19 +56,35 @@ fn Kit.wf_turf_roof(mut k: Kit, line: [V2], zf: f32, zb: f32, thick: f32, sag: f
         let u = k.dice.roll()
         let v = k.dice.roll() * reach
         let p = r.top(line, u, v)
-        if p.x > 5.62 { continue }
         let nn = wf_along_n(line, u)
         let up = v3(nn.x, nn.y + 0.4, 0.3).norm()
         let q = k.dice.roll()
         if q < 0.45 { k.wf_moss(p, up, k.dice.span(0.16, 0.32)) }
-        else if q < 0.90 { k.wf_grass(p, k.dice.span(0.12, 0.28), 5, WF_SODGREENS) }
+        else if q < 0.96 { k.wf_grass(p, k.dice.span(0.12, 0.28), 5, WF_SODGREENS) }
         else { k.wf_posy(p, k.dice.span(0.14, 0.26), k.dice.pick(WF_BLOOMS)) }
+    }
+    for i in 0..70 {
+        let u = k.dice.span(0.02, 0.98)
+        let v = k.dice.span(0.75, 1.0)
+        let p = r.top(line, u, v)
+        let nn = wf_along_n(line, u)
+        if i % 2 == 0 { k.wf_moss(p, v3(nn.x, nn.y + 0.4, 0.3).norm(), k.dice.span(0.18, 0.32)) } else { k.wf_grass(p, k.dice.span(0.14, 0.28), 5, WF_SODGREENS) }
+    }
+    for u in [0.0f32, 1.0] {
+        let nn = wf_along_n(line, u)
+        let out = if u > 0.5 { v2(nn.y, -nn.x) } else { v2(-nn.y, nn.x) }
+        for i in 0..26 {
+            let a = (f(i) + k.dice.roll()) / 26.0
+            let h = r.depth(u, mix(zf, zb, a))
+            let p = r.at(line, u, a, h * 0.6).add(v3(out.x * 0.12, out.y * 0.12, 0.0))
+            if i % 2 == 0 { k.wf_moss(p, v3(out.x, 0.6, 0.4).norm(), k.dice.span(0.16, 0.26)) }
+            else { k.use(BLADE, k.dice.pick(WF_SODGREENS)); for q in 0..3 { k.leaf(p.add(v3(0.0, 0.0, k.dice.sway(0.06))), v3(out.x * 0.6 + k.dice.sway(0.3), k.dice.span(-1.0, 0.3), 0.2).norm(), v3(out.x, 0.5, 0.6).norm(), k.dice.span(0.12, 0.24), 0.04) } }
+        }
     }
     let m = (total * 11.0 * dense).to_u64()
     for i in 0..m {
         let u = (f(i) + k.dice.roll()) / f(m)
         let p = r.top(line, u, 0.0)
-        if p.x > 5.66 { continue }
         let nn = wf_along_n(line, u)
         if i % 3 == 0 { k.wf_moss(p.add(v3(0.0, -0.04, 0.07)), v3(nn.x * 0.6, nn.y * 0.6 + 0.3, 0.8).norm(), k.dice.span(0.14, 0.24)) }
         else { k.wf_grass(p.add(v3(0.0, -0.03, 0.05)), k.dice.span(0.10, 0.22), 4, WF_SODGREENS) }
@@ -74,96 +101,30 @@ struct WfRoof { zf: f32, zb: f32, thick: f32, sag: f32, ph: f32 }
 
 fn WfRoof.depth(r: WfRoof, u: f32, z: f32) -> f32 {
     let lump = 0.07 * noise2(u * 9.0 + r.ph, z * 1.3, 41) + 0.03 * noise2(u * 27.0 + r.ph, z * 3.5, 42)
-    let tip = if r.thick > 0.3 { mix(1.0, 0.45, step(0.90, 1.0, u)) } else { 1.0 }
+    let tip = if r.thick > 0.3 { mix(0.6, 1.0, step(0.0, 0.08, min(u, 1.0 - u))) } else { 1.0 }
     (r.thick + lump * r.thick / 0.4) * tip
 }
+
 fn WfRoof.at(r: WfRoof, line: [V2], u: f32, v: f32, o: f32) -> V3 {
     let p = wf_along(line, u)
     let nn = wf_along_n(line, u)
-    let tuck = if r.thick > 0.3 { 0.22 * step(0.85, 1.0, u) * step(0.0, 0.5, v) } else { 0.0 }
-    v3(p.x + nn.x * o - tuck, p.y + nn.y * o - r.sag * sin(v * PI) + tuck * 0.6, mix(r.zf, r.zb, v))
+    v3(p.x + nn.x * o, p.y + nn.y * o - r.sag * sin(v * PI), mix(r.zf, r.zb, v))
 }
+
 fn WfRoof.top(r: WfRoof, line: [V2], u: f32, v: f32) -> V3 { r.at(line, u, v, r.depth(u, mix(r.zf, r.zb, v))) }
 
-@derive(Copy)
-struct WfHip { x0: f32, x1: f32, zf: f32, zb: f32, eave: f32, rise: f32, hip0: f32, hip1: f32, sag: f32 = 0.08, ph: f32 = 0.0 }
-
-fn WfHip.y(h: WfHip, x: f32, z: f32) -> f32 {
-    let zm = (h.zf + h.zb) * 0.5
-    let half = (h.zf - h.zb) * 0.5
-    let a = sat(1.0 - abs(z - zm) / half)
-    let b = min(sat((x - h.x0) / max(h.hip0, 0.01)), sat((h.x1 - x) / max(h.hip1, 0.01)))
-    let t = min(a, b)
-    let u = sat((x - h.x0) / (h.x1 - h.x0))
-    let s = t * (0.80 + 0.20 * t)
-    h.eave + h.rise * s - h.sag * sin(u * PI) * t
-}
-fn WfHip.top(h: WfHip, x: f32, z: f32, thick: f32) -> f32 {
-    let edge = min(min(x - h.x0, h.x1 - x), min(h.zf - z, z - h.zb))
-    let lump = 0.06 * noise2(x * 1.4 + h.ph, z * 1.4, 43) + 0.025 * noise2(x * 4.0 + h.ph, z * 4.0, 44)
-    h.y(x, z) + (thick + lump) * mix(0.7, 1.0, sat(edge / 0.3))
-}
-
-fn Kit.wf_hip_roof(mut k: Kit, h: WfHip, thick: f32, dense: f32) {
-    let w = h.x1 - h.x0
-    let d = h.zf - h.zb
-    let nu = umax((w / 0.15).to_u64(), 8)
-    let nv = umax((d / 0.15).to_u64(), 8)
-    k.skin(nu * 2, nv * 2, { u, v => (wf_sod(mix(h.x0, h.x1, u), mix(h.zf, h.zb, v)), 0) }, { u, v => v2(u * w, v * d) }, { u, v => let x = mix(h.x0, h.x1, u); let z = mix(h.zf, h.zb, v); v3(x, h.top(x, z, thick), z) })
-    k.use(WF_HEWN, 0)
-    k.sheet(nu / 2, nv / 2, { u, v => let x = mix(h.x0, h.x1, u); let z = mix(h.zf, h.zb, v); v3(x, h.y(x, z) - 0.02, z) })
-    let rim: [(V2, V2); 4] = [(v2(h.x0, h.zf), v2(h.x1, h.zf)), (v2(h.x1, h.zf), v2(h.x1, h.zb)), (v2(h.x1, h.zb), v2(h.x0, h.zb)), (v2(h.x0, h.zb), v2(h.x0, h.zf))]
-    for i in 0..4 {
-        let a = rim[i].0
-        let b = rim[i].1
-        let l = b.sub(a).len()
-        let e = b.sub(a).norm()
-        let out = v2(-e.y, e.x)
-        let m = umax((l / 0.2).to_u64(), 2)
-        k.use(WF_HEWN, 0)
-        k.sheet(m, 1, { u, v => let p = a.lerp(b, u); v3(p.x, h.y(p.x, p.y) - 0.10 + v * 0.16, p.y) })
-        k.use(WF_SOD, 0)
-        k.sheet(m * 2, 4, { u, v =>
-            let p = a.lerp(b, u)
-            let y0 = h.y(p.x, p.y) + 0.02 + 0.04 * noise2(u * l * 5.0, f(i), 9)
-            let y1 = h.top(p.x, p.y, thick)
-            let bulge = 0.08 * sin(v * PI)
-            v3(p.x + out.x * bulge, mix(y0, y1, v), p.y + out.y * bulge)
-        })
-        if i == 2 { continue }
-        let g = (l * 10.0 * dense).to_u64()
-        for j in 0..g {
-            let p = a.lerp(b, (f(j) + k.dice.roll()) / f(g))
-            let y = h.top(p.x, p.y, thick)
-            let o = v3(p.x + out.x * 0.06, y - 0.06, p.y + out.y * 0.06)
-            k.use(BLADE, k.dice.pick(WF_SODGREENS))
-            for q in 0..3 { k.leaf(o.add(v3(k.dice.sway(0.05), -0.04 * f(q), 0.0)), v3(out.x * 0.5 + k.dice.sway(0.5), k.dice.span(-1.0, 0.2), out.y * 0.5).norm(), v3(out.x, 0.6, out.y + 0.3).norm(), k.dice.span(0.12, 0.26), 0.04) }
-            if j % 2 == 0 { k.wf_moss(o, v3(out.x, 0.7, out.y + 0.2).norm(), k.dice.span(0.16, 0.26)) }
-        }
-    }
-    let count = (w * d * 0.6 * 11.0 * dense).to_u64()
-    for i in 0..count {
-        let x = k.dice.span(h.x0 + 0.05, h.x1 - 0.05)
-        let z = mix(h.zf - 0.05, (h.zf + h.zb) * 0.5 - 0.1, k.dice.roll())
-        let p = v3(x, h.top(x, z, thick), z)
-        let up = v3(h.y(x - 0.1, z) - h.y(x + 0.1, z), 0.25, h.y(x, z - 0.1) - h.y(x, z + 0.1)).norm()
-        let q = k.dice.roll()
-        if q < 0.5 { k.wf_moss(p, up, k.dice.span(0.18, 0.34)) }
-        else if q < 0.88 { k.wf_grass(p, k.dice.span(0.12, 0.28), 5, WF_SODGREENS) }
-        else { k.wf_posy(p, k.dice.span(0.14, 0.26), k.dice.pick(WF_BLOOMS)) }
+fn Kit.wf_boards(mut k: Kit, x0: f32, x1: f32, y0: f32, z: f32, top: f32 -> f32, tones: [u32]) {
+    let x = x0
+    while x < x1 - 0.02 {
+        let w = min(k.dice.span(0.13, 0.19), x1 - x)
+        let lo = y0 + k.dice.span(0.0, 0.05)
+        let lean = k.dice.sway(0.008)
+        k.use(OAK, k.dice.pick(tones))
+        let d = k.dice.span(0.0, 0.015)
+        k.prism([v2(x + 0.006, lo), v2(x + w - 0.006, lo + k.dice.sway(0.01)), v2(x + w - 0.006 + lean, top(x + w)), v2(x + 0.006 + lean, top(x))], z, z + 0.03 + d)
+        x += w
     }
     k.dye = 0
-}
-
-const WF_FLUE: V3 = V3 { x: 4.55, y: 8.35, z: -2.95 }
-const WF_DOOR: f32 = 0.22
-const WF_LWIN: f32 = 1.12
-
-fn wf_loft_front() -> Front {
-    Front { x0: WF_X0, y0: WF_LOFT, x1: WF_X1, y1: WF_PEAK + 0.05, eye: v3(WF_CX, WF_LOFT + 1.75, 8.5), eave: WF_EAVE + 0.08, top: 0.12, mood: v3(0.62, 0.78, 1.04) }
-}
-fn wf_kitchen_front() -> Front {
-    Front { x0: WF_X0, y0: WF_FLOOR, x1: WF_X1, y1: WF_CEIL, eye: v3(WF_CX, WF_FLOOR + 1.85, 8.5), mood: v3(0.50, 0.72, 1.14) }
 }
 
 fn Kit.wf_window(mut k: Kit, q: Win, z: f32, seed: u32) {
@@ -183,7 +144,21 @@ fn Kit.wf_window(mut k: Kit, q: Win, z: f32, seed: u32) {
         k.box(q.x - a, q.y + dy - 0.016, z - 0.10, q.x + a, q.y + dy + 0.016, z - 0.062)
     }
     if q.brow != Brow.Circle { k.use(WF_HEWN, 0); k.box(q.x - q.w * 0.5 - 0.14, q.y - 0.06, z - 0.16, q.x + q.w * 0.5 + 0.14, q.y, z + 0.12) }
-    k.city_view(q.x, q.y, q.w, q.h, z - 0.62, 1, seed)
+    let l = q.x - q.w * 0.5 - 0.45
+    let r = q.x + q.w * 0.5 + 0.45
+    let lo = q.y - 0.45
+    let hi = q.y + q.h + 0.45
+    let zb = z - 0.36
+    let ph = f((seed % 11).to_u64())
+    k.use(FARAWAY, 0)
+    k.flat([v3(l, lo, zb), v3(r, lo, zb), v3(r, hi, zb), v3(l, hi, zb)])
+    k.dye = BUTTER
+    k.ridge(l, r, lo, zb + 0.04, 16, { u => q.y + q.h * (0.42 + 0.07 * sin(u * 4.4 + ph)) })
+    k.dye = MEADOW
+    k.ridge(l, r, lo, zb + 0.10, 16, { u => q.y + q.h * (0.26 + 0.05 * sin(u * 3.1 + ph * 1.7)) })
+    k.dye = GROVE
+    k.ridge(l, r, lo, zb + 0.16, 14, { u => q.y + q.h * (0.12 + 0.03 * sin(u * 7.0 + ph)) })
+    k.dye = 0
 }
 
 fn Kit.wf_outside_window(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, shutter: u32, flowers: bool) {
@@ -218,9 +193,8 @@ fn Kit.wf_outside_window(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, shu
         for i in 0..n {
             let px = mix(x - w * 0.5, x + w * 0.5, (f(i) + 0.5) / f(n))
             k.foliage(v3(px, y - 0.06, z + 0.16), v3(0.13, 0.10, 0.11), WF_TREEGREENS, 0.09)
-            for j in 0..3 { k.bloom(v3(px + k.dice.sway(0.08), y - 0.02 + k.dice.span(0.0, 0.1), z + 0.27), v3(0.0, 0.5, 1.0).norm(), 0.09, [MARIGOLD, TERRACOTTA, IVORY, MUSTARD][(i + j) % 4], UMBER, 5) }
+            for j in 0..3 { k.bloom(v3(px + k.dice.sway(0.08), y - 0.02 + k.dice.span(0.0, 0.1), z + 0.27), v3(0.0, 0.5, 1.0).norm(), 0.09, [MARIGOLD, IVORY, MUSTARD, IVORY][(i + j) % 4], UMBER, 5) }
         }
-        k.spill(x - w * 0.4, x + w * 0.3, y - 0.12, z + 0.28, 0.35, 0.8, 0)
     }
 }
 
@@ -248,25 +222,29 @@ fn Kit.wf_chimney(mut k: Kit, x: f32, z: f32, y0: f32, y1: f32, w: f32) {
     k.use(CEMENT_PLAIN, SANDSTONE)
     k.box(x - w * 0.62, y1 + 0.34, z - d * 0.62, x + w * 0.62, y1 + 0.44, z + d * 0.62)
     k.taper(x, y1 + 0.44, z, w * 1.0, d, 0.14, w * 0.4, d * 0.4)
-    k.wf_moss(v3(x - w * 0.3, y1 + 0.5, z + d * 0.3), v3(-0.3, 1.0, 0.5).norm(), 0.25)
+}
+
+const WF_FLUE: V3 = V3 { x: 4.55, y: 5.50, z: -2.75 }
+const WF_ROOF_BACK: f32 = -3.6
+
+fn wf_kitchen_front() -> Front {
+    Front { x0: WF_X0, y0: WF_FLOOR, x1: WF_X1, y1: WF_CEIL, eye: v3(WF_CX, WF_FLOOR + 1.85, 8.5), mood: v3(0.50, 0.72, 1.14) }
 }
 
 fn Kit.wf_house(mut k: Kit) {
     let g = wf_gable()
-    k.wf_wing()
-
     k.use(WF_STONES, 0)
-    k.box(WF_X0 - 0.26, -0.05, -WF_DEEP - 0.2, WF_X1 + 0.26, WF_FLOOR - 0.08, 0.12)
+    k.box(WF_X0 - 0.28, -0.4, -WF_DEEP - 0.2, WF_X1 + 0.28, WF_FLOOR - 0.08, 0.12)
     let x = WF_X0 - 0.2
     while x < WF_X1 + 0.2 {
-        let s = k.dice.span(0.10, 0.17)
+        let s = k.dice.span(0.09, 0.14)
         k.use(WF_STONES, 0)
-        k.ball(v3(x, 0.09, 0.12), v3(s * 1.3, s * 0.7, 0.06), 8)
-        x += s * 2.6
+        k.ball(v3(x, 0.07, 0.12), v3(s * 1.4, s * 0.62, 0.06), 8)
+        x += s * 2.7
     }
     k.use(WF_LOGS, 0)
-    k.box(WF_X0 - 0.22, WF_FLOOR - 0.08, -WF_DEEP - 0.2, WF_X0 - 0.06, WF_EAVE, -0.02)
-    k.box(WF_X1 + 0.06, WF_FLOOR - 0.08, -WF_DEEP - 0.2, WF_X1 + 0.22, WF_EAVE, -0.02)
+    k.box(WF_X0 - 0.22, WF_FLOOR - 0.08, -WF_DEEP - 0.2, WF_X0 - 0.06, WF_EAVE + 0.1, -0.02)
+    k.box(WF_X1 + 0.06, WF_FLOOR - 0.08, -WF_DEEP - 0.2, WF_X1 + 0.22, WF_EAVE + 0.1, -0.02)
 
     let kw = Win { cols: 3, rows: 2, ..win(WF_KWIN, WF_FLOOR + 1.05, 1.1, 0.98) }
     k.use(WF_LIME, 0)
@@ -277,35 +255,22 @@ fn Kit.wf_house(mut k: Kit) {
     k.box(WF_X0 - 0.06, WF_FLOOR - 0.1, -WF_DEEP, WF_X1 + 0.06, WF_FLOOR, -0.002)
     k.ceiling(WF_X0, WF_X1, WF_CEIL, WF_DEEP, BOARDS, NUT)
     k.joists(WF_X0, WF_X1, WF_CEIL, WF_DEEP, 6, 0.13, 0.16, WALNUT)
-
-    let lw = Win { cols: 2, rows: 3, ..arch_win(WF_CX, WF_LOFT + WF_LWIN, 1.05, 1.35) }
-    k.use(WF_FLOORWOOD, 0)
-    k.box(WF_X0 - 0.06, WF_CEIL + 0.06, -WF_DEEP, WF_X1 + 0.06, WF_LOFT, -0.002)
-    k.use(WF_LINING, 0)
-    k.shell(WF_X0, WF_X1, WF_LOFT, WF_EAVE + 0.1, WF_DEEP, false)
-    let wall_: Vec<V2> = [v2(WF_X1 + 0.1, WF_LOFT - 0.05)]
-    for i in 0..g.len() { let q = g[g.len() - 1 - i]; if abs(q.x - WF_CX) < WF_HALF + 0.12 { wall_.push(v2(q.x, q.y + 0.12)) } }
-    wall_.push(v2(WF_X0 - 0.1, WF_LOFT - 0.05))
-    k.plate(wall_, [hole(lw.x, lw.y, lw.w, lw.h, lw.brow)], -WF_DEEP - 0.16, -WF_DEEP)
-    k.wf_window(lw, -WF_DEEP, 9)
-
     k.wf_kitchen()
-    k.wf_loft()
+    k.wf_gable_face(g)
 
-    k.wf_turf_roof(g, 0.24, -WF_DEEP - 0.9, 0.44, 0.0, 1.1, 4.4, 3)
+    k.wf_turf_roof(g, 0.24, WF_ROOF_BACK, 0.46, 0.0, 0.9, 4.0, 3)
     k.wf_roof_trim(g)
-    k.wf_chimney(WF_FLUE.x, WF_FLUE.z, 4.6, WF_FLUE.y - 0.5, 0.72)
+    k.wf_chimney(WF_FLUE.x, WF_FLUE.z, 3.0, WF_FLUE.y - 0.5, 0.70)
 
     k.use(WF_HEWN, 0)
     for x in [WF_X0 - 0.12, WF_X1 + 0.12] { k.wf_hewn(v2(x, WF_FLOOR - 0.1), v2(x, WF_EAVE + 0.08), 0.26, -0.08, 0.13) }
-    let mid = (WF_CEIL + WF_LOFT) * 0.5
-    k.wf_hewn(v2(WF_X0 - 0.34, mid), v2(WF_X1 + 0.32, mid), 0.28, -0.08, 0.16)
-    k.wf_hewn(v2(WF_X0 - 0.30, WF_FLOOR - 0.08), v2(WF_X1 + 0.30, WF_FLOOR - 0.08), 0.16, -0.08, 0.18)
+    let mid = WF_CEIL + 0.06
+    k.wf_hewn(v2(WF_X0 - 0.34, mid), v2(WF_X1 + 0.34, mid), 0.26, -0.08, 0.16)
+    k.wf_hewn(v2(WF_X0 - 0.32, WF_FLOOR - 0.08), v2(WF_X1 + 0.32, WF_FLOOR - 0.08), 0.16, -0.08, 0.18)
     for s in [-1.0f32, 1.0] {
         let px = WF_CX + s * (WF_HALF + 0.02)
         k.use(WF_HEWN, 0)
         k.crook(v2(px, WF_CEIL - 0.62), v2(px - s * 0.12, WF_CEIL - 0.16), v2(px - s * 0.55, WF_CEIL + 0.02), 0.12, 0.0, 0.10)
-        k.crook(v2(px, WF_LOFT + 0.45), v2(px - s * 0.10, WF_LOFT + 0.10), v2(px - s * 0.45, WF_LOFT - 0.02), 0.10, 0.0, 0.10)
         k.use(WF_ENDGRAIN, 0)
         for q in [v2(0.12, 0.06), v2(0.12, -0.07), v2(0.12, -0.75)] { k.wf_disc(v3(px + s * q.x, mid + q.y, 0.175), 0.025, 0.05) }
     }
@@ -316,10 +281,30 @@ fn Kit.wf_house(mut k: Kit) {
         k.use(WF_ENDGRAIN, 0)
         k.box(jx - 0.055, mid - 0.065, 0.24, jx + 0.055, mid + 0.055, 0.245)
     }
-
     k.wf_fill(v3(WF_CX - 0.8, WF_FLOOR + 1.8, 0.7), 2.6, 7.0)
     k.wf_fill(v3(WF_CX + 1.0, WF_FLOOR + 1.6, 0.5), 2.0, 6.0)
-    k.wf_fill(v3(WF_CX, WF_LOFT + 1.7, 0.7), 3.2, 7.5)
+}
+
+fn Kit.wf_gable_face(mut k: Kit, g: [V2]) {
+    let wall_: Vec<V2> = [v2(WF_X1 + 0.15, WF_CEIL)]
+    for i in 0..g.len() { let q = g[g.len() - 1 - i]; if abs(q.x - WF_CX) < WF_HALF + 0.16 { wall_.push(v2(q.x, q.y + 0.08)) } }
+    wall_.push(v2(WF_X0 - 0.15, WF_CEIL))
+    k.use(WF_DARK, 0)
+    k.prism(wall_, -WF_DEEP - 0.1, -0.10)
+    k.wf_boards(WF_X0 - 0.1, WF_X1 + 0.1, WF_CEIL + 0.1, -0.10, { x => wf_height(g, x) + 0.08 }, [NUT, CEDAR, NUT, OCHRE, NUT, WALNUT])
+    let y0 = WF_CEIL + 0.48
+    k.wf_outside_window(WF_CX, y0, -0.06, 0.78, 0.86, 0, true)
+    k.use(WF_HEWN, 0)
+    for s in [-1.0f32, 1.0] {
+        let x = WF_CX + s * 0.62
+        k.wf_hewn(v2(x, WF_CEIL + 0.15), v2(x, wf_height(g, x)), 0.12, -0.08, 0.0)
+        let x2 = WF_CX + s * 1.75
+        k.wf_hewn(v2(x2, WF_CEIL + 0.18), v2(x, WF_CEIL + 1.05), 0.10, -0.08, -0.01)
+    }
+    let cy = y0 + 1.02
+    let half: f32 = 0.75
+    k.wf_hewn(v2(WF_CX - half, cy), v2(WF_CX + half, cy), 0.12, -0.08, 0.01)
+    k.wf_hewn(v2(WF_CX, cy), v2(WF_CX, WF_PEAK), 0.12, -0.08, 0.0)
 }
 
 fn Kit.wf_roof_trim(mut k: Kit, g: [V2]) {
@@ -327,9 +312,9 @@ fn Kit.wf_roof_trim(mut k: Kit, g: [V2]) {
     k.use(WF_HEWN, 0)
     for s in [-1.0f32, 1.0] {
         let top = v2(WF_CX, WF_PEAK + 0.05)
-        let dir = v2(-s * 0.60, 0.80)
-        k.wf_hewn(top.sub(dir.mul(0.5)), top.add(dir.mul(0.95)), 0.13, zf + 0.06 + 0.03 * s, zf + 0.12 + 0.03 * s)
-        for dx in [0.75f32, 1.55, 2.15] {
+        let dir = v2(-s * 0.70, 0.71)
+        k.wf_hewn(top.sub(dir.mul(0.5)), top.add(dir.mul(0.85)), 0.13, zf + 0.06 + 0.03 * s, zf + 0.12 + 0.03 * s)
+        for dx in [0.95f32, 1.75] {
             let x = WF_CX + s * dx
             let y = wf_height(g, x) - 0.12
             k.use(WF_HEWN, 0)
@@ -339,18 +324,13 @@ fn Kit.wf_roof_trim(mut k: Kit, g: [V2]) {
             k.use(WF_HEWN, 0)
         }
         let e = if s < 0.0 { g[0] } else { g[g.len() - 1] }
-        k.wf_drum(v3(e.x, e.y + 0.12, zf + 0.12), v3(e.x, e.y + 0.12, if s > 0.0 { -0.6 } else { -WF_DEEP - 0.9 }), 0.09, 10)
+        k.wf_drum(v3(e.x, e.y + 0.08, zf + 0.12), v3(e.x, e.y + 0.08, WF_ROOF_BACK), 0.09, 10)
         k.use(WF_ENDGRAIN, 0)
-        k.wf_disc(v3(e.x, e.y + 0.12, zf + 0.125), 0.07, 0.01)
+        k.wf_disc(v3(e.x, e.y + 0.08, zf + 0.125), 0.07, 0.01)
         k.use(WF_HEWN, 0)
     }
     k.wf_drum(v3(WF_CX, WF_PEAK - 0.16, -0.1), v3(WF_CX, WF_PEAK - 0.16, zf + 0.2), 0.11, 10)
     k.use(WF_ENDGRAIN, 0)
     k.wf_disc(v3(WF_CX, WF_PEAK - 0.16, zf + 0.205), 0.085, 0.01)
-    k.spill(WF_X1 + 0.05, WF_X1 + 0.30, WF_EAVE - 0.15, zf + 0.1, 1.3, 1.2, SAFFRON)
-    k.spill(WF_X0 - 0.5, WF_X0 - 0.15, WF_EAVE - 0.2, zf + 0.1, 0.7, 1.0, MARIGOLD)
-    for q in [v3(-1.3, 0.0, -2.0), v3(1.0, 0.0, -0.8), v3(-0.5, 0.0, -2.6), v3(1.7, 0.0, -2.0)] {
-        let x = WF_CX + q.x
-        k.shrub(x, wf_height(g, x) + 0.42, q.z, 0.24, WF_TREEGREENS, if q.x < 0.0 { MARIGOLD } else { 0 })
-    }
+    k.spill(WF_X1 + 0.25, WF_X1 + 0.55, WF_EAVE - 0.28, zf + 0.1, 0.9, 1.0, SAFFRON)
 }

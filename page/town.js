@@ -108,11 +108,10 @@ const town = (() => {
   const phone = matchMedia('(pointer: coarse)').matches
   const thrifty = phone || navigator.connection?.saveData === true
   const REACH = thrifty ? 0.35 : 0.5
-  const ALONG = 8000
-  const PLACES = phone ? 5 : 9
+  const ALONG = 6000
+  const PLACES = phone ? 8 : 16
   const TILES = phone ? 34 : 120
   const pens = [], rooms = []
-  const strips = []
   const levels = []
   let W = 0, H = 0, dpr = 1
   let edge = { left: 0, top: 0, right: 1, bottom: 1 }
@@ -129,7 +128,7 @@ const town = (() => {
     return b
   }
   const come = {}
-  const SHEET = 8e5, FOLK = 1.8e6, INK = 4.3e5
+  const SHEET = 6e5, FOLK = 6e5, INK = 4.3e5
   async function bring(src, size) {
     if (!location.protocol.startsWith('http')) return src
     try {
@@ -165,10 +164,9 @@ const town = (() => {
     const ahead = touched || rooms.some(r => r.time >= 1) ? REACH : 0
     while (coming < 3) {
       let pick = null, turn = Infinity
-      for (const r of strips) if (!r.folk && !r.far && 1.5 < turn) { turn = 1.5; pick = [r, 'folk', '-cast', FOLK] }
       for (const r of rooms) {
         if (r.sheet === 'lost' || r.far > ahead || r.gap > ALONG) continue
-        const near = (r.far ? 2 + r.far * 2 : 0) + Math.abs(r.x + r.w / 2 - view.x) * 1e-6
+        const near = (r.far ? 2 + r.far * 2 : 0) + Math.hypot(r.x + r.w / 2 - view.x, r.y + r.h / 2 - view.y) * 1e-6
         if (!r.sheet && near < turn) { turn = near; pick = [r, 'sheet', '', SHEET] }
         if (!r.folk && near + 1 < turn) { turn = near + 1; pick = [r, 'folk', '-cast', FOLK] }
       }
@@ -180,8 +178,12 @@ const town = (() => {
     }
   }
   function plan() {
-    const hw = W / 2 / view.zoom
-    for (const r of [...rooms, ...strips]) { r.gap = Math.max(0, r.x - view.x - hw, view.x - hw - r.x - r.w); r.far = r.gap / (2 * hw) }
+    const hw = W / 2 / view.zoom, hh = H / 2 / view.zoom
+    for (const r of rooms) {
+      const gx = Math.max(0, r.x - view.x - hw, view.x - hw - r.x - r.w), gy = Math.max(0, r.y - view.y - hh, view.y - hh - r.y - r.h)
+      r.gap = Math.hypot(gx, gy)
+      r.far = Math.hypot(gx / (2 * hw), gy / (2 * hh))
+    }
     load()
     const open = rooms.filter(r => r.sheet === 'open')
     if (open.length <= PLACES) return
@@ -189,7 +191,7 @@ const town = (() => {
     if (r.far < REACH * 1.3 && r.gap < ALONG * 1.3 || r.folk === 'coming' || r.folk === 'here') return
     r.lines = r.patches = r.washes = null
     r.sheet = undefined
-    r.folk = r.bare ? 'open' : undefined
+    r.folk = undefined
     troupe.close(r)
   }
   function lose(r, kind) {
@@ -221,7 +223,7 @@ const town = (() => {
   let inked = false, ready = false, number = 0, lastBorn = 0
   const api = {
     sheet(list) {
-      list.forEach((r, n) => rooms.push({ ...r, y: r.y - r.sky, h: r.h + r.sky, foot: r.y, folk: r.bare ? 'open' : undefined, n, far: 0, born: 0, time: 0 }))
+      list.forEach((r, n) => rooms.push({ ...r, n, far: 0, gap: 0, born: 0, time: 0 }))
       edge = {
         left: Math.min(...rooms.map(r => r.x)), top: Math.min(...rooms.map(r => r.y)),
         right: Math.max(...rooms.map(r => r.x + r.w)), bottom: Math.max(...rooms.map(r => r.y + r.h))
@@ -233,7 +235,6 @@ const town = (() => {
       fetchScript({ src: 'page/ink.js', size: INK, came: () => inked, lost: sorry })
       bloom()
     },
-    street(list) { list.forEach((r, i) => strips.push({ ...r, foot: r.y, n: -1 - i, street: true, far: 0, time: 1 })) },
     async ink(text) {
       inked = true
       let module, own
@@ -257,7 +258,7 @@ const town = (() => {
       opener().worker.postMessage({ do: 'open', n: r.n, small: a, size, jpeg: b, w: r.w >> 1, h: r.h >> 1 }, [a.buffer, b.buffer])
     },
     cast(name, size, small) {
-      const r = rooms.find(q => q.name === name) ?? strips.find(q => q.name === name), a = plain(small)
+      const r = rooms.find(q => q.name === name), a = plain(small)
       r.folk = 'here'
       opener().worker.postMessage({ do: 'cast', n: r.n, small: a, size }, [a.buffer])
     }
@@ -288,15 +289,14 @@ const town = (() => {
       if (calm) r.time = 1
       return
     }
-    const whose = n => rooms[n] ?? strips[-1 - n]
     if (m.cast !== undefined) {
-      const r = whose(m.cast)
+      const r = rooms[m.cast]
       troupe.open(r, m.data)
       r.folk = 'open'
       return
     }
     if (m.failed) {
-      const r = whose(m.n)
+      const r = rooms[m.n]
       console.warn(r ? `${r.name}: ${m.why}` : m.why)
       if (m.failed === 'open') lose(r, 'sheet')
       else if (m.failed === 'cast') lose(r, 'folk')
@@ -398,9 +398,9 @@ const town = (() => {
   }
   function smallOf(r) {
     if (r.small) return r.small
-    const w = Math.min(T, Math.ceil(r.w * FAR)), h = Math.ceil(r.h * FAR)
+    const w = Math.ceil(r.w * FAR), h = Math.ceil(r.h * FAR)
     r.small = []
-    for (let y = 0; y < h; y += T) r.small.push({ r, x: r.x, y: r.y + y / FAR, w, h: Math.min(T, h - y), asked: false, pic: null })
+    for (let y = 0; y < h; y += T) for (let x = 0; x < w; x += T) r.small.push({ r, x: r.x + x / FAR, y: r.y + y / FAR, w: Math.min(T, w - x), h: Math.min(T, h - y), asked: false, pic: null })
     return r.small
   }
 
@@ -461,7 +461,11 @@ const town = (() => {
     const ox = W / 2 - view.x * view.zoom, oy = H / 2 - view.y * view.zoom
     screen.imageSmoothingQuality = now - moved > 120 ? 'high' : 'low'
     screen.imageSmoothingEnabled = true
-    if (!ready) for (const r of rooms) if (r.small && r.time >= 1 && r.far === 0) for (const q of r.small) if (q.pic) { const x0 = Math.round(ox + r.x * view.zoom), x1 = Math.round(ox + (r.x + r.w) * view.zoom); screen.drawImage(q.pic, 0, 0, r.w * FAR, q.h, x0, oy + q.y * view.zoom, x1 - x0, q.h / FAR * view.zoom) }
+    if (!ready) {
+      screen.globalCompositeOperation = 'darken'
+      for (const r of rooms) if (r.small && r.time >= 1 && r.far === 0) for (const q of r.small) if (q.pic) screen.drawImage(q.pic, ox + q.x * view.zoom, oy + q.y * view.zoom, q.w / FAR * view.zoom, q.h / FAR * view.zoom)
+      screen.globalCompositeOperation = 'source-over'
+    }
     for (const l of ready ? [newest] : levels) {
       const s = view.zoom / l.zoom, still = Math.abs(s - 1) < 1e-6
       const bx = still ? Math.round(ox) : ox, by = still ? Math.round(oy) : oy
@@ -480,7 +484,7 @@ const town = (() => {
     if (apart) {
       if (apart.canvas.width !== W || apart.canvas.height !== H) { apart.canvas.width = W; apart.canvas.height = H } else apart.clearRect(0, 0, W, H)
     }
-    troupe.paint(apart ?? screen, view.zoom, x, y, window_(), still, now, calm, rooms)
+    troupe.paint(apart ?? screen, view.zoom, x, y, window_(), still, now, calm)
     if (troupe.coming) dirty = true
     api.after?.({ x, y, zoom: view.zoom, laid: newest.zoom, dpr }, now)
   }
@@ -494,13 +498,13 @@ const town = (() => {
 
   function frameUp() {
     const w = edge.right - edge.left, h = edge.bottom - edge.top
-    const asked = rooms.find(r => r.name === location.hash.slice(1)), home = asked ?? rooms.find(r => r.name === 'skyfarm') ?? rooms[rooms.length >> 1]
-    const top = Math.max(home.y, home.foot - 360), tall = home.y + home.h - top
-    least = Math.max(W / (w * 1.02) * 0.9, 0.62 * H / h, phone ? 0.15 : 0)
+    const asked = rooms.find(r => r.name === location.hash.slice(1)), home = asked ?? rooms.find(r => r.name === 'skyfarm') ?? rooms[0]
+    least = Math.min(W / w, H / h) * 0.92
     most = 2.2 * dpr
-    view.zoom = Math.min(H / tall, W / (home.w * 0.985))
+    const fit = Math.min(H / home.h, W / home.w)
+    view.zoom = clampZoom(asked ? fit * 0.9 : Math.min(fit * 0.85, Math.max(H, W * 0.6) / 4600))
     view.x = home.x + home.w / 2
-    view.y = H / view.zoom > tall * 1.02 ? home.y + home.h - H / view.zoom / 2 + 40 : top + tall / 2
+    view.y = home.y + home.h / 2
     level(view.zoom)
   }
 
@@ -521,13 +525,14 @@ const town = (() => {
   }
 
   function grow(now) {
-    const hw = W / 2 / view.zoom
+    const hw = W / 2 / view.zoom, hh = H / 2 / view.zoom
     for (const r of rooms) {
       if (r.sheet !== 'open' || r.time >= 1) continue
       if (!r.born) {
-        const part = Math.min(r.x + r.w, view.x + hw) - Math.max(r.x, view.x - hw)
-        if (part <= 0 || part < Math.min(r.w, 2 * hw) * 0.06 && now - moved < 700) continue
-        r.born = lastBorn = Math.max(now, lastBorn + 400)
+        const across = Math.min(r.x + r.w, view.x + hw) - Math.max(r.x, view.x - hw), down = Math.min(r.y + r.h, view.y + hh) - Math.max(r.y, view.y - hh)
+        if (across <= 0 || down <= 0) continue
+        if ((across < Math.min(r.w, 2 * hw) * 0.06 || down < Math.min(r.h, 2 * hh) * 0.06) && now - moved < 700) continue
+        r.born = lastBorn = Math.max(now, lastBorn + (awaited.length > 6 ? 200 : 400))
         r.slow = awaited.includes(r) ? 6000 : 3200
       }
       r.time = Math.max(r.time, Math.min(1, Math.floor(Math.max(0, now - r.born) / 83) * 83 / r.slow))

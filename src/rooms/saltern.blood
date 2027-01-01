@@ -1,52 +1,41 @@
 namespace town
 
-const QY_TOP: f32 = 17.4
+fn qy_rim(x: f32, d: f32, ox: f32, oy: f32) -> V2 { qy_seen(x, d, 0.0).add(v2(ox, oy)) }
 
-const QY_TX0: f32 = -5.1
-const QY_TX1: f32 = -1.5
-const QY_EX1: f32 = 1.6
-const QY_TZ: f32 = -3.3
-const QY_TDEEP: f32 = 1.5
-const QY_WALK: f32 = 10.6
-const QY_EWALK: f32 = 9.0
-const QY_GALLERY: f32 = 5.4
-const QY_BASIN: f32 = 0.5
-const QY_HUB: V3 = V3 { x: -3.55, y: 14.0, z: -3.75 }
-const QY_ROTOR: f32 = 1.95
-
-const QY_H0: f32 = -1.75
-const QY_H1: f32 = 3.05
-const QY_F0: f32 = 0.14
-const QY_C0: f32 = 2.85
-const QY_F1: f32 = 3.07
-const QY_C1: f32 = 5.3
-const QY_U1: f32 = 1.85
-const QY_RIDGE_X: f32 = -0.35
-const QY_RIDGE: f32 = 6.75
-const QY_DEEP: f32 = 2.9
-const QY_WALL: f32 = 0.22
+fn qy_outline() -> Vec<V2> {
+    let l = QY_X0
+    let r = QY_X1
+    let b = QY_BACK
+    let pts: Vec<V2> = [
+        qy_rim(l, 0.0, -1.7, -0.6), qy_rim(-7.0, 0.0, 0.0, -1.15), qy_rim(-3.0, 0.0, 0.0, -1.3), qy_rim(1.5, 0.0, 0.0, -1.0), qy_rim(5.5, 0.0, 0.0, -1.25), qy_rim(r, 0.0, 1.7, -0.6),
+        qy_rim(r, 2.5, 2.1, 0.0), qy_rim(r, 5.5, 2.7, 0.0), qy_rim(r, 8.5, 1.9, 0.0), qy_rim(r, 12.0, 2.9, 0.0), qy_rim(r, 15.5, 2.2, 0.0), qy_rim(r, b, 2.6, 0.6),
+        qy_rim(6.5, b, 0.0, 1.05), qy_rim(2.0, b, 0.0, 0.9), qy_rim(-3.0, b, 0.0, 1.4), qy_rim(-8.0, b, 0.0, 1.8), qy_rim(l, b, -3.2, 1.2),
+        qy_rim(l, 14.0, -3.0, 0.0), qy_rim(l, 10.5, -2.0, 0.0), qy_rim(l, 7.0, -2.6, 0.0), qy_rim(l, 3.0, -1.9, 0.0),
+    ]
+    eased(pts, 2)
+}
 
 pub fn saltern() -> Room {
     let k = city_kit("saltern", 211)
     let m = k.qy_looks()
-    k.city_deck(m.walk, 0, 12)
-    k.qy_yard(m)
+    k.qy_field(m)
+    let from = k.since()
     k.qy_tower(m)
     k.qy_pump(m)
     k.qy_store(m)
-    k.qy_hall(m)
-    k.qy_loft(m)
-    k.qy_annex(m)
-    k.qy_field(m)
-    let mood = v3(0.82, 0.84, 0.92)
-    let fronts: Vec<Front> = [
-        Front { eye: v3((QY_H0 + QY_H1) * 0.5, QY_F0 + 2.1, 8.5), deepest: 3.2, ..room_front(QY_H0, QY_F0, QY_H1, QY_C0, mood) },
-        Front { eye: v3((QY_H0 + QY_U1) * 0.5 + 0.2, QY_F1 + 2.0, 8.5), deepest: 3.2, ..room_front(QY_H0, QY_F1, QY_U1, QY_C1, mood) },
-        qy_field_front(),
-    ]
-    let room = city_room(k, "saltern", QY_TOP, fronts)
+    k.qy_dooryard(m)
+    k.qy_warp(from, qy_mount())
+    let fronts: Vec<Front> = [qy_field_front()]
+    let room = city_room(k, "saltern", 9.0, fronts)
     room.moves = qy_moves()
     room.graded(v3(1.04, 1.0, 0.96), 1.04, 1.0)
+    let v = vignette(qy_outline(), v2(-3.5, 1.0), v2(10.5, 9.5))
+    v.open = true
+    v.melt = 1.4
+    v.ragged = 1.25
+    v.hush = 0.3
+    room.shaped(v)
+    room.bound(-12.0, -7.3, 12.0, 8.5)
     room
 }
 
@@ -59,5 +48,11 @@ pub fn saltern_folk() -> Stage needs { std.tasks.Tasks } {
 }
 
 pub fn saltern_cover(p: V3) -> f32 {
+    let w = qy_mount().then(qy_store_at())
+    let g = w.x.len()
+    let q = p.sub(w.o).mul(1.0 / (g * g))
+    let x = q.dot(w.x)
+    let z = q.dot(w.z)
+    if abs(x) < QY_SHALF - 0.2 && z < -0.2 && z > -QY_SDEEP + 0.2 && q.y * g < QY_EAVE { return -1.0 }
     0.75
 }

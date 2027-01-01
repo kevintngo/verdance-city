@@ -1,0 +1,339 @@
+namespace town
+
+fn bz_world(p: V3) -> V3 { bz_at(p.x, p.y, p.z) }
+fn bz_grow(z: f32) -> f32 { (BZ_EYE.z - z) / BZ_EYE.z }
+fn bz_bell(x: f32) -> f32 { std.f32.exp(-x * x) }
+
+@derive(Copy)
+struct BzSwag {
+    id: u64 = 0
+    a: V3
+    b: V3
+    low: V2
+    w: f32 = 1.2
+    z: f32 = -4.0
+    flip: f32 = 0.0
+    seed: u32 = 1
+    ramp: u64 = 0
+    from: f32 = 0.0
+    to: f32 = 1.0
+    ink: u32 = 7
+}
+
+const BZ_SWAGS: u64 = 3
+const BZ_TAILED: u64 = 1
+const BZ_TAIL: f32 = 5.0
+
+fn bz_swag_of(i: u64) -> BzSwag {
+    let mx = seen_at(BZ_EYE, BZ_MAST).x - 0.14
+    match i {
+        0 => BzSwag { id: 0, a: v3(-6.7, 10.95, -4.6), b: v3(mx, 10.5, BZ_MAST.z - 0.3), low: v2(0.7, 7.15), z: -5.0, w: 1.3, flip: 0.6, ramp: 2, from: 0.15, to: 0.85, seed: 3, ink: 8 }
+        1 => BzSwag { id: 1, a: v3(-6.6, 9.7, -4.1), b: v3(mx, 11.4, BZ_MAST.z), low: v2(2.1, 5.1), z: -4.1, w: 1.35, ramp: 1, from: 0.1, to: 0.85, seed: 8, ink: 10 }
+        _ => BzSwag { id: 2, a: v3(-6.62, 10.7, -3.6), b: v3(mx, 9.55, BZ_MAST.z + 0.3), low: v2(-0.6, 5.25), z: -3.1, w: 1.7, ramp: 0, from: 0.0, to: 0.9, seed: 31, ink: 7 }
+    }
+}
+
+fn bz_roll_keys(id: u64) -> Vec<V2> {
+    match id {
+        0 => [v2(0.0, 0.2), v2(0.22, 0.85), v2(0.42, 0.2), v2(0.8, 0.25), v2(1.0, 0.2)]
+        1 => [v2(0.0, 0.2), v2(0.3, 0.25), v2(0.48, 0.85), v2(0.66, 0.2), v2(0.84, 0.75), v2(1.0, 0.2)]
+        _ => [v2(0.0, 0.2), v2(0.24, 0.95), v2(0.48, 0.1), v2(0.74, 0.9), v2(1.0, 0.2)]
+    }
+}
+
+fn Kit.bz_swags(mut k: Kit, m: BzLooks) {
+    for i in 0..BZ_SWAGS { k.bz_swag(m.airy, bz_swag_of(i)) }
+}
+
+fn BzSwag.ph(s: BzSwag) -> f32 { f((s.seed % 13).to_u64()) * 1.3 }
+fn BzSwag.held(s: BzSwag) -> f32 { s.w * 0.13 }
+
+fn BzSwag.hang(s: BzSwag, x: f32) -> f32 {
+    let la = s.low.x - s.a.x
+    let lb = s.b.x - s.low.x
+    let ha = s.a.y - s.low.y
+    let hb = s.b.y - s.low.y
+    let c0 = min(ha / (la * la), hb / (lb * lb))
+    let l = if x < s.low.x { la } else { lb }
+    let h = if x < s.low.x { ha } else { hb }
+    let q = c0 * l * l / h
+    let t = sat(abs(x - s.low.x) / l)
+    s.low.y + h * (q * t * t + (1.0 - q) * power(t, 3.0))
+}
+
+fn BzSwag.mid(s: BzSwag, t: f32) -> V3 {
+    let x = mix(s.a.x, s.b.x, t)
+    let z = s.z + (s.a.z - s.z) * (1.0 - step(0.0, 0.2, t)) + (s.b.z - s.z) * (1.0 - step(0.0, 0.2, 1.0 - t))
+    v3(x, s.hang(x), z)
+}
+
+const BZ_TWIST: f32 = 0.17
+
+fn BzSwag.waist(s: BzSwag, v: f32) -> f32 { if s.flip <= 0.0 { 0.0 } else { bz_bell((v - s.flip) / 0.06) } }
+
+fn BzSwag.roll(s: BzSwag, keys: [V2], v: f32) -> f32 {
+    let r = through(keys, v)
+    if s.flip > 0.0 { r + PI * step(s.flip - BZ_TWIST, s.flip + BZ_TWIST, v) } else { r }
+}
+
+@derive(Copy)
+struct BzRing { mid: V3, side: V3, out: V3, half: f32, g: f32, t: f32, free: f32, pinch: f32 = 0.0, hem: f32 = 0.0, hang: f32 = 0.0 }
+
+fn bz_run(path: [V3]) -> Vec<f32> {
+    let run: Vec<f32> = [0.0]
+    for i in 1..path.len() { run.push(run[i - 1] + v2(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y).len()) }
+    run
+}
+
+fn bz_resample(raw: [V3], gap: f32) -> Vec<V3> {
+    let marks = bz_run(raw)
+    let long = marks[marks.len() - 1]
+    let n = umax((long / gap).to_u64(), 2)
+    let mid: Vec<V3> = []
+    let j: u64 = 1
+    for i in 0..n + 1 {
+        let g = long * f(i) / f(n)
+        while j + 1 < raw.len() && marks[j] < g { j += 1 }
+        mid.push(raw[j - 1].lerp(raw[j], sat((g - marks[j - 1]) / max(marks[j] - marks[j - 1], 0.0001))))
+    }
+    mid
+}
+
+fn bz_flat_way(path: [V3], i: u64) -> V3 {
+    let n = path.len() - 1
+    let d = path[umin(i + 3, n)].sub(path[if i > 3 { i - 3 } else { 0 }])
+    v3(d.x, d.y, 0.0).norm()
+}
+
+fn bz_ring(p: V3, way: V3, roll: f32, half: f32, g: f32, t: f32, free: f32) -> BzRing {
+    let up = v3(-way.y, way.x, 0.0)
+    let side = up.mul(cos(roll)).add(v3(0.0, 0.0, -0.6 * sin(roll)))
+    BzRing { mid: p, side, out: way.cross(side).norm(), half, g, t, free }
+}
+
+fn BzSwag.loose(s: BzSwag, swing: f32) -> Vec<V3> {
+    let ph = s.ph()
+    let pts: Vec<V3> = []
+    for i in 0..91 {
+        let v = f(i) / 90.0
+        let g = BZ_TAIL * v
+        let out_ = 0.85 - 0.65 * std.f32.exp(-g * 2.4) - 0.1 * sin(PI * sat(v * 1.2)) + 0.08 * v
+        let rise = 0.22 * (1.0 - std.f32.exp(-g * 5.0))
+        let sway_ = 0.1 * sin(g * 1.3 + ph) * step(0.1, 0.7, v) + 0.2 * power(v, 1.6) * sin(swing - v * 2.8)
+        pts.push(s.b.add(v3(out_ + sway_, rise - g, 0.12 + 1.05 * (1.0 - std.f32.exp(-g * 1.1)))))
+    }
+    pts
+}
+
+struct BzLength { rings: Vec<BzRing>, long: f32, loose: bool }
+
+fn BzSwag.length(s: BzSwag) -> BzLength {
+    let path = bz_resample([s.mid(0.5 - 0.5 * cos(PI * f(i) / 600.0)) for i in 0..601], 0.05)
+    let run = bz_run(path)
+    let n = path.len() - 1
+    let long = run[n]
+    let ph = s.ph()
+    let keys = bz_roll_keys(s.id)
+    let out: Vec<BzRing> = []
+    for i in 0..n + 1 {
+        let g = run[i]
+        let v = g / long
+        let way = bz_flat_way(path, i)
+        let right = v > 0.5
+        let near = min(g, long - g)
+        let open = 1.0 - power(1.0 - sat(near / 3.6), 2.0)
+        let waist = s.waist(v)
+        let roll = if right { s.roll(keys, v) } else { mix(1.3, s.roll(keys, v), step(0.0, 2.0, near)) }
+        let bunch = 1.0 - 0.05 * (0.5 + 0.5 * sin(g * 0.9 + ph * 1.7)) * open
+        let half = s.w * 0.5 * mix(if right { 0.26 } else { 0.5 }, 1.0, open) * bunch * (1.0 - 0.22 * waist) * if right { mix(0.7, 1.0, step(0.0, 0.5, near)) } else { 1.0 }
+        let r = bz_ring(path[i], way, roll, half, g, v, step(0.1, 1.6, near))
+        let lost = if s.flip > 0.0 { 0.0 } else { half * (1.0 - abs(cos(roll))) }
+        out.push(BzRing { mid: r.mid.go(v3(-way.y, way.x, 0.0), lost * 0.3 * open), pinch: waist, ..r })
+    }
+    BzLength { rings: out, long, loose: false }
+}
+
+fn BzSwag.hanging(s: BzSwag, swing: f32) -> BzLength {
+    let path = bz_resample(s.loose(swing), 0.05)
+    let run = bz_run(path)
+    let n = path.len() - 1
+    let long = run[n]
+    let out: Vec<BzRing> = []
+    for i in 0..n + 1 {
+        let g = run[i]
+        let q = g / long
+        let roll = 0.1 + 0.7 * bz_bell((q - 0.5) / 0.2) + 0.3 * step(0.75, 1.0, q) + 0.12 * sin(swing) * q
+        let half = mix(s.held() * 0.8, s.w * 0.46, 1.0 - power(1.0 - sat(g / (long * 0.6)), 2.2))
+        let r = bz_ring(path[i], bz_flat_way(path, i), roll, half, g, 1.0 - 0.14 * q, step(0.2, 1.3, g))
+        out.push(BzRing { hem: power(q, 7.0), hang: 1.0, ..r })
+    }
+    BzLength { rings: out, long, loose: true }
+}
+
+@derive(Copy)
+struct BzFold { u0: f32, u1: f32, g0: f32, g1: f32, bend: f32 = 0.0, root: f32 = 0.0 }
+
+fn BzFold.along(q: BzFold, g: f32) -> f32 { sat((g - q.g0) / (q.g1 - q.g0)) }
+fn BzFold.center(q: BzFold, g: f32) -> f32 { let s = q.along(g); mix(q.u0, q.u1, s) + q.bend * sin(PI * s) }
+fn BzFold.weight(q: BzFold, g: f32) -> f32 {
+    if g <= q.g0 || g >= q.g1 { return 0.0 }
+    let s = q.along(g)
+    if q.root > 0.0 { return 1.0 - s }
+    if q.root < 0.0 { return s }
+    power(sin(PI * s), 0.8)
+}
+
+fn bz_fold(v0: f32, v1: f32, u0: f32, u1: f32, bend: f32, root: f32) -> BzFold { BzFold { u0, u1, g0: v0, g1: v1, bend, root } }
+
+fn bz_fold_plan(id: u64) -> Vec<BzFold> {
+    match id {
+        0 => [
+            bz_fold(0.01, 0.2, 0.45, 0.3, 0.05, 1.0), bz_fold(0.01, 0.11, 0.6, 0.76, -0.03, 1.0),
+            bz_fold(0.17, 0.36, 0.72, 0.42, 0.06, 0.0), bz_fold(0.45, 0.66, 0.55, 0.3, 0.08, 0.0),
+            bz_fold(0.62, 0.8, 0.72, 0.55, -0.06, 0.0), bz_fold(0.82, 0.99, 0.35, 0.5, 0.05, -1.0),
+        ]
+        1 => [
+            bz_fold(0.01, 0.17, 0.5, 0.7, -0.05, 1.0), bz_fold(0.2, 0.4, 0.35, 0.6, -0.07, 0.0),
+            bz_fold(0.42, 0.64, 0.62, 0.4, 0.08, 0.0), bz_fold(0.56, 0.74, 0.28, 0.36, 0.05, 0.0),
+            bz_fold(0.78, 0.99, 0.3, 0.45, 0.05, -1.0), bz_fold(0.88, 0.99, 0.76, 0.6, 0.0, -1.0),
+        ]
+        _ => [
+            bz_fold(0.01, 0.22, 0.42, 0.26, 0.05, 1.0), bz_fold(0.01, 0.13, 0.62, 0.78, -0.03, 1.0),
+            bz_fold(0.18, 0.42, 0.7, 0.44, 0.08, 0.0), bz_fold(0.36, 0.54, 0.26, 0.36, -0.06, 0.0),
+            bz_fold(0.5, 0.74, 0.52, 0.72, -0.08, 0.0), bz_fold(0.66, 0.84, 0.3, 0.42, 0.06, 0.0),
+            bz_fold(0.8, 0.99, 0.66, 0.52, 0.05, -1.0),
+        ]
+    }
+}
+
+fn BzLength.folds(st: BzLength, s: BzSwag) -> Vec<BzFold> {
+    let plan: Vec<BzFold> = if st.loose { [bz_fold(0.03, 0.5, 0.45, 0.28, 0.06, 1.0), bz_fold(0.03, 0.3, 0.6, 0.75, -0.03, 1.0), bz_fold(0.58, 0.97, 0.58, 0.7, -0.06, 0.0)] } else { bz_fold_plan(s.id) }
+    [BzFold { g0: q.g0 * st.long, g1: q.g1 * st.long, ..q } for q in plan]
+}
+
+fn BzRing.down(r: BzRing) -> f32 { if r.side.y * (1.0 - r.hang) + r.side.x * (0.4 + r.hang) > 0.0 { -1.0 } else { 1.0 } }
+
+fn BzRing.at(r: BzRing, s: BzSwag, folds: [BzFold], u: f32) -> V3 {
+    let e = u * 2.0 - 1.0
+    let g = r.g
+    let free = r.free
+    let ph = s.ph()
+    let h = r.half
+    let fold: f32 = 0.0
+    for q in folds { let w = q.weight(g); if w > 0.0 { fold += w * bz_bell((u - q.center(g)) / 0.1) } }
+    let gather = (1.0 - free) * 0.03 * sin(u * 12.0 + ph)
+    let swell = 0.08 * free * sin(g * 1.0 + ph + e * 1.3)
+    let belly = 0.12 * free * (1.0 - e * e)
+    let coil = r.pinch * h * (0.48 - 0.88 * e * e)
+    let lower = sat(e * r.down())
+    let lip = mix(0.35 + 0.65 * lower, 0.8, r.hang)
+    let edge = 0.06 * free * e * e * lip * (sin(g * 1.05 + ph * 3.0 + e * 1.7) + 0.35 * sin(g * 1.9 + ph + e))
+    let p = r.mid.go(r.side, e * h + edge).go(r.out, -0.08 * fold * (1.0 - 0.8 * r.pinch) + gather + swell + belly + coil)
+    p.add(v3(0.0, 0.17 * r.hem * ((u - 0.5) * 1.8 + 0.45 * sin(u * 7.0 + 1.0)), 0.0))
+}
+
+fn BzRing.shade(r: BzRing, s: BzSwag, folds: [BzFold], u: f32) -> f32 {
+    let down = r.down()
+    let g = r.g
+    let ph = s.ph()
+    let sh: f32 = 0.0
+    for q in folds {
+        let w = q.weight(g)
+        if w <= 0.0 { continue }
+        let d = (u - q.center(g)) * down
+        let span_ = 0.16 * (0.4 + 0.8 * w)
+        if d > -0.01 && d < span_ * 1.6 { sh = max(sh, w * 1.15 * step(-0.01, 0.02, d) * (1.0 - step(0.0, span_ * 1.6, d))) }
+    }
+    let low = if down < 0.0 { u } else { 1.0 - u }
+    let reach_ = max(0.16 + 0.2 * sin(g * 0.7 + ph) + 0.08 * sin(g * 1.6 + ph * 2.0), 0.02)
+    sh = max(sh, r.free * 0.62 * (1.0 - step(0.0, reach_, low)))
+    let turned = 1.0 - abs(r.out.z)
+    sh = max(sh, 0.55 * step(0.45, 0.95, turned) * r.free)
+    if r.out.z < 0.0 { sh = max(sh, 0.3 + 0.4 * step(0.3, 0.9, turned)) }
+    let wave = sin(g * 1.05 + ph + (u - 0.5) * 2.4)
+    sh = max(sh, r.free * 0.3 * step(0.55, 1.0, wave) * (1.0 - 0.5 * low))
+    sh
+}
+
+fn BzSwag.tone(s: BzSwag, u: f32, t: f32) -> f32 {
+    let ph = s.ph()
+    let wob = 0.5 * sin(u * 5.0 + ph) + 0.3 * sin(u * 13.0 + ph * 2.0) + 0.2 * sin(u * 27.0)
+    sat(mix(s.from, s.to, t) + wob * 0.04)
+}
+
+fn Kit.bz_length(mut k: Kit, looks: u32, ramp: u64, s: BzSwag, st: BzLength) {
+    let folds = st.folds(s)
+    let b = st.rings
+    let n = b.len() - 1
+    let long = st.long
+    let cols: u64 = 60
+    let w = cols + 1
+    let pts: Vec<V3> = []
+    for i in 0..n + 1 { for j in 0..w { pts.push(bz_world(b[i].at(s, folds, f(j) / f(cols)))) } }
+    let paint: Vec<u32> = []
+    for i in 0..n { for j in 0..cols {
+        let u = (f(j) + 0.5) / f(cols)
+        let l = umin((sat(b[i].shade(s, folds, u)) * f(BZ_SHADES - 1) + 0.5).to_u64(), BZ_SHADES - 1)
+        paint.push(bz_air(looks, ramp, s.tone(u, b[i].t), l))
+    } }
+    k.skin(cols, n, { u, v => (paint[umin((v * f(n)).to_u64(), n - 1) * cols + umin((u * f(cols)).to_u64(), cols - 1)], 0) }, { u, v => v2(u * s.w, v * long) }, { u, v => pts[umin((v * f(n) + 0.5).to_u64(), n) * w + umin((u * f(cols) + 0.5).to_u64(), cols)] })
+    for q in folds {
+        let line: Vec<V3> = []
+        let s0: f32 = if q.root > 0.0 { 0.08 } else if q.root < 0.0 { 0.25 } else { 0.12 }
+        let s1: f32 = if q.root > 0.0 { 0.75 } else if q.root < 0.0 { 0.92 } else { 0.88 }
+        for j in 0..21 {
+            let g = mix(q.g0, q.g1, mix(s0, s1, f(j) / 20.0))
+            let i = umin((g / long * f(n)).to_u64(), n)
+            if abs(b[i].out.z) < 0.75 || b[i].pinch > 0.15 { continue }
+            line.push(bz_world(b[i].at(s, folds, q.center(g)).add(v3(0.0, 0.0, 0.03))))
+        }
+        if line.len() < 6 { continue }
+        if q.root < 0.0 { line.reverse() }
+        k.touch(line, 2.3, s.ink, if q.root != 0.0 { 0 } else { 1 }, 0.8)
+    }
+    if st.loose {
+        let count = umax((b[n].half * 2.0 / 0.06).to_u64(), 4)
+        for j in 0..count {
+            let p = pts[n * w + umin(((f(j) + 0.5) / f(count) * f(cols)).to_u64(), cols)]
+            k.faint_mark([p, p.add(v3(0.01, -0.13 - 0.05 * f(j % 2), 0.01))], 1.6, s.ink, 0.9)
+        }
+    }
+}
+
+fn Kit.bz_wrap(mut k: Kit, c: V3, r: f32, h: f32, lean: f32) {
+    k.sheet(24, 10, { u, v =>
+        let a = u * TAU
+        let bulge = 0.075 * power(sin(PI * v), 0.7) - 0.01
+        c.add(v3(cos(a) * (r + bulge), (v - 0.5) * h + lean * cos(a), sin(a) * (r + bulge)))
+    })
+}
+
+fn Kit.bz_swag(mut k: Kit, looks: u32, s: BzSwag) {
+    let st = s.length()
+    k.bz_length(looks, s.ramp, s, st)
+    let e = st.rings[0]
+    let p0 = bz_world(e.mid.go(e.side, -e.half))
+    let p1 = bz_world(e.mid.go(e.side, e.half))
+    k.use(bz_air(looks, s.ramp, s.tone(0.5, 0.0), 0), 0)
+    k.rod(p0, p1, 0.1, 12)
+    k.use(OAK, WALNUT)
+    let a = bz_world(s.a)
+    k.rod(v3(a.x, a.y, BZ_TOWER.z - 0.9), v3(a.x, a.y, max(max(p0.z, p1.z) + 0.15, BZ_TOWER.z + 0.9)), 0.07, 10)
+
+    let o = bz_world(s.b)
+    let way = o.sub(bz_world(s.mid(0.99))).norm()
+    let r = s.held() * bz_grow(o.z)
+    let c = v3(BZ_MAST.x, o.y + 0.05, BZ_MAST.z)
+    k.use(bz_air(looks, s.ramp, s.tone(0.5, 1.0), 0), 0)
+    k.tube([o.go(way, -0.3), o.go(way, -0.12), o, o.lerp(c, 0.8)], [r * 0.3, r * 0.85, r, r], 12)
+    k.bz_wrap(c, bz_mast_r(o.y) + 0.01, r * 3.0, 0.07)
+    k.use(CASK, SAND)
+    let tie = o.go(way, -0.1)
+    k.rod(tie.go(way, -0.03), tie.go(way, 0.03), r * 0.98, 12)
+}
+
+fn Kit.bz_tail(mut k: Kit, t: f32) {
+    let s = bz_swag_of(BZ_TAILED)
+    let looks = k.bz_airy_of(s.ramp, s.ramp + 1)
+    k.bz_length(looks, 0, s, s.hanging(t * TAU))
+}

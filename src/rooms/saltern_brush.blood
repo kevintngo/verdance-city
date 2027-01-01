@@ -115,3 +115,38 @@ fn Kit.qy_drips(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, n: u64, 
         if i % 5 == 0 { k.splash(v3(x, y0 + 0.02, z + 0.05), 0.3) }
     }
 }
+
+fn Kit.qy_brushside(mut k: Kit, m: QyLooks, x0: f32, x1: f32, y0: f32, y1: f32, inset: f32, seed: u32) {
+    let d = dice(seed)
+    let h = y1 - y0
+    k.use(m.brush, 0)
+    k.prism([v2(x0, y0 + 0.05), v2(x1, y0 + 0.05), v2(x1 - inset, y1), v2(x0 + inset, y1)], -0.9, -0.12)
+    let rows = umax((h / 0.36).to_u64(), 2)
+    let ch = h / f(rows)
+    for r in 0..rows {
+        let v = (f(r) + 0.5) / f(rows)
+        let xa = x0 + inset * v
+        let xb = x1 - inset * v
+        for c in 0..3 {
+            let cx = mix(xa, xb, (f(c) + 0.5) / 3.0) + d.sway(0.05)
+            let cy = y0 + ch * (f(r) + 0.5) + d.sway(0.05)
+            let hw = (xb - xa) / 6.0 + 0.06
+            let hh = ch * 0.7
+            let ph = d.roll() * 6.0
+            k.use(if d.roll() < 0.4 { m.brush2 } else { m.brush }, 0)
+            k.sheet(5, 3, { u, q =>
+                let a = u * 2.0 - 1.0
+                let b = q * 2.0 - 1.0
+                let rr = max(1.0 - 0.55 * a * a - 0.75 * b * b, 0.0)
+                v3(cx + a * hw, cy + b * hh, -0.12 + 0.16 * sqrt(rr) + 0.03 * sin(a * 9.0 + b * 5.0 + ph))
+            })
+            for i in 0..8 {
+                let p = v3(cx + d.sway(hw), cy + d.sway(hh), 0.06)
+                let ang = d.roll() * TAU
+                let l = d.span(0.08, 0.2)
+                let e = v3(cos(ang) * l, sin(ang) * l * 0.8, 0.03)
+                if i % 3 == 0 { k.use(m.twig, 0); k.qy_twig(p, e, 0.015) } else { k.faint_mark([p, p.add(e)], 1.5, if i % 4 == 1 { 16 } else { 25 }, 0.7) }
+            }
+        }
+    }
+}

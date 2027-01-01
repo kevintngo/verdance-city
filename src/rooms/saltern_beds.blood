@@ -1,210 +1,186 @@
 namespace town
 
-const QY_ROW1: f32 = 4.0
-const QY_WAY0: f32 = 7.2
-const QY_WAY1: f32 = 8.5
-const QY_ROW3: f32 = 12.0
-const QY_NEAR_END: f32 = 16.0
-const QY_SLUICE: f32 = 2.3
-const QY_YARD_A: f32 = -3.4
+const QY_X0: f32 = -10.3
+const QY_X1: f32 = 10.3
+const QY_ROW1: f32 = 4.5
+const QY_WAY0: f32 = 8.6
+const QY_WAY1: f32 = 9.7
+const QY_ROW3: f32 = 13.5
+const QY_BACK: f32 = 18.2
+const QY_YARD1: f32 = -0.6
+const QY_LINK0: f32 = -4.3
+const QY_LINK1: f32 = -3.25
+const QY_SLUICE: f32 = -0.8
 
 @derive(Copy)
 struct QyPan { a0: f32, a1: f32, b0: f32, b1: f32, kind: u64 }
 fn qy_p(a0: f32, a1: f32, b0: f32, b1: f32, kind: u64) -> QyPan { QyPan { a0, a1, b0, b1, kind } }
 
 fn qy_pans() -> Vec<QyPan> {
-    let r1 = QY_ROW1
-    let w0 = QY_WAY0
-    let w1 = QY_WAY1
-    let r3 = QY_ROW3
+    let l = QY_X0
+    let r = QY_X1
     [
-        qy_p(QY_YARD_A, 0.6, 0.0, r1, 1),
-        qy_p(0.6, 4.1, 0.0, r1, 0),
-        qy_p(4.1, 6.0, 0.0, 2.1, 9),
-        qy_p(4.1, 6.0, 2.1, r1, 2),
-        qy_p(6.0, 10.0, 0.0, r1, 3),
-        qy_p(QY_YARD_A, -1.2, r1, w0, 9),
-        qy_p(-1.2, 0.6, r1, 5.6, 4),
-        qy_p(-1.2, 0.6, 5.6, w0, 2),
-        qy_p(0.6, 4.1, r1, w0, 3),
-        qy_p(4.1, 7.4, r1, w0, 1),
-        qy_p(7.4, 11.5, r1, w0, 5),
-        qy_p(-9.0, -5.0, w1, r3, 6),
-        qy_p(-5.0, -1.4, w1, r3, 4),
-        qy_p(-1.4, 1.2, w1, 10.2, 9),
-        qy_p(-1.4, 1.2, 10.2, r3, 5),
-        qy_p(1.2, 5.4, w1, r3, 2),
-        qy_p(5.4, QY_FEED0, w1, r3, 7),
-        qy_p(QY_FEED1, 14.0, w1, r3, 4),
+        qy_p(l, -5.4, 0.0, QY_ROW1, 2),
+        qy_p(-5.4, 1.8, 0.0, QY_ROW1, 0),
+        qy_p(1.8, 6.6, 0.0, QY_ROW1, 1),
+        qy_p(6.6, r, 0.0, QY_ROW1, 4),
+        qy_p(l, -4.6, QY_ROW1, QY_WAY0, 1),
+        qy_p(-4.6, 1.2, QY_ROW1, QY_WAY0, 3),
+        qy_p(1.2, 5.8, QY_ROW1, QY_WAY0, 5),
+        qy_p(5.8, r + 0.3, QY_ROW1, QY_WAY0, 6),
+        qy_p(l, QY_LINK0, QY_WAY1, QY_ROW3, 3),
+        qy_p(QY_LINK1, 2.4, QY_WAY1, QY_ROW3, 2),
+        qy_p(2.4, 6.8, QY_WAY1, QY_ROW3, 7),
+        qy_p(6.8, r, QY_WAY1, QY_ROW3, 4),
+        qy_p(QY_YARD1, 5.2, QY_ROW3, QY_BACK, 6),
+        qy_p(5.2, r - 0.3, QY_ROW3, QY_BACK, 8),
     ]
 }
 
-fn qy_rake1() -> V3 { v3(-0.2, 2.3, -1.2) }
-fn qy_rake2() -> V3 { v3(2.0, 10.5, 1.25) }
-fn qy_rake3() -> V3 { v3(-4.4, 10.8, 1.25) }
-fn qy_rake4() -> V3 { v3(6.85, 5.9, -1.25) }
+fn qy_rake1() -> V3 { v3(-2.2, 1.7, -1.3) }
+fn qy_rake2() -> V3 { v3(-9.1, 2.6, 1.3) }
+fn qy_rake3() -> V3 { v3(-5.8, 6.6, -1.3) }
+fn qy_rake4() -> V3 { v3(2.7, 1.9, 1.3) }
 fn qy_keeper() -> V3 { v3(QY_SLUICE + 1.3, QY_ROW1 - 0.05, -1.45) }
-fn qy_loader() -> V3 { v3(-3.0, 5.9, -1.5) }
-fn qy_barrowman() -> V3 { v3(-0.6, (QY_WAY0 + QY_WAY1) * 0.5, -1.5708) }
+fn qy_barrowman() -> V3 { v3(-2.5, (QY_WAY0 + QY_WAY1) * 0.5 + 0.02, -1.5708) }
+
+fn Kit.qy_streak(mut k: Kit, a: f32, b: f32, ra: f32, rb: f32, h: f32, seed: u32) {
+    let ph = unit(hash(seed)) * 6.0
+    k.sheet(16, 1, { u, v =>
+        let w = power(sin(u * PI), 0.7) * (0.75 + 0.25 * sin(u * 9.0 + ph) + 0.15 * sin(u * 17.0 + ph * 2.0))
+        qy_g(a + (u - 0.5) * 2.0 * ra, b + (v - 0.5) * 2.0 * rb * max(w, 0.03) + rb * 0.3 * sin(u * 5.0 + ph), h)
+    })
+}
+
+fn qy_margin(mut d: Dice, side: u64, near: f32, far: f32) -> V2 {
+    let o = d.span(near, far)
+    if side == 0 { return v2(d.span(-12.0, 12.0), -o * 1.6) }
+    if side == 1 { let b = d.span(-0.5, 19.0); return v2(QY_X1 + o / qy_scale(b), b) }
+    if side == 2 { let b = d.span(-0.5, 19.0); return v2(QY_X0 - o / qy_scale(b), b) }
+    v2(d.span(-14.0, 14.0), QY_BACK + o * 5.0)
+}
+
+fn Kit.qy_ground(mut k: Kit, br: QyBrines) {
+    let from = k.since()
+    k.use(br.land, 0)
+    k.qy_patch(-45.0, 45.0, -5.2, 70.0, QY_LOW)
+    let d = dice(818)
+    for i in 0..56 {
+        let q = qy_margin(mut d, i % 4, 0.35, 1.6)
+        let g = 1.0 / qy_scale(q.y)
+        k.use(if i % 3 == 0 { br.damp } else { br.crust }, 0)
+        k.qy_streak(q.x, q.y, d.span(0.5, 1.6) * g, d.span(0.08, 0.2) * g * g, QY_LOW + 0.008 + 0.0002 * f(i), 50 + i.to_u32())
+    }
+    for i in 0..36 {
+        let q = qy_margin(mut d, i % 4, 0.4, 1.3)
+        let w = d.span(0.1, 0.3) / qy_scale(q.y)
+        k.faint_mark([qy_g(q.x - w, q.y, 0.0), qy_g(q.x, q.y + 0.03, 0.0), qy_g(q.x + w, q.y, 0.0)], 1.2, 16, 0.28)
+    }
+    k.tag(from, MELTS)
+}
+
+fn qy_yard_h(a: f32, b: f32) -> f32 {
+    let n = 0.8 * noise2(a * 0.45, b * 0.45, 91)
+    let left = sat((QY_X0 - 1.0 - a + n) / 2.6)
+    let back = sat((b - QY_BACK - 0.8 + n) / 3.0)
+    let front = sat((QY_ROW3 + 1.2 - b + n * 0.5) / 1.6) * sat((QY_X0 - a) / 0.8)
+    let right = sat((a - QY_YARD1) / (1.2 + 1.5 * sat((b - QY_BACK) / 3.0) + n * 0.4))
+    mix(QY_DIKE - 0.006, QY_LOW - 0.01, step(0.0, 1.0, max(max(left, back), max(front, right))))
+}
+
+fn Kit.qy_yard(mut k: Kit, br: QyBrines) {
+    let from = k.since()
+    k.use(br.yard, 0)
+    k.sheet(30, 16, { u, v => let a = mix(QY_X0 - 5.0, QY_YARD1, u); let b = mix(QY_ROW3, QY_BACK + 6.0, v); qy_g(a, b, qy_yard_h(a, b)) })
+    k.sheet(8, 6, { u, v => let a = mix(QY_X0 - 5.0, QY_X0, u); let b = mix(QY_ROW3 - 1.5, QY_ROW3, v); qy_g(a, b, mix(qy_yard_h(a, b), QY_LOW - 0.012, sat((QY_ROW3 - b) / 1.2))) })
+    k.sheet(8, 8, { u, v => let a = mix(QY_YARD1, QY_YARD1 + 3.5, u); let b = mix(QY_BACK, QY_BACK + 6.0, v); qy_g(a, b, qy_yard_h(a, b)) })
+    k.tag(from, MELTS)
+}
+
+fn Kit.qy_walks(mut k: Kit, m: QyLooks, br: QyBrines) {
+    k.qy_apron(br, QY_X0, QY_X1, QY_WAY0, QY_WAY1)
+    k.qy_skirt(br, QY_X0, QY_X1, QY_WAY0, QY_WAY1, 7)
+    k.qy_apron(br, QY_LINK0, QY_LINK1, QY_WAY1, QY_ROW3 + 0.2)
+    let d = dice(515)
+    let w = k.put(qy_world())
+    k.use(m.board, 0)
+    let mid = (QY_WAY0 + QY_WAY1) * 0.5
+    for j in 0..2 {
+        let b = mid - 0.26 + 0.29 * f(j)
+        let a = QY_X0 + 1.2 + 0.5 * f(j)
+        while a < 6.0 {
+            let e = a + d.span(2.2, 3.0)
+            k.box(a, QY_DIKE, -b - 0.23, e - 0.04, QY_DIKE + 0.035, -b)
+            a = e
+        }
+    }
+    for j in 0..2 {
+        let a = QY_LINK0 + 0.26 + 0.3 * f(j)
+        k.box(a, QY_DIKE, -QY_ROW3 - 1.3 + 0.2 * f(j), a + 0.24, QY_DIKE + 0.035, -mid - 0.3)
+    }
+    k.at = w
+    for _ in 0..22 {
+        let a = d.span(QY_X0 + 0.3, QY_X1 - 0.6)
+        let b = d.span(QY_WAY0 + 0.1, QY_WAY1 - 0.1)
+        k.faint_mark([qy_g(a, b, QY_DIKE + 0.02), qy_g(a + 0.2, b + 0.03, QY_DIKE + 0.02), qy_g(a + d.span(0.3, 0.6), b, QY_DIKE + 0.02)], 1.3, 7, 0.35)
+    }
+}
+
+fn Kit.qy_rakelines(mut k: Kit, q: V3) {
+    let dir: f32 = if q.z > 0.0 { 1.0 } else { -1.0 }
+    for i in 0..5 {
+        let b = q.y - 0.55 + 0.26 * f(i)
+        let a0 = q.x + dir * (0.9 + 0.1 * sin(f(i) * 2.0))
+        k.faint_mark([qy_g(a0 + dir * 1.5 * f(j) / 8.0, b + 0.1 * sin(f(j) / 8.0 * PI), 0.05) for j in 0..9], 2.2, 1, 0.55)
+    }
+}
+
+fn Kit.qy_clump(mut k: Kit, a: f32, b: f32, h: f32, s: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let at = k.put(qy_gstand(a + d.sway(0.45 * s), b + d.sway(0.6 * s), h, 0.0))
+        if i % 3 == 2 { k.qy_samphire(0.0, 0.0, 0.0, 1.5 * s) } else { k.qy_grass(0.0, 0.0, 0.0, d.span(0.35, 0.65) * s, 12) }
+        k.at = at
+    }
+}
+
+fn Kit.qy_planting(mut k: Kit) {
+    k.qy_clump(QY_X0 - 1.0, 15.8, qy_yard_h(QY_X0 - 1.0, 15.8) - 0.03, 1.4, 6, 11)
+    k.qy_clump(QY_X0 - 1.4, 18.8, qy_yard_h(QY_X0 - 1.4, 18.8) - 0.03, 1.5, 5, 12)
+    k.qy_clump(QY_X1 + 0.5, QY_BACK - 0.6, QY_LOW, 1.4, 6, 13)
+    k.qy_clump(QY_X1 + 0.75, 9.3, QY_LOW, 1.0, 4, 15)
+    k.qy_clump(QY_X0 - 0.55, 9.2, QY_LOW, 1.1, 4, 16)
+    k.qy_clump(-5.4, -0.5, QY_LOW, 0.75, 3, 17)
+    let tufts: [(f32, f32); 4] = [(1.8, QY_ROW1), (5.8, QY_WAY1), (2.4, QY_ROW3), (6.6, 0.05)]
+    for i in 0..4 {
+        let at = k.put(qy_gstand(tufts[i].0, tufts[i].1, QY_DIKE, 0.0))
+        if i % 2 == 0 { k.qy_samphire(0.0, 0.0, 0.0, 1.4) } else { k.qy_grass(0.0, 0.0, 0.0, 0.45, 11) }
+        k.at = at
+    }
+}
 
 fn Kit.qy_field(mut k: Kit, m: QyLooks) {
-    let stone = k.stuff(Look { lay: .Ashlar, w: 0.62, h: 0.36, bevel: 0.03, pale: 0.95, motley: 0.7, wash: v3(0.505, 0.505, 0.455), pitch: 9.0, ink: 8, most: 0.5 })
-    k.half_pier(-6.0, -1.0, stone)
     let br = k.qy_brines()
-    let d = dice(2718)
-
-    k.use(br.mud, 0)
-    k.sheet(8, 24, { u, v => let b = (QY_ROW3 + 0.5) * v; qy_on(qy_plan_x(mix(-7.0, 7.0, u), b), b, -0.1) })
-
+    k.qy_ground(br)
+    k.qy_yard(br)
     let pans = qy_pans()
-    for i in 0..pans.len() { let p = pans[i]; k.qy_pan(br, p.a0, p.a1, p.b0, p.b1, p.kind, p.b0 < 0.01, 0, 100 + i.to_u32()) }
-    k.qy_apron(br, -9.0, 13.0, QY_WAY0, QY_WAY1)
-    k.qy_apron(br, -9.0, QY_YARD_A, 0.0, QY_WAY0)
-    k.qy_distance(m, br)
-    k.qy_section(m, pans)
-
-    k.use(m.board, 0)
-    for j in 0..2 { let b = QY_WAY0 + 0.4 + 0.28 * f(j); k.qy_patch(-8.0, 13.0, b, b + 0.22, QY_DIKE + 0.03) }
-
-    let heaps: [(f32, f32, f32); 26] = [
-        (-2.75, 0.9, 0.5), (-2.8, 2.9, 0.44), (-1.8, 3.25, 0.36),
-        (1.3, 1.0, 0.36), (3.45, 0.9, 0.3),
-        (4.75, 0.8, 0.36), (5.4, 1.4, 0.32), (5.0, 3.0, 0.36), (6.8, 2.6, 0.45),
-        (-2.0, 6.4, 0.36), (-1.9, 4.9, 0.32), (-0.3, 6.4, 0.3),
-        (1.4, 6.3, 0.38), (3.2, 6.5, 0.34),
-        (4.8, 5.0, 0.38), (5.3, 6.5, 0.34), (8.3, 5.6, 0.45),
-        (-2.1, 11.1, 0.42), (-2.0, 9.5, 0.36), (-0.6, 9.3, 0.34), (0.4, 9.4, 0.34),
-        (4.7, 9.5, 0.45), (4.6, 11.1, 0.42), (3.5, 11.3, 0.38),
-        (6.5, 11.0, 0.42), (10.2, 10.0, 0.45),
+    for i in 0..pans.len() {
+        let p = pans[i]
+        k.qy_pan(br, p.a0, p.a1, p.b0, p.b1, p.kind, 100 + i.to_u32())
+        k.qy_skirt(br, p.a0, p.a1, p.b0, p.b1, 7)
+    }
+    k.qy_walks(m, br)
+    let heaps: [(f32, f32, f32); 8] = [
+        (-4.6, 3.1, 0.55), (1.0, 1.3, 0.45), (-6.2, 1.25, 0.48), (5.7, 3.1, 0.58),
+        (-8.9, 7.5, 0.52), (4.6, 7.2, 0.5), (-6.6, 11.6, 0.56), (8.5, 3.1, 0.5),
     ]
-    for h in heaps { k.qy_heap(br, h.0, h.1, h.2, 0) }
-
-    k.qy_rakelines(-2.4, -0.7, 1.1, 2.3)
-    k.qy_rakelines(2.6, 4.2, 9.3, 10.5)
-    k.qy_rakelines(-3.9, -2.6, 9.6, 10.8)
-
+    for h in heaps { k.qy_heap(br, h.0, h.1, h.2) }
+    for q in [qy_rake1(), qy_rake2(), qy_rake3(), qy_rake4()] { k.qy_rakelines(q) }
     k.qy_sluice(m, br)
-    k.qy_landing(m, br.salt[0])
-
-    let tufts: [(f32, f32); 14] = [(0.6, 4.0), (4.1, 4.0), (6.0, 2.1), (-1.2, 7.2), (4.1, 7.2), (7.4, 7.2), (-5.0, 8.5), (1.2, 8.5), (5.4, 8.5), (-1.4, 12.0), (1.2, 12.0), (5.4, 12.0), (-5.0, 12.0), (8.0, 8.5)]
-    for i in 0..14 {
-        let at = k.put(qy_gstand(tufts[i].0 + d.sway(0.08), tufts[i].1, QY_DIKE, 0.0))
-        if i % 3 == 0 { k.qy_samphire(0.0, 0.0, 0.0, 1.3) } else { k.qy_grass(0.0, 0.0, 0.0, d.span(0.3, 0.5), 11) }
-        k.at = at
+    k.qy_planting()
+    let d = dice(2718)
+    for i in 0..18 {
+        let p = pans[(i * 5) % pans.len()]
+        k.glint(qy_g(d.span(p.a0 + 0.8, p.a1 - 0.8), d.span(p.b0 + 0.8, p.b1 - 0.8), 0.1), 0.2, 2.0, 1)
     }
-    let stakes: [(f32, f32, u32); 8] = [(4.1, 2.1, INDIGO), (-1.2, 5.6, PERSIMMON), (0.6, 7.2, INDIGO), (7.4, 4.0, CHALK), (-1.4, 8.5, PERSIMMON), (7.6, 8.5, INDIGO), (9.1, 12.0, CHALK), (-1.4, 12.0, PERSIMMON)]
-    for q in stakes {
-        let at = k.put(qy_gstand(q.0, q.1, QY_DIKE, 0.0))
-        k.use(m.dark_wood, 0)
-        k.block(0.0, -0.05, 0.0, 0.07, 0.75, 0.07)
-        k.use(PAINTED, q.2)
-        k.block(0.0, 0.55, 0.0, 0.09, 0.18, 0.09)
-        k.at = at
-    }
-    for i in 0..16 {
-        let p = pans[(i * 7) % pans.len()]
-        let a = d.span(max(p.a0, -6.0) + 0.5, min(p.a1, max(p.a0, -6.0) + 3.5) - 0.4)
-        k.glint(qy_g(a, d.span(p.b0 + 0.5, p.b1 - 0.5), 0.1), 0.2, 2.0, 1)
-    }
-}
-
-fn Kit.qy_rakelines(mut k: Kit, a0: f32, a1: f32, b0: f32, b1: f32) {
-    for i in 0..6 {
-        let b = mix(b0, b1, f(i) / 5.0)
-        k.faint_mark([qy_g(mix(a0, a1, f(j) / 8.0) + 0.1 * sin(f(i) * 2.0), b + 0.12 * sin(f(j) / 8.0 * PI), 0.05) for j in 0..9], 2.2, 1, 0.6)
-    }
-}
-
-const QY_FEED0: f32 = 7.6
-const QY_FEED1: f32 = 9.1
-
-fn qy_band(b: f32) -> u64 { if b < QY_ROW3 - 0.1 { 0 } else { umin(1 + (max(b - QY_ROW3, 0.0) / 5.5).to_u64(), QY_BANDS - 1) } }
-
-fn Kit.qy_farpan(mut k: Kit, br: QyBrines, a0: f32, a1: f32, b0: f32, b1: f32, kind: u64, heaps: u64, seed: u32) {
-    let band = qy_band(b0)
-    k.qy_pan(br, a0, a1, b0, b1, kind, false, band, seed)
-    if heaps == 0 { return }
-    let d = dice(seed + 7)
-    let w = a1 - a0 - 1.2
-    let n = umax((w / 1.5).to_u64() + 1, 1)
-    for r in 0..heaps {
-        let b = mix(b0, b1, if heaps == 1 { 0.5 } else { mix(0.34, 0.7, f(r) / f(heaps - 1)) })
-        for i in 0..n {
-            let a = if n == 1 { (a0 + a1) * 0.5 } else { mix(a0 + 0.75, a1 - 0.75, f(i) / f(n - 1)) }
-            k.qy_heap(br, a + d.sway(0.08), b + d.sway(0.1), d.span(0.38, 0.46), band)
-        }
-    }
-}
-
-fn Kit.qy_distance(mut k: Kit, m: QyLooks, br: QyBrines) {
-    let d = dice(606)
-    let r3 = QY_ROW3
-    let e = QY_NEAR_END
-    k.use(br.dike[1], 0)
-    k.sheet(8, 16, { u, v => let b = mix(r3, 44.0, v); qy_on(qy_plan_x(mix(-7.5, 7.5, u), b), b, -0.1) })
-
-    let first: [(f32, f32, u64, u64); 7] = [(-11.0, -5.0, 7, 0), (-5.0, -1.4, 5, 1), (-1.4, 1.2, 8, 0), (1.2, 4.4, 6, 0), (4.4, QY_FEED0, 3, 2), (QY_FEED1, 12.0, 2, 1), (12.0, 17.0, 7, 0)]
-    for i in 0..7 { let q = first[i]; k.qy_farpan(br, q.0, q.1, r3, e, q.2, q.3, 300 + i.to_u32()) }
-
-    let seed: u32 = 400
-    for side in 0..2 {
-        let b0 = e
-        let row: u64 = 0
-        while b0 < 38.0 {
-            let b1 = b0 + d.span(3.6, 4.8) + 0.5 * f(row)
-            let a = if side == 0 { QY_FEED0 } else { QY_FEED1 }
-            let end = if side == 0 { qy_ga(-7.0, b1) } else { qy_ga(7.0, b1) }
-            while (side == 0 && a > end) || (side == 1 && a < end) {
-                let w = d.span(2.8, 5.6) * (1.0 + 0.12 * f(row))
-                let a0 = if side == 0 { a - w } else { a }
-                let a1 = a0 + w
-                let r = d.roll() + 0.07 * f(row) + 0.1 * sin(a * 0.4 + f(row) * 1.7)
-                let kind: u64 = if r < 0.1 { 1 } else if r < 0.22 { 2 } else if r < 0.3 { 9 } else if r < 0.44 { 3 } else if r < 0.58 { 4 } else if r < 0.7 { 5 } else if r < 0.92 { 6 } else if r < 1.1 { 7 } else { 8 }
-                let heaps: u64 = if row < 3 && (kind <= 4 || kind == 9) && d.roll() < 0.6 { 1 } else { 0 }
-                seed += 1
-                k.qy_farpan(br, a0, a1, b0, b1, kind, heaps, seed)
-                a = if side == 0 { a0 } else { a1 }
-            }
-            b0 = b1
-            row += 1
-        }
-    }
-    k.qy_feeder(m, br)
-    let lb = k.put(qy_layer(-6.0))
-    let back = k.qy_twin(QY_HAZE, 21, 0.05)
-    k.use(back, 0)
-    k.box(-7.0, -2.2, -0.1, 7.0, -0.9, 0.0)
-    k.at = lb
-}
-
-fn Kit.qy_feeder(mut k: Kit, m: QyLooks, br: QyBrines) {
-    let d = dice(77)
-    let stops: [f32; 6] = [QY_WAY1, QY_ROW3, 17.5, 23.0, 28.5, 46.0]
-    for i in 0..5 {
-        let b0 = stops[i]
-        let b1 = stops[i + 1]
-        k.use(br.top[i], 0)
-        k.qy_patch(QY_FEED0, QY_FEED0 + 0.25, b0, b1, QY_DIKE)
-        k.qy_patch(QY_FEED1 - 0.25, QY_FEED1, b0, b1, QY_DIKE)
-        k.use(br.dike[i], 0)
-        k.sheet(1, 6, { u, v => qy_g(mix(QY_FEED0 + 0.25, QY_FEED0 + 0.42, u), mix(b0, b1, v), mix(QY_DIKE, -0.02, u)) })
-        k.sheet(1, 6, { u, v => qy_g(mix(QY_FEED1 - 0.25, QY_FEED1 - 0.42, u), mix(b0, b1, v), mix(QY_DIKE, -0.02, u)) })
-        let water = k.qy_wet(hex(0x80b2ad), i)
-        k.use(water, 0)
-        k.qy_patch(QY_FEED0 + 0.4, QY_FEED1 - 0.4, b0, b1, -0.02)
-        for j in 0..6 {
-            let a = d.span(QY_FEED0 + 0.55, QY_FEED1 - 0.55)
-            let b = d.span(b0 + 0.4, min(b1, 36.0) - 1.0)
-            k.faint_mark([qy_g(a, b, 0.03), qy_g(a + 0.03, b + 0.5, 0.03), qy_g(a, b + 1.0, 0.03)], 1.6, 1, 0.6)
-        }
-    }
-    k.use(br.dike[0], 0)
-    k.qy_patch(QY_FEED0, QY_FEED1, QY_WAY1, QY_WAY1 + 0.3, 0.05)
-    let at = k.put(qy_gstand((QY_FEED0 + QY_FEED1) * 0.5, QY_WAY1 + 1.6, 0.0, 0.0))
-    for s in [-1.0f32, 1.0] { k.qy_beam(m, v3(s * 0.4, -0.05, 0.0), v3(s * 0.4, 0.55, 0.0), 0.12) }
-    k.use(m.indigo, 0)
-    k.box(-0.36, -0.05, -0.04, 0.36, 0.3, 0.04)
-    k.use(m.board, 0)
-    k.box(-0.75, 0.2, -0.55, 0.75, 0.26, -0.2)
-    k.at = at
 }

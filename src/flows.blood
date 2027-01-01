@@ -26,12 +26,6 @@ pub fn Kit.strand(mut k: Kit, line: [V3], wide: f32, ink: u32) {
 pub fn Kit.glint(mut k: Kit, p: V3, half: f32, wide: f32, ink: u32) { k.movers.push(Mover { kind: .Glint, at: Xf {}, a: k.at.point(p), s: half, r: wide, one: ink, seed: k.dice.seed() }) }
 pub fn Kit.splash(mut k: Kit, p: V3, s: f32) { k.movers.push(Mover { kind: .Splash, at: Xf {}, a: k.at.point(p), s, seed: k.dice.seed() }) }
 
-pub fn Kit.petals(mut k: Kit, c: V3, r: f32, high: f32, count: u64, colors: [u32]) {
-    let from = k.shades.len().to_u32()
-    for q in colors { k.shades.push(q) }
-    k.movers.push(Mover { kind: .Petals, at: Xf {}, a: k.at.point(c), s: high, r, one: count.to_u32(), seed: k.dice.seed(), from, count: colors.len().to_u32() })
-}
-
 pub fn Kit.play(mut k: Kit, all: Movers, i: u64, t: f32) {
     let m = all.list[i]
     let back = k.at
@@ -76,12 +70,14 @@ pub fn Stage.join(mut s: Stage, k: Kit) {
                 s.actors.push(Actor { shots, track, fixed: true, ppm: if m.r > 1.6 { 120.0 } else { 180.0 } })
             }
             .Glint => {
+                if m.seed % 3 != 0 { continue }
                 let half = if m.s < 0.22 { 0.16f32 } else if m.s < 0.36 { 0.28 } else { 0.44 }
                 let kind = d.among(3).to_f32()
                 let cels: u64 = 12
                 s.mote([Shot { who: 0, doing: Doing { act: .Glint, high: half, far: kind, gait: std.f32.floor(m.r + 0.5), dye: m.one }, t: f(q) / f(cels) } for q in 0..cels], if d.roll() < 0.5 { 3 } else { 4 }, m.a, (d.roll() * 48.0).to_u64())
             }
             .Splash => {
+                if m.seed % 2 != 0 { continue }
                 let kind = d.among(3).to_f32()
                 s.mote([Shot { who: 0, doing: Doing { act: .Splash, high: std.f32.floor(m.s * 10.0 + 0.5) / 10.0, far: kind }, t: f(q) / 8.0 } for q in 0..8], if d.roll() < 0.5 { 1 } else { 2 }, m.a, (d.roll() * 16.0).to_u64())
             }
@@ -89,10 +85,9 @@ pub fn Stage.join(mut s: Stage, k: Kit) {
                 let line = [k.trails[(m.from + q).to_u64()] for q in 0..m.count]
                 let phase = d.roll()
                 s.runs(line, m, phase)
-                s.runs(line, m, phase + d.span(0.4, 0.6))
             }
             .Petals => {
-                for q in 0..m.one {
+                for q in 0..(m.one + 2) / 3 {
                     let a = d.roll() * TAU
                     let r = m.r * sqrt(d.roll())
                     let from = m.a.add(v3(cos(a) * r, m.s * d.span(0.75, 1.0), sin(a) * r))

@@ -1,8 +1,6 @@
 namespace town
 
 pub const GREENS: [u32; 5] = [SUNLEAF, LICHEN, CLOVER, FERN, SPRUCE]
-pub const COOL_GREENS: [u32; 5] = [SAGE, JADE, FERN, TILE_GREEN, SPRUCE]
-pub const AUTUMN_GREENS: [u32; 5] = [MUSTARD, MARIGOLD, OCHRE, RUST, BARNRED]
 const LEAF_SUN: V3 = V3 { x: -0.55, y: 0.70, z: 0.45 }
 
 pub fn Kit.clump(mut k: Kit, p: V3, up: V3, s: f32, look_: u32, dye_: u32, under: u32) {
@@ -115,35 +113,6 @@ pub fn Kit.broadleaf(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, wide: f32, c
     k.use(look, dye)
 }
 
-pub fn Kit.conifer(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, r: f32, seed: u32) {
-    let look = k.look
-    let dye = k.dye
-    let d = dice(seed)
-    k.use(TREEBARK, 0)
-    k.tube([v3(x, y - 0.1, z), v3(x, y + tall, z)], [tall * 0.03, 0.01], 8)
-    let tiers = umax((tall / 0.45).to_u64(), 5)
-    for i in 0..tiers {
-        let t = f(i) / f(tiers)
-        let h = y + tall * (0.18 + 0.80 * t)
-        let w = r * (1.0 - t * 0.92) * d.span(0.9, 1.1)
-        k.use(CANOPY_SOFT, SPRUCE)
-        k.turned(x, h, z, [v2(w * 0.2, 0.0), v2(w * 0.8, -0.02), v2(0.02, tall * 0.16)], 14)
-        let n = umax((w * 40.0).to_u64(), 8)
-        k.look = BLADE
-        for q in 0..n {
-            let a = d.span(-0.3, PI + 0.3)
-            let o = v3(cos(a), 0.0, sin(a))
-            let g = d.roll()
-            let p = v3(x, h + tall * 0.14 * (1.0 - g), z).go(o, w * g * 0.95)
-            let dir = o.add(v3(d.sway(0.3), -0.45, 0.0)).norm()
-            k.dye = tone_of(COOL_GREENS, 0.55 + o.x * 0.35 + g * 0.2 + d.sway(0.25))
-            let s = clamp_(r * 0.35, 0.12, 0.4) * d.span(0.8, 1.2)
-            k.leaf(p, dir, v3(o.x * 0.5, 0.8, 0.6).norm(), s, s * 0.45)
-        }
-    }
-    k.use(look, dye)
-}
-
 pub fn Kit.shrub(mut k: Kit, x: f32, y: f32, z: f32, r: f32, colors: [u32], flower: u32) {
     k.foliage(v3(x, y + r * 0.55, z), v3(r, r * 0.72, r * 0.8), colors, clamp_(r * 0.5, 0.10, 0.32))
     if flower > 0 {
@@ -183,22 +152,6 @@ pub fn Kit.meadow(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, tall: 
             k.bloom(tip, v3(k.dice.sway(0.4), 0.8, 0.7).norm(), k.dice.span(0.06, 0.11), c, if c == MARIGOLD { UMBER } else { MARIGOLD }, 6)
         }
     }
-}
-
-pub fn Kit.green_roof(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, flowers: [u32]) {
-    let look = k.look
-    let dye = k.dye
-    k.use(TURF_CUT, 0)
-    k.box(x0, y, z0, x1, y + 0.16, z1)
-    k.use(TURF, 0)
-    k.box(x0 - 0.02, y + 0.14, z0, x1 + 0.02, y + 0.22, z1 + 0.03)
-    k.meadow(x0 + 0.05, x1 - 0.05, y + 0.22, max(z0, z1 - 1.6), z1, 0.22, flowers, 1.0)
-    let n = ((x1 - x0) * 9.0).to_u64()
-    for i in 0..n {
-        let x = mix(x0, x1, (f(i) + k.dice.roll()) / f(n))
-        k.tuft(x, y + 0.17, z1 + 0.03, k.dice.span(0.10, 0.2), 5)
-    }
-    k.use(look, dye)
 }
 
 pub fn Kit.spill(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, long: f32, dense: f32, flower: u32) {
@@ -245,21 +198,6 @@ pub fn Kit.ivy(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, dense: f3
         let d = v3(k.dice.sway(1.0), -k.dice.span(0.2, 1.0), 0.3).norm()
         let s = k.dice.span(0.09, 0.16)
         k.leaf(v3(x, y, z + 0.02 + k.dice.roll() * 0.06 * min(m * 3.0, 1.0)), d, v3(k.dice.sway(0.4), 0.4, 1.0).norm(), s, s * 0.75)
-    }
-    k.use(look, dye)
-}
-
-pub fn Kit.planter(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32, tall: f32, look_: u32, dye_: u32, flower: u32) {
-    let look = k.look
-    let dye = k.dye
-    k.use(look_, dye_)
-    k.box(x0, y, z - deep, x1, y + tall, z)
-    k.box(x0 - 0.02, y + tall - 0.04, z - deep - 0.02, x1 + 0.02, y + tall, z + 0.02)
-    let n = umax(((x1 - x0) / 0.4 + 0.5).to_u64(), 1)
-    for i in 0..n {
-        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
-        let r = min(max(deep * 0.6, 0.16), 0.34) * k.dice.span(0.85, 1.2)
-        k.shrub(x, y + tall - r * 0.3, z - deep * 0.5, r, GREENS, if i % 2 == 0 { flower } else { 0 })
     }
     k.use(look, dye)
 }
@@ -371,25 +309,6 @@ pub fn Kit.reeds(mut k: Kit, x: f32, y: f32, z: f32, r: f32, tall: f32) {
         } else {
             k.use(BLADE, tone_of(GREENS, k.dice.span(0.2, 0.8)))
             k.leaf(p, tip.sub(p).norm(), v3(0.0, 0.2, 1.0), h, 0.04)
-        }
-    }
-    k.use(look, dye)
-}
-
-pub fn Kit.bamboo_stand(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, n: u64) {
-    let look = k.look
-    let dye = k.dye
-    for i in 0..n {
-        let p = v3(x + k.dice.sway(0.3), y, z + k.dice.sway(0.2))
-        let h = tall * k.dice.span(0.7, 1.05)
-        let tip = p.add(v3((p.x - x) * 1.5 + k.dice.sway(0.2), h, 0.0))
-        k.use(BAMBOO, if i % 2 == 0 { OLIVE } else { LICHEN })
-        k.tube([p, p.lerp(tip, 0.5), tip], [0.035, 0.03, 0.012], 7)
-        let segs = (h / 0.35).to_u64()
-        for q in 1..umax(segs, 2) {
-            let m = p.lerp(tip, f(q) / f(segs))
-            k.mark([m.add(v3(-0.035, 0.0, 0.035)), m.add(v3(0.035, 0.0, 0.035))], 1.5, 6)
-            if q * 2 > segs { for e in 0..4 { k.use(BLADE, tone_of(GREENS, k.dice.span(0.1, 0.8))); k.leaf(m, v3(k.dice.sway(1.0), -0.4, 0.4).norm(), v3(0.0, 0.6, 1.0).norm(), 0.26, 0.06) } }
         }
     }
     k.use(look, dye)

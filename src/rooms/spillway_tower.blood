@@ -1,85 +1,136 @@
 namespace town
 
-fn sw_on(r: f32, a: f32, y: f32) -> V3 { sw_round(SW_TX, SW_TZ, r, a, y) }
-
-fn sw_shaft_r(y: f32) -> f32 { through([v2(0.0, 1.55), v2(1.2, 1.36), v2(4.0, 1.20), v2(SW_SHAFT, 1.14)], y) }
-fn sw_tank_r(h: f32) -> f32 { through([v2(0.0, 1.40), v2(0.5, 1.52), v2(1.4, 1.58), v2(2.3, 1.54), v2(SW_TANK_H, 1.46)], h) }
-fn sw_funnel_r(h: f32) -> f32 { through([v2(0.0, 0.30), v2(0.45, 0.38), v2(0.9, 0.68), v2(1.3, 1.25), v2(1.6, 1.95), v2(1.8, 2.55)], h) }
-const SW_CROWN: f32 = 12.25
-const SW_FUNNEL_H: f32 = 1.8
-const SW_MAST: f32 = 14.65
-const SW_GALLERY: f32 = 2.28
-const SW_SPOUT: V3 = V3 { x: 0.72, y: 10.25, z: -4.75 }
-const SW_IVY: [u32; 5] = [CELADON, SEA, JADE, MALACHITE, SPRUCE]
-
-fn Kit.sw_tower(mut k: Kit) {
-    k.sw_shaft()
-    k.sw_cradle()
-    k.sw_tank()
-    k.sw_funnel()
-    k.sw_tower_ivy()
-    k.sw_lift()
+fn sw_shaft_r(y: f32) -> f32 { through([v2(0.0, 2.05), v2(0.6, 1.95), v2(1.5, 1.62), v2(2.8, 1.36), v2(4.6, 1.24), v2(7.0, 1.20), v2(SW_SHAFT, 1.26)], y) }
+fn sw_bowl_r(y: f32) -> f32 {
+    through([v2(SW_TANK, 0.6), v2(10.4, 1.05), v2(SW_DECK, 1.36), v2(11.4, 1.62), v2(12.3, 1.88), v2(SW_WAIST, 2.06), v2(14.7, 2.20), v2(15.7, 2.50), v2(16.6, 3.00), v2(17.3, 3.58), v2(17.85, 4.18), v2(SW_LIP, SW_LIP_R)], y)
 }
 
-fn Kit.sw_shaft(mut k: Kit) {
+fn sw_shaft_prof(y0: f32, y1: f32, n: u64, grow: f32) -> Vec<V2> { [v2(sw_shaft_r(mix(y0, y1, f(i) / f(n))) + grow, mix(y0, y1, f(i) / f(n))) for i in 0..n + 1] }
+fn sw_bowl_prof(y0: f32, y1: f32, n: u64, grow: f32) -> Vec<V2> { [v2(sw_bowl_r(mix(y0, y1, f(i) / f(n))) + grow, mix(y0, y1, f(i) / f(n))) for i in 0..n + 1] }
+
+fn Kit.sw_collar(mut k: Kit, y: f32, r: f32, out: f32, h: f32) {
+    k.turned(SW_TX, y, SW_TZ, [v2(r - 0.05, 0.0), v2(r + out, h * 0.25), v2(r + out, h * 0.8), v2(r - 0.05, h)], 56)
+}
+
+const SW_STOOP: f32 = 0.36
+const SW_DOOR_A: f32 = -0.55
+const SW_DOOR_Z: f32 = 2.02
+
+fn Kit.sw_stem(mut k: Kit) {
     k.use(SW_STONE, 0)
-    k.turned(SW_TX, 0.0, SW_TZ, [v2(sw_shaft_r(SW_SHAFT * f(i) / 10.0), SW_SHAFT * f(i) / 10.0) for i in 0..11], 40)
-    for a in [-1.3f32, -0.5, 0.5, 1.3] {
+    k.turned(SW_TX, 0.0, SW_TZ, sw_shaft_prof(0.0, SW_SHAFT, 28, 0.0), 56)
+    k.use(SW_WET, 0)
+    k.turned(SW_TX, 0.0, SW_TZ, sw_shaft_prof(0.0, 0.9, 5, 0.025), 56)
+    k.use(SW_TRIM, 0)
+    k.sw_collar(0.86, sw_shaft_r(0.9), 0.08, 0.14)
+    for i in 0..8 {
+        let a = (f(i) + 0.5) / 8.0 * TAU + SW_DOOR_A
         let b = k.put(shift(SW_TX, 0.0, SW_TZ).then(turn_y(a - PI * 0.5)))
-        k.use(SW_STONE, 0)
-        k.prism([v2(1.0, 0.0), v2(1.95, 0.0), v2(1.85, 1.6), v2(1.62, 2.0), v2(1.55, 3.4), v2(1.36, 3.8), v2(1.30, 4.9), v2(1.1, 5.4), v2(1.0, 5.4)], -0.17, 0.17)
+        let out: Vec<V2> = [v2(1.0, 0.0), v2(2.40, 0.0)]
+        for j in 0..15 {
+            let t = f(j) / 14.0
+            let y = mix(0.5, 4.4, t)
+            out.push(v2(sw_shaft_r(y) + 0.30 * (1.0 - t) * (1.0 - t) + 0.07, y))
+        }
+        out.push(v2(1.0, 4.75))
         k.use(SW_TRIM, 0)
-        for q in [(1.86f32, 1.6f32, 1.62f32, 2.0f32), (1.56, 3.4, 1.36, 3.8), (1.31, 4.9, 1.1, 5.4)] { k.timber(v2(q.0, q.1), v2(q.2, q.3), 0.12, -0.21, 0.42) }
+        k.prism(out, -0.12, 0.12)
         k.at = b
     }
     k.use(SW_TRIM, 0)
-    for y in [2.4f32, 4.2] { let r = sw_shaft_r(y); k.turned(SW_TX, y, SW_TZ, [v2(r - 0.02, 0.0), v2(r + 0.08, 0.05), v2(r + 0.08, 0.14), v2(r - 0.02, 0.18)], 40) }
+    k.sw_collar(4.70, sw_shaft_r(4.75), 0.10, 0.20)
+    k.use(SW_BRICK, 0)
+    k.turned(SW_TX, 0.0, SW_TZ, sw_shaft_prof(4.90, 5.12, 1, 0.015), 56)
     k.use(SW_TILE, 0)
-    let rb = sw_shaft_r(5.6)
-    k.turned(SW_TX, 5.5, SW_TZ, [v2(rb + 0.02, 0.0), v2(rb + 0.02, 0.30)], 40)
+    k.turned(SW_TX, 0.0, SW_TZ, sw_shaft_prof(7.35, 7.75, 2, 0.02), 56)
     k.use(SW_TRIM, 0)
-    for i in 0..20 {
-        let b = k.put(shift(SW_TX, SW_SHAFT - 0.48, SW_TZ).then(turn_y(f(i) / 20.0 * TAU)))
-        k.box(-0.07, 0.0, 1.05, 0.07, 0.14, 1.24)
-        k.box(-0.08, 0.14, 1.05, 0.08, 0.30, 1.36)
+    k.sw_collar(7.26, sw_shaft_r(7.3), 0.06, 0.09)
+    for i in 0..22 {
+        let b = k.put(shift(SW_TX, SW_SHAFT - 0.46, SW_TZ).then(turn_y(f(i) / 22.0 * TAU)))
+        k.box(-0.07, 0.0, 1.18, 0.07, 0.14, 1.36)
+        k.box(-0.08, 0.14, 1.18, 0.08, 0.30, 1.48)
         k.at = b
     }
-    k.turned(SW_TX, SW_SHAFT - 0.2, SW_TZ, [v2(1.1, 0.0), v2(1.46, 0.04), v2(1.50, 0.10), v2(1.50, 0.20), v2(0.0, 0.20)], 40)
-    for q in [(-0.9f32, 2.75f32), (0.0, 4.45), (-0.9, 4.45), (0.0, 2.8), (0.9, 4.45)] {
-        let b = k.put(shift(SW_TX, 0.0, SW_TZ).then(turn_y(q.0)))
-        k.sw_window(0.0, q.1, sw_shaft_r(q.1) - 0.01, 0.40, 0.90)
+    k.turned(SW_TX, SW_SHAFT - 0.2, SW_TZ, [v2(1.2, 0.0), v2(1.56, 0.04), v2(1.60, 0.10), v2(1.60, 0.20), v2(0.0, 0.20)], 48)
+    for q in [(0.0f32, 3.15f32), (0.785, 3.15), (0.0, 5.65), (0.785, 5.65)] {
+        let b = k.put(shift(SW_TX, 0.0, SW_TZ).then(turn_y(q.0 + SW_DOOR_A)))
+        k.sw_window(0.0, q.1, sw_shaft_r(q.1) - 0.01, 0.36, 1.10)
         k.at = b
     }
-    k.use(SW_STONE, 0)
-    k.turned(SW_TX, SW_SHAFT, SW_TZ, [v2(1.48, 0.0), v2(1.48, 0.16), v2(1.36, 0.16), v2(1.36, 0.0)], 40)
-    k.sw_round_rail(1.43, SW_SHAFT + 0.1, 0.62, 22, -PI, PI)
+    k.sw_door()
+    k.sw_wrap_ivy(-1.35, -1.15, 0.1, 5.6, 0.75, 1100, 3)
+    k.sw_wrap_ivy(-1.8, -1.5, 0.1, 3.4, 0.6, 450, 8)
+    k.sw_wrap_ivy(-1.15, -0.95, 4.6, 7.2, 0.35, 260, 5)
 }
 
-fn Kit.sw_round_rail(mut k: Kit, r: f32, y: f32, tall: f32, n: u64, a0: f32, a1: f32) {
-    k.use(SW_IRONWORK, 0)
-    for i in 0..n + 1 { let a = mix(a0, a1, f(i) / f(n)); k.rod(sw_on(r, a, y), sw_on(r, a, y + tall), if i % 3 == 0 || i == n { 0.022 } else { 0.011 }, 5) }
-    let m: u64 = 44
-    k.tube([sw_on(r, mix(a0, a1, f(i) / f(m)), y + tall * 0.5) for i in 0..m + 1], [0.010], 6)
+fn Kit.sw_door(mut k: Kit) {
+    let b = k.put(shift(SW_TX, 0.0, SW_TZ).then(turn_y(SW_DOOR_A)))
+    let z = SW_DOOR_Z
+    let y = SW_STOOP
+    k.use(SW_STONE, 0)
+    k.prism(hole(0.0, 0.0, 1.24, y + 2.07, .Round), 1.0, z)
+    k.use(SW_DARK, 0)
+    k.sw_card(hole(0.0, y, 0.80, 1.85, .Round), z + 0.01)
+    k.use(SW_IRONWORK, TEAL)
+    k.sw_card(hole(0.0, y, 0.70, 1.79, .Round), z + 0.02)
+    k.sw_arch_ring(0.0, y + 1.45, 0.40, 0.40, 0.15, z, 0.06, 9, 0, CELADON)
+    k.use(SW_TRIM, 0)
+    for s in [-1.0f32, 1.0] { k.block(s * 0.475, y, z + 0.02, 0.15, 1.45, 0.10) }
     k.use(COPPER, 0)
-    k.tube([sw_on(r, mix(a0, a1, f(i) / f(m)), y + tall) for i in 0..m + 1], [0.032], 6)
+    for h in [0.45f32, 1.15] { k.box(-0.33, y + h, z + 0.02, 0.33, y + h + 0.05, z + 0.04) }
+    k.box(-0.012, y, z + 0.02, 0.012, y + 1.77, z + 0.035)
+    k.use(SW_BRASS, 0)
+    for s in [-1.0f32, 1.0] { k.ball(v3(s * 0.07, y + 0.8, z + 0.05), v3(0.03, 0.03, 0.03), 6) }
+    k.use(SW_TRIM, 0)
+    k.box(-0.80, -0.05, z - 0.4, 0.80, y, z + 0.75)
+    k.use(SW_STEP, 0)
+    k.box(-0.95, -0.05, z, 0.95, y * 0.5, z + 1.10)
+    k.at = b
+}
+
+fn Kit.sw_wrap_ivy(mut k: Kit, a0: f32, a1: f32, y0: f32, y1: f32, wide: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    let ph = f(seed.to_u64())
+    let stem: Vec<V3> = []
+    for i in 0..25 {
+        let t = f(i) / 24.0
+        let y = mix(y0, y1, t)
+        stem.push(sw_on(sw_shaft_r(y) + 0.08, mix(a0, a1, t) + 0.10 * sin(t * 9.0 + ph), y))
+    }
+    k.use(TREEBARK, 0)
+    k.tube(stem, [mix(0.05, 0.01, f(i) / 24.0) for i in 0..25], 5)
+    for i in 0..n {
+        let t = power(d.roll(), 1.3)
+        let y = mix(y0, y1, t) + d.sway(0.15)
+        let spread_ = wide * (1.0 - 0.75 * t) * (0.6 + 0.7 * abs(noise2(t * 5.0, 3.0, seed)))
+        let r = sw_shaft_r(y)
+        let off = d.sway(spread_)
+        let a = mix(a0, a1, t) + 0.10 * sin(t * 9.0 + ph) + off / r
+        let out = v3(sin(a), 0.0, cos(a))
+        let p = sw_on(r + 0.12 + d.roll() * 0.14 * (1.0 - abs(off) / max(spread_, 0.01)), a, max(y, 0.05))
+        k.sw_ivy_leaf(p, out, 0.5 + out.x * 0.35 + d.sway(0.3) + off * 0.3, d.span(0.13, 0.23))
+    }
+}
+
+fn Kit.sw_round_rail(mut k: Kit, r: f32, y: f32, tall: f32, n: u64) {
+    k.use(SW_IRONWORK, 0)
+    for i in 0..n { let a = f(i) / f(n) * TAU; k.rod(sw_on(r, a, y), sw_on(r, a, y + tall), if i % 3 == 0 { 0.022 } else { 0.011 }, 5) }
+    let m: u64 = 56
+    k.tube([sw_on(r, f(i) / f(m) * TAU, y + tall * 0.5) for i in 0..m + 1], [0.010], 6)
+    k.use(COPPER, 0)
+    k.tube([sw_on(r, f(i) / f(m) * TAU, y + tall) for i in 0..m + 1], [0.032], 6)
 }
 
 fn sw_leg(a: f32, t: f32) -> V3 {
-    let r = through([v2(0.0, 1.12), v2(0.4, 0.98), v2(0.75, 1.25), v2(1.0, 2.0)], t)
+    let r = through([v2(0.0, 1.32), v2(0.35, 1.08), v2(0.7, 1.36), v2(1.0, 2.18)], t)
     sw_on(r, a, mix(SW_SHAFT, SW_DECK - 0.12, t))
 }
 
-fn Kit.sw_cradle(mut k: Kit) {
+fn Kit.sw_neck(mut k: Kit) {
     k.use(COPPER, 0)
-    k.rod(v3(SW_TX, SW_SHAFT, SW_TZ), v3(SW_TX, SW_TANK, SW_TZ), 0.24, 20)
+    k.rod(v3(SW_TX, SW_SHAFT, SW_TZ), v3(SW_TX, SW_TANK + 0.2, SW_TZ), 0.30, 20)
     k.use(SW_IRONWORK, 0)
-    for y in [6.9f32, 7.7, 8.5] { k.rod(v3(SW_TX, y, SW_TZ), v3(SW_TX, y + 0.08, SW_TZ), 0.31, 20) }
-    k.use(SW_IRONWORK, 0)
-    k.sw_ladder(SW_TX, SW_SHAFT, SW_DECK - 0.1, SW_TZ + 0.42, 0.34)
-    for y in [6.94f32, 7.74, 8.54] { for s in [-0.17f32, 0.17] { k.rod(v3(SW_TX + s, y, SW_TZ + 0.2), v3(SW_TX + s, y, SW_TZ + 0.42), 0.018, 4) } }
-    k.sw_pipe([v3(SW_TX + 0.1, 6.6, SW_TZ), v3(SW_TX + 0.58, 6.6, SW_TZ + 0.1), v3(SW_TX + 0.58, 8.2, SW_TZ + 0.1), v3(SW_TX + 0.1, 8.2, SW_TZ)], 0.08, SW_PATINA, 0)
-    k.sw_valve(v3(SW_TX + 0.58, 7.3, SW_TZ + 0.32), 0.14, 0.22, PERSIMMON)
-
+    for y in [8.8f32, 9.6] { k.rod(v3(SW_TX, y, SW_TZ), v3(SW_TX, y + 0.09, SW_TZ), 0.37, 20) }
     let n: u64 = 8
     for i in 0..n {
         let a = (f(i) + 0.5) / f(n) * TAU
@@ -87,243 +138,18 @@ fn Kit.sw_cradle(mut k: Kit) {
         k.use(SW_PATINA, 0)
         k.tube([sw_leg(a, f(j) / 14.0) for j in 0..15], [mix(0.14, 0.10, f(j) / 14.0) for j in 0..15], 10)
         k.use(COPPER, 0)
-        for q in 0..2 {
-            let lo = if q == 0 { 0.05 } else { 0.48 }
-            let hi = lo + 0.45
-            k.soft_limb([sw_leg(a, lo), sw_leg((a + b) * 0.5, (lo + hi) * 0.5), sw_leg(b, hi)], [0.055, 0.05, 0.05], 4, 7)
-            k.soft_limb([sw_leg(b, lo), sw_leg((a + b) * 0.5, (lo + hi) * 0.5), sw_leg(a, hi)], [0.055, 0.05, 0.05], 4, 7)
-        }
+        k.soft_limb([sw_leg(a, 0.08), sw_leg((a + b) * 0.5, 0.40), sw_leg(b, 0.72)], [0.05, 0.045, 0.045], 4, 7)
+        k.soft_limb([sw_leg(b, 0.08), sw_leg((a + b) * 0.5, 0.40), sw_leg(a, 0.72)], [0.05, 0.045, 0.045], 4, 7)
         k.use(SW_IRONWORK, 0)
-        for q in [0.275f32, 0.705] { k.ball(sw_leg((a + b) * 0.5, q), v3(0.075, 0.075, 0.075), 8) }
+        k.ball(sw_leg((a + b) * 0.5, 0.40), v3(0.075, 0.075, 0.075), 8)
         k.tube([sw_leg(a, 0.0), sw_leg(a, 0.06)], [0.17], 10)
     }
     k.use(SW_PATINA, 0)
-    let mid = sw_leg(0.0, 0.49)
+    let mid = sw_leg(0.0, 0.74)
     k.sw_band(SW_TX, SW_TZ, mid.y, mid.z - SW_TZ, 0.06)
     k.use(SW_IRONWORK, 0)
-    for i in 0..16 { let a = f(i) / 16.0 * TAU; k.strut(sw_on(1.0, a, SW_DECK - 0.2), sw_on(SW_GALLERY + 0.05, a, SW_DECK - 0.16), 0.14, 0.10) }
+    for i in 0..16 { let a = f(i) / 16.0 * TAU; k.strut(sw_on(1.1, a, SW_DECK - 0.2), sw_on(SW_GALLERY + 0.03, a, SW_DECK - 0.16), 0.12, 0.09) }
     k.use(SW_TRIM, 0)
-    k.turned(SW_TX, SW_DECK - 0.12, SW_TZ, [v2(0.0, 0.0), v2(SW_GALLERY, 0.0), v2(SW_GALLERY + 0.03, 0.03), v2(SW_GALLERY + 0.03, 0.12), v2(0.0, 0.12)], 48)
-    k.sw_round_rail(SW_GALLERY - 0.03, SW_DECK, 0.62, 30, -0.96, TAU - 1.36)
-}
-
-fn Kit.sw_tank(mut k: Kit) {
-    k.use(SW_STAVE, 0)
-    let prof: Vec<V2> = [v2(0.0, -0.15), v2(1.36, -0.15)]
-    for i in 0..13 { let h = SW_TANK_H * f(i) / 12.0; prof.push(v2(sw_tank_r(h), h)) }
-    k.turned(SW_TX, SW_TANK, SW_TZ, prof, 56)
-    let hoops: [f32; 6] = [0.22, 0.58, 1.0, 1.48, 1.98, 2.80]
-    for i in 0..6 {
-        let h = hoops[i]
-        let r = sw_tank_r(h)
-        k.use(SW_IRONWORK, 0)
-        k.turned(SW_TX, SW_TANK + h, SW_TZ, [v2(r, -0.01), v2(r + 0.025, 0.0), v2(r + 0.025, 0.065), v2(r, 0.075)], 56)
-        k.use(SW_BRASS, 0)
-        for j in 0..22 { let a = mix(-1.5, 1.5, f(j) / 21.0); k.ball(sw_on(r + 0.03, a, SW_TANK + h + 0.033), v3(0.018, 0.018, 0.018), 5) }
-        let b = k.put(shift(SW_TX, SW_TANK + h + 0.03, SW_TZ).then(turn_y([0.95f32, -0.62, 0.42, 1.1, -0.55, 0.3][i])))
-        k.use(SW_RUST, 0)
-        k.block(0.0, -0.055, r + 0.04, 0.15, 0.11, 0.08)
-        k.at = b
-    }
-    for q in [(0.40f32, 0.3f32, 1.9f32), (-0.70, 1.05, 2.3), (1.15, 0.6, 1.5), (0.95, 1.5, 2.35)] {
-        k.use(SW_PATINA, 0)
-        for j in 0..4 { let a = q.0 + 0.035 * f(j) - 0.05; let l = (q.2 - q.1) * k.dice.span(0.4, 1.0); k.sheet(1, 6, { u, v => let h = q.2 - l * v; sw_on(sw_tank_r(h) + 0.012, a + (u - 0.5) * 0.05 * (1.0 - 0.85 * v), SW_TANK + h) }) }
-    }
-    k.use(SW_TILE, 0)
-    k.turned(SW_TX, SW_TANK + 2.42, SW_TZ, [v2(sw_tank_r(2.42) + 0.012, 0.0), v2(sw_tank_r(2.76) + 0.012, 0.34)], 56)
-    k.use(COPPER, 0)
-    k.sw_band(SW_TX, SW_TZ, SW_TANK + 2.41, sw_tank_r(2.41) + 0.02, 0.025)
-    k.use(VERDIGRIS_ROOF, 0)
-    k.turned(SW_TX, SW_TANK + SW_TANK_H - 0.04, SW_TZ, [v2(1.4, 0.0), v2(1.70, -0.06), v2(1.72, 0.02), v2(1.25, 0.14), v2(0.7, 0.24), v2(0.3, 0.28)], 48)
-    k.use(COPPER, 0)
-    k.sw_band(SW_TX, SW_TZ, SW_TANK + SW_TANK_H - 0.05, 1.72, 0.04)
-
-    k.sw_porthole()
-    k.sw_level_gauge()
-
-    let b = k.put(shift(SW_TX, SW_TANK, SW_TZ).then(turn_y(-1.05)))
-    k.use(SW_IRONWORK, 0)
-    k.sw_ladder(0.0, -0.15, SW_TANK_H + 0.55, 1.70, 0.36)
-    for h in [0.4f32, 1.5, 2.6] { for s in [-0.18f32, 0.18] { k.rod(v3(s, h, 1.45), v3(s, h, 1.70), 0.015, 4) } }
-    k.at = b
-    k.sw_spout()
-}
-
-fn Kit.sw_porthole(mut k: Kit) {
-    let b = k.put(shift(SW_TX, SW_TANK + 1.50, SW_TZ).then(turn_y(-0.12)).then(shift(0.0, 0.0, 1.60)))
-    let r: f32 = 0.56
-    k.use(SW_DARK, 0)
-    k.sw_disc(0.0, 0.0, 0.0, r, 0.3)
-    let level_: f32 = 0.16
-    let bands: [(f32, u32); 4] = [(level_, SW_LIT), (level_ - 0.05, SW_FALL), (level_ - 0.28, SW_STILL), (level_ - 0.50, SW_DEEP)]
-    for i in 0..4 {
-        let top = bands[i].0
-        let a0 = std.f32.asin(top / r)
-        let pts: Vec<V2> = []
-        for j in 0..25 { let a = mix(a0, -PI - a0, f(j) / 24.0); pts.push(v2(cos(a) * r, sin(a) * r)) }
-        k.use(bands[i].1, 0)
-        k.sw_card(pts, 0.005 + 0.004 * f(i))
-    }
-    for i in 0..7 {
-        let y = k.dice.span(-0.4, 0.1)
-        let x = k.dice.span(-0.3, 0.15)
-        k.touch([v3(x, y, 0.03), v3(x + 0.08, y + 0.012, 0.03), v3(x + 0.16, y, 0.03)], 2.2, 1, 3, 0.7)
-    }
-    for i in 0..6 { let p = v3(k.dice.span(-0.3, 0.3), k.dice.span(-0.35, 0.05), 0.03); k.touch([p, p.add(v3(0.004, 0.025, 0.0))], 4.0, 1, 1, 0.8) }
-    k.touch([v3(-0.36, 0.22, 0.03), v3(-0.26, 0.36, 0.03), v3(-0.12, 0.44, 0.03)], 4.0, 1, 3, 0.6)
-    k.use(COPPER, 0)
-    k.sw_boss(v3(0.0, 0.0, -0.25), [v2(r + 0.13, 0.0), v2(r + 0.13, 0.27), v2(r + 0.08, 0.33), v2(r, 0.32), v2(r - 0.01, 0.24)], 36)
-    k.use(SW_BRASS, 0)
-    for i in 0..14 { let a = f(i) / 14.0 * TAU; k.ball(v3(cos(a) * (r + 0.07), sin(a) * (r + 0.07), 0.085), v3(0.022, 0.022, 0.015), 6) }
-    k.use(SW_IRONWORK, 0)
-    k.rod(v3(0.0, -r, 0.04), v3(0.0, r, 0.04), 0.016, 5)
-    k.rod(v3(-r, 0.0, 0.04), v3(r, 0.0, 0.04), 0.016, 5)
-    k.at = b
-}
-
-fn Kit.sw_level_gauge(mut k: Kit) {
-    let b = k.put(shift(SW_TX, SW_TANK, SW_TZ).then(turn_y(0.70)))
-    let z: f32 = 1.64
-    k.use(PAINTED, OATMEAL)
-    k.box(-0.12, 0.45, z - 0.2, 0.12, 2.3, z)
-    for i in 0..16 {
-        let y = 0.55 + 0.11 * f(i)
-        k.touch([v3(-0.09, y, z + 0.005), v3(if i % 4 == 0 { 0.08 } else { -0.01 }, y, z + 0.005)], if i % 4 == 0 { 2.6 } else { 1.6 }, 0, 2, 1.0)
-    }
-    k.use(ENAMEL, PEACOCK)
-    k.prism([v2(-0.06, 1.75), v2(0.22, 1.86), v2(0.22, 1.64)], z, z + 0.04)
-    k.mark([v3(0.18, 1.84, z + 0.02), v3(0.18, SW_TANK_H + 0.02, z + 0.02)], 1.6, 0)
-    k.at = b
-}
-
-fn Kit.sw_spout(mut k: Kit) {
-    let s0 = sw_on(1.35, 1.22, SW_SPOUT.y + 0.12)
-    let s1 = SW_SPOUT
-    let dir = s1.sub(s0).norm()
-    k.use(COPPER, 0)
-    k.soft_limb([s0, s0.lerp(s1, 0.55).add(v3(0.0, 0.06, 0.0)), s1], [0.30, 0.24, 0.25], 5, 18)
-    k.tube([s1.go(dir, -0.12), s1.go(dir, 0.04)], [0.25, 0.32], 18)
-    k.use(SW_BRASS, 0)
-    k.rod(s0.go(dir, 0.18), s0.go(dir, 0.28), 0.37, 18)
-    k.rod(s0.lerp(s1, 0.62).add(v3(0.0, 0.05, 0.0)), s0.lerp(s1, 0.68).add(v3(0.0, 0.05, 0.0)), 0.29, 18)
-    let m = s0.lerp(s1, 0.45)
-    k.use(SW_IRONWORK, 0)
-    k.rod(m, m.add(v3(0.0, 0.55, 0.0)), 0.03, 6)
-    k.use(ENAMEL, PEACOCK)
-    k.tube([sw_round(m.x, m.z, 0.2, f(i) / 20.0 * TAU, m.y + 0.55) for i in 0..21], [0.025], 6)
-    for i in 0..3 { let a = f(i) * PI / 3.0; k.rod(sw_round(m.x, m.z, 0.2, a, m.y + 0.55), sw_round(m.x, m.z, 0.2, a + PI, m.y + 0.55), 0.012, 4) }
-    k.use(SW_IRONWORK, 0)
-    k.rod(s1.go(dir, -0.25).add(v3(0.0, 0.22, 0.0)), sw_on(1.5, 1.22, SW_TANK + 2.3), 0.018, 5)
-    k.rod(s1.go(dir, -0.3).add(v3(0.0, -0.2, 0.0)), sw_on(2.0, 1.22, SW_DECK - 0.1), 0.03, 5)
-}
-
-fn Kit.sw_funnel(mut k: Kit) {
-    let y0 = SW_CROWN
-    let tall = SW_FUNNEL_H
-    k.skin(64, 20, { u, v =>
-        let g = (u * 16.0).to_u64()
-        if v > 0.95 { (COPPER, 0) } else if g % 4 == 1 { (SW_PATINA, 0) } else { (VERDIGRIS_ROOF, 0) }
-    }, { u, v => v2(u * 12.0, v * 3.2) }, { u, v => let h = v * tall; sw_on(sw_funnel_r(h), u * TAU, y0 + h) })
-    k.use(COPPER, 0)
-    k.sw_band(SW_TX, SW_TZ, y0 + tall, sw_funnel_r(tall), 0.06)
-    k.sw_band(SW_TX, SW_TZ, y0 + tall * 0.95 - 0.02, sw_funnel_r(tall * 0.95) + 0.02, 0.03)
-    for i in 0..8 {
-        let a = (f(i) + 0.5) / 8.0 * TAU
-        k.use(COPPER, 0)
-        k.tube([sw_on(sw_funnel_r(tall * f(j) / 12.0) + 0.05, a, y0 + tall * f(j) / 12.0 - 0.05) for j in 0..13], [0.05], 6)
-        k.use(SW_PATINA, 0)
-        k.soft_limb([sw_on(1.38, a, SW_TANK + SW_TANK_H + 0.05), sw_on(1.40, a, y0 + 0.55), sw_on(1.62, a, y0 + 1.1), sw_on(sw_funnel_r(1.52) + 0.04, a, y0 + 1.46)], [0.065, 0.055, 0.05, 0.045], 5, 7)
-    }
-    for w in 0..12 {
-        let a = f(w) / 12.0 * TAU
-        k.use(SW_FALL, 0)
-        k.sheet(2, 16, { u, v => let h = mix(1.68, 0.45, v); let r = sw_funnel_r(h) - 0.03; sw_on(r, a + (u - 0.5) * mix(0.20, 0.13, v) / r, y0 + h + 0.04) })
-        k.use(SW_WHITE, 0)
-        k.sheet(1, 16, { u, v => let h = mix(1.66, 0.5, v); let r = sw_funnel_r(h) - 0.05; sw_on(r, a + (u - 0.5) * 0.035 / r, y0 + h + 0.06) })
-        k.use(COPPER, 0)
-        for s in [-1.0f32, 1.0] { k.tube([sw_gutter_edge(a, s, f(i) / 14.0) for i in 0..15], [0.022], 5) }
-    }
-    let rh: f32 = 1.36
-    k.use(SW_FALL, 0)
-    k.turned(SW_TX, y0 + rh, SW_TZ, [v2(sw_funnel_r(rh + 0.06) - 0.02, 0.12), v2(sw_funnel_r(rh - 0.06) - 0.06, 0.02)], 64)
-    k.use(COPPER, 0)
-    k.sw_band(SW_TX, SW_TZ, y0 + rh - 0.01, sw_funnel_r(rh - 0.06) - 0.07, 0.04)
-    k.use(SW_WHITE, 0)
-    k.turned(SW_TX, y0 + rh, SW_TZ, [v2(sw_funnel_r(rh + 0.01) - 0.05, 0.09), v2(sw_funnel_r(rh - 0.01) - 0.06, 0.075)], 64)
-    k.use(SW_STILL, 0)
-    k.turned(SW_TX, y0 + 0.5, SW_TZ, [v2(0.42, 0.0), v2(0.0, 0.0)], 20)
-    k.use(COPPER, 0)
-    k.turned(SW_TX, y0 - 0.12, SW_TZ, [v2(0.62, 0.0), v2(0.52, 0.14), v2(0.40, 0.30), v2(0.44, 0.36), v2(0.36, 0.44)], 24)
-    k.use(SW_IRONWORK, 0)
-    k.tube([v3(SW_TX, y0, SW_TZ), v3(SW_TX, SW_MAST, SW_TZ)], [0.06, 0.03], 8)
-    for i in 0..4 { k.mark([v3(SW_TX, y0 + 2.15, SW_TZ), sw_on(2.5, f(i) * PI * 0.5 + 0.6, y0 + 1.8)], 1.3, 0) }
-    k.use(SW_BRASS, 0)
-    k.ball(v3(SW_TX, y0 + 2.15, SW_TZ), v3(0.09, 0.09, 0.09), 10)
-}
-
-fn sw_gutter_edge(a: f32, s: f32, v: f32) -> V3 {
-    let h = mix(1.68, 0.45, v)
-    let r = sw_funnel_r(h) - 0.04
-    sw_on(r, a + s * mix(0.11, 0.075, v) / r, SW_CROWN + h + 0.05)
-}
-
-fn Kit.sw_wrap_ivy(mut k: Kit, a0: f32, a1: f32, y0: f32, y1: f32, wide: f32, n: u64, tank: bool, seed: u32) {
-    let d = dice(seed)
-    let ph = f(seed.to_u64())
-    let stem: Vec<V3> = []
-    for i in 0..25 {
-        let t = f(i) / 24.0
-        let y = mix(y0, y1, t)
-        let r = if tank { sw_tank_r(y - SW_TANK) } else { sw_shaft_r(y) }
-        stem.push(sw_on(r + 0.05, mix(a0, a1, t) + 0.12 * sin(t * 9.0 + ph), y))
-    }
-    k.use(TREEBARK, 0)
-    k.tube(stem, [mix(0.05, 0.01, f(i) / 24.0) for i in 0..25], 5)
-    for i in 0..n {
-        let t = power(d.roll(), 1.25)
-        let y = mix(y0, y1, t) + d.sway(0.15)
-        let spread_ = wide * (1.0 - 0.7 * t) * (0.6 + 0.7 * abs(noise2(t * 5.0, 3.0, seed)))
-        let r = if tank { sw_tank_r(clamp_(y - SW_TANK, 0.0, SW_TANK_H)) } else { sw_shaft_r(y) }
-        let off = d.sway(spread_)
-        let a = mix(a0, a1, t) + 0.12 * sin(t * 9.0 + ph) + off / r
-        let out = v3(sin(a), 0.0, cos(a))
-        let p = sw_on(r + 0.07 + d.roll() * 0.14 * (1.0 - abs(off) / max(spread_, 0.01)), a, y)
-        k.sw_ivy_leaf(p, out, 0.5 + out.x * 0.35 + d.sway(0.3) + off * 0.3, d.span(0.13, 0.23))
-    }
-}
-
-fn Kit.sw_ivy_leaf(mut k: Kit, p: V3, out: V3, tone: f32, s: f32) {
-    k.use(BLADE, tone_of(SW_IVY, tone))
-    let dir = v3(k.dice.sway(1.0), -k.dice.span(0.3, 1.0), 0.0).go(out, 0.4).norm()
-    let nn = out.add(v3(0.0, 0.5, 0.3)).norm()
-    k.leaf(p, dir, nn.go(dir, -nn.dot(dir)).norm(), s, s * 0.8)
-}
-
-fn Kit.sw_tower_ivy(mut k: Kit) {
-    k.sw_wrap_ivy(-1.6, -0.3, 0.5, 6.2, 0.85, 1100, false, 3)
-    k.sw_wrap_ivy(-0.4, -1.3, 1.0, 5.6, 0.55, 550, false, 8)
-    k.sw_wrap_ivy(1.4, 0.6, 3.5, 6.1, 0.45, 350, false, 5)
-    k.sw_wrap_ivy(-1.6, -0.72, SW_TANK, SW_TANK + 2.85, 0.62, 650, true, 11)
-    k.sw_wrap_ivy(-1.2, -1.5, SW_TANK + 0.8, SW_TANK + 2.4, 0.4, 200, true, 14)
-    k.sw_wrap_ivy(1.6, 1.05, SW_TANK + 1.3, SW_TANK + 2.7, 0.35, 220, true, 12)
-    for leg in [7.5f32, 6.5, 1.5] {
-        let reach_: f32 = if leg > 7.0 { 1.0 } else { 0.6 }
-        for i in 0..170 {
-            let t = k.dice.roll() * reach_
-            let p = sw_leg(leg / 8.0 * TAU, t).add(k.dice.ball().mul(0.17))
-            k.sw_ivy_leaf(p, v3(0.0, 0.0, 1.0), k.dice.span(0.1, 0.95), 0.17)
-        }
-    }
-    for q in [(-0.82f32, 1.3f32), (-0.62, 0.7), (0.95, 1.1), (1.15, 0.7)] {
-        let b = k.put(shift(SW_TX, SW_DECK, SW_TZ).then(turn_y(q.0)).then(shift(0.0, 0.0, SW_GALLERY + 0.12)))
-        k.use(SW_BRICK, 0)
-        k.taper(0.0, -0.16, 0.0, 0.36, 0.14, 0.18, 0.44, 0.20)
-        k.use(TURF_CUT, 0)
-        k.box(-0.2, 0.02, -0.08, 0.2, 0.03, 0.08)
-        k.at = b
-        let p = sw_on(SW_GALLERY + 0.12, q.0, SW_DECK + 0.03)
-        k.tuft(p.x, p.y, p.z, 0.18, 10)
-        let o = sw_on(SW_GALLERY + 0.24, q.0, SW_DECK + 0.03)
-        k.spill(o.x - 0.14, o.x + 0.14, o.y, o.z, q.1, 1.8, if q.0 > 0.0 { IVORY } else { 0 })
-    }
+    k.turned(SW_TX, SW_DECK - 0.13, SW_TZ, [v2(0.0, 0.0), v2(SW_GALLERY, 0.0), v2(SW_GALLERY + 0.03, 0.03), v2(SW_GALLERY + 0.03, 0.13), v2(0.0, 0.13)], 56)
+    k.sw_round_rail(SW_GALLERY - 0.03, SW_DECK, 0.62, 30)
 }

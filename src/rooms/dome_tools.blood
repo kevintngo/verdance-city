@@ -1,0 +1,163 @@
+namespace town
+
+const DM_UP: V3 = V3 { x: 0.0, y: 1.0, z: 0.0 }
+const DM_ACTOR: u32 = 100
+
+fn dm_sq(v: V3, d: V3) -> V3 { v.go(d, -v.dot(d)).norm() }
+
+fn dm_frac(t: f32) -> f32 { t - std.f32.floor(t) }
+
+fn dm_ahead(p: V3, turn: f32, far: f32, side: f32) -> V3 { p.add(v3(sin(turn) * far + cos(turn) * side, 0.0, cos(turn) * far - sin(turn) * side)) }
+
+fn dm_out(a: f32) -> V3 { v3(cos(a), 0.0, sin(a)) }
+
+fn dm_sq2(x: f32) -> f32 { x * x }
+
+fn dm_bump(a: f32, wa: f32, b: f32, wb: f32) -> f32 { std.f32.exp(-dm_sq2(a / wa) - dm_sq2(b / wb)) }
+
+fn Kit.dm_grid(mut k: Kit, nu: u64, nv: u64, look: u32, at: (f32, f32) -> V3, paint: (V3, V3, f32, f32) -> u32) {
+    let _ = k.fresh()
+    let w = nu + 1
+    let pts = Vec.with_capacity<V3>(w * (nv + 1))
+    for j in 0..nv + 1 { for i in 0..w { pts.push(at(f(i) / f(nu), f(j) / f(nv))) } }
+    let o = v2(0.0, 0.0)
+    k.look = look
+    for j in 0..nv { for i in 0..nu {
+        let a = pts[j * w + i]
+        let b = pts[j * w + i + 1]
+        let c = pts[(j + 1) * w + i + 1]
+        let d = pts[(j + 1) * w + i]
+        let n = c.sub(a).cross(d.sub(b))
+        if n.dot(n) < 1.0e-12 { continue }
+        n = n.norm()
+        let mid = a.add(b).add(c).add(d).mul(0.25)
+        let dye = paint(mid, n, (f(i) + 0.5) / f(nu), (f(j) + 0.5) / f(nv))
+        if dye == 0 { continue }
+        k.dye = dye
+        k.tri(a, b, c, n, n, n, o, o, o)
+        k.tri(a, c, d, n, n, n, o, o, o)
+    } }
+    k.dye = 0
+}
+
+fn Kit.dm_ground(mut k: Kit, p: [V2], y: f32) {
+    let ring: Vec<V2> = [q for q in p]
+    if area2(ring) < 0.0 { ring.reverse() }
+    k.fill_plan(ring, y)
+}
+
+fn Kit.dm_face(mut k: Kit, p: [V2], z: f32) {
+    let ring: Vec<V2> = [q for q in p]
+    if area2(ring) < 0.0 { ring.reverse() }
+    let _ = k.fresh()
+    let c = ears(ring)
+    let i: u64 = 0
+    while i + 2 < c.len() {
+        let a = ring[c[i].to_u64()]
+        let b = ring[c[i + 1].to_u64()]
+        let e = ring[c[i + 2].to_u64()]
+        k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(e.x, e.y, z))
+        i += 3
+    }
+}
+
+fn Kit.dm_dab(mut k: Kit, c: V3, half: f32, deep: f32) {
+    k.sheet(6, 1, { u, v => let a = u * 2.0 - 1.0; v3(c.x + a * half, c.y, min(c.z + (v - 0.5) * 2.0 * deep * sqrt(max(1.0 - a * a, 0.0)), -0.01)) })
+}
+
+fn Kit.dm_dab2(mut k: Kit, c: V3, half: f32, tall: f32) {
+    k.sheet(6, 1, { u, v => let a = u * 2.0 - 1.0; v3(c.x + a * half, c.y + (v - 0.5) * 2.0 * tall * sqrt(max(1.0 - a * a, 0.0)), c.z) })
+}
+
+fn Kit.dm_regreen(mut k: Kit, from: u64) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        let now: u32 = match t.dye {
+            SUNLEAF => DM_LIME
+            LICHEN | SAGE | TILE_SAGE | MEADOW | GROVE => DM_LEAF1
+            CLOVER | GREEN | MOSS => DM_LEAF2
+            FERN | JADE | EMERALD => DM_LEAF3
+            DEEP_GREEN | TILE_GREEN | FOREST => DM_LEAF4
+            SPRUCE => DM_LEAF5
+            OLIVE => DM_LEAF2
+            _ => t.dye
+        }
+        if now != t.dye { k.tris[i].dye = now }
+        else if t.dye == 0 && t.look == FROND { k.tris[i].dye = DM_LEAF3 }
+        else if t.dye == 0 && t.look == LEAF_STALK { k.tris[i].dye = DM_LEAF1 }
+    }
+}
+
+fn dm_gauss(x: f32, c: f32, w: f32) -> f32 { std.f32.exp(-dm_sq2((x - c) / w)) }
+
+fn Kit.dm_lf(mut k: Kit, p: V3, way: V3, long: f32, wide: f32, dye: u32) {
+    let w = way.norm()
+    k.use(BLADE, dye)
+    k.leaf(p, w, dm_sq(v3(w.x * 0.25, 0.45, 1.0), w), long, wide)
+}
+
+fn Kit.dm_grass(mut k: Kit, root: V3, way: V3, long: f32, wide: f32, bow: f32, dye: u32) {
+    let y = way.norm()
+    let x = dm_sq(v3(y.y, -y.x, 0.2), y)
+    k.use(BLADE, dye)
+    k.sheet(1, 4, { u, v => root.go(y, long * v).go(DM_UP, -bow * long * v * v).go(x, (u - 0.5) * wide * (1.0 - v * v * 0.95)) })
+}
+
+fn Kit.dm_vine(mut k: Kit, p: V3, long: f32, size: f32, sway_: f32, seed: u32) {
+    let d = dice(seed)
+    let n = umax((long / (size * 0.6)).to_u64(), 3)
+    let ph = d.roll() * TAU
+    let line: Vec<V3> = [v3(p.x + 0.06 * sin(f(i) * 0.7 + ph) * sat(f(i) / 3.0) + sway_ * power(f(i) / f(n), 2.0), p.y - long * f(i) / f(n), p.z + 0.03 * cos(f(i) * 0.8 + ph)) for i in 0..n + 1]
+    k.mark(line, 1.7, 6)
+    let tones: [u32; 5] = [DM_LEAF2, DM_LEAF3, DM_LEAF2, DM_LEAF1, DM_LEAF4]
+    for i in 1..n + 1 {
+        let t = f(i) / f(n)
+        let sd: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let l = size * mix(1.0, 0.5, t) * d.span(0.85, 1.15)
+        let way = v3(sd * d.span(0.4, 0.9), -0.8, 0.25).norm()
+        k.use(BLADE, tones[(i + seed.to_u64()) % 5])
+        k.leaf(line[i], way, dm_sq(v3(d.sway(0.3), 0.35, 1.0), way), l, l * 0.8)
+    }
+}
+
+fn Kit.dm_lemongrass(mut k: Kit, p: V3, s: f32, seed: u32) {
+    let d = dice(seed)
+    for i in 0..14 {
+        let a = d.sway(0.7)
+        k.dm_grass(p.add(v3(d.sway(0.05), 0.0, d.sway(0.05))), v3(sin(a), cos(a), d.sway(0.3)), s * d.span(0.7, 1.1), 0.04, 0.25 + 0.4 * abs(a), d.pick([DM_GRASS2, DM_GRASS, DM_LEAF1, DM_JADE]))
+    }
+}
+
+fn Kit.dm_soft(mut k: Kit, path: [V3], wide: f32, ink: u32, strong: f32) {
+    for q in [1.0f32, 0.74, 0.48] { k.touch(path, wide * q, ink, 3, strong * 0.40) }
+}
+
+@derive(Copy)
+struct DmRole { kind: u64, at: V3, turn: f32, high: f32 = 0.0, far: f32 = 0.0, dye: u32 = TEAL, what: u64 = 0 }
+
+fn dm_role(kind: u64, at: V3, turn: f32) -> DmRole { DmRole { kind, at, turn } }
+
+fn Kit.dm_posed(mut k: Kit, who: Who, p: Pose, place: Xf) -> (Bones, Xf) {
+    k.folk = true
+    let q = k.person(who, p, place)
+    let big = who.body.tall / TALL
+    let back = k.put(place.then(scale(big, big, big)))
+    k.folk = false
+    (q, back)
+}
+
+fn dm_to(p: V3, side: f32, along: V3, grip: u32) -> Arm2 {
+    reach(p, v3(0.8, -0.75, -0.25), along, v3(-side, -0.3, 0.0), grip)
+}
+
+fn dm_hand_of(n: u32, shirt: u32, bib: u32, hat: Hat) -> (Body, Wear) {
+    let p = grower(n)
+    (p.0, Wear { under: shirt, vest: bib, legs: bib, band: bib, apron: 0, hat, hat_dye: if hat == Hat.Straw { SAND } else { shirt }, ..p.1 })
+}
+
+fn Stage.dm_cast_in(mut s: Stage, roles: [DmRole]) {
+    for i in 0..roles.len() {
+        s.part(DM_ACTOR + i.to_u32(), roles[i].at.add(v3(0.0, 0.6, 0.0)), 16, 3, 180.0)
+        s.late(i * 11)
+    }
+}

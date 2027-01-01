@@ -1,105 +1,97 @@
 namespace town
 
-const QY_PZ: f32 = -2.95
-const QY_CRANK: V3 = V3 { x: -3.55, y: 12.05, z: -2.95 }
-const QY_PIVOT: V3 = V3 { x: -2.95, y: 12.75, z: -2.95 }
-const QY_THROW: f32 = 0.17
-const QY_ARM: f32 = 0.62
-const QY_ROD_X: f32 = -2.33
-const QY_MAIN_X: f32 = -4.75
-const QY_HEADBOX: V3 = V3 { x: -4.55, y: 10.6, z: -3.35 }
-const QY_SPOUT: V3 = V3 { x: -5.05, y: 12.0, z: -3.3 }
+const QY_HUB: V3 = V3 { x: 0.0, y: 10.15, z: 0.55 }
+const QY_ROTOR: f32 = 1.7
+const QY_PZ: f32 = 1.42
+const QY_CRANK: V3 = V3 { x: -0.36, y: 7.66, z: 1.42 }
+const QY_PIVOT: V3 = V3 { x: 0.18, y: 8.16, z: 1.42 }
+const QY_THROW: f32 = 0.13
+const QY_ARM: f32 = 0.54
+const QY_ROD_X: f32 = 0.72
+const QY_SPOUT: V3 = V3 { x: 0.12, y: 1.4, z: 1.3 }
+const QY_TUB: f32 = 0.43
 
 fn qy_rock(t: f32) -> f32 { -QY_THROW / QY_ARM * sin(t * TAU) }
 fn qy_beam_end(t: f32, s: f32) -> V3 { let a = qy_rock(t); QY_PIVOT.add(v3(cos(a) * QY_ARM * s, sin(a) * QY_ARM * s, 0.0)) }
 
-fn Kit.qy_pump(mut k: Kit, m: QyLooks) {
-    k.qy_sockpole(m)
+fn Kit.qy_mast(mut k: Kit, m: QyLooks) {
     let h = QY_HUB
     let y = QY_WALK
-    let zc = h.z - 0.5
+    let zc = h.z - 0.6
+    let top = h.y - 0.15
     for sx in [-1.0f32, 1.0] { for sz in [-1.0f32, 1.0] {
-        k.qy_beam(m, v3(h.x + sx * 0.8, y, zc + sz * 0.5), v3(h.x + sx * 0.2, h.y - 0.15, zc + sz * 0.18), 0.14)
+        k.qy_beam(m, v3(h.x + sx * 0.72, y, zc + sz * 0.6), v3(h.x + sx * 0.2, top, zc + sz * 0.18), 0.14)
     } }
-    for i in 1..4 {
-        let t = f(i) / 4.0
-        let t0 = f(i - 1) / 4.0
-        let yy = mix(y, h.y - 0.15, t)
-        let wx = mix(0.8, 0.2, t)
-        let wz = mix(0.5, 0.18, t)
+    for i in 1..3 {
+        let t = f(i) / 3.0
+        let t0 = f(i - 1) / 3.0
+        let yy = mix(y, top, t)
+        let y0 = mix(y, top, t0)
+        let wx = mix(0.72, 0.2, t)
+        let wz = mix(0.6, 0.18, t)
+        let wx0 = mix(0.72, 0.2, t0)
+        let wz0 = mix(0.6, 0.18, t0)
         k.qy_beam(m, v3(h.x - wx - 0.06, yy, zc + wz), v3(h.x + wx + 0.06, yy, zc + wz), 0.08)
         k.qy_beam(m, v3(h.x - wx, yy, zc - wz), v3(h.x + wx, yy, zc - wz), 0.08)
+        k.qy_beam(m, v3(h.x + wx, yy, zc - wz), v3(h.x + wx, yy, zc + wz), 0.08)
         let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
-        k.qy_beam(m, v3(h.x - s * mix(0.8, 0.2, t0), mix(y, h.y - 0.15, t0), zc - mix(0.5, 0.18, t0)), v3(h.x + s * wx, yy, zc - wz), 0.07)
+        k.qy_beam(m, v3(h.x - s * wx0, y0, zc - wz0), v3(h.x + s * wx, yy, zc - wz), 0.07)
+        k.qy_beam(m, v3(h.x + wx0, y0, zc + s * wz0), v3(h.x + wx, yy, zc - s * wz), 0.07)
     }
     k.use(m.indigo, 0)
-    k.box(h.x - 0.3, h.y - 0.32, zc - 0.45, h.x + 0.3, h.y + 0.26, zc + 0.3)
+    k.box(h.x - 0.28, h.y - 0.3, zc - 0.45, h.x + 0.28, h.y + 0.24, zc + 0.3)
     k.use(m.chalk, 0)
-    k.prism([v2(h.x - 0.38, h.y + 0.26), v2(h.x + 0.38, h.y + 0.26), v2(h.x + 0.2, h.y + 0.45), v2(h.x - 0.2, h.y + 0.45)], zc - 0.5, zc + 0.35)
+    k.prism([v2(h.x - 0.36, h.y + 0.24), v2(h.x + 0.36, h.y + 0.24), v2(h.x + 0.18, h.y + 0.42), v2(h.x - 0.18, h.y + 0.42)], zc - 0.5, zc + 0.35)
     k.use(STEEL, BASALT)
     k.rod(v3(h.x, h.y, zc), v3(h.x, h.y, h.z), 0.07, 10)
-    let tail = v3(h.x + 2.5, h.y + 0.15, zc - 1.0)
+    let tail = v3(h.x + 2.35, h.y + 0.12, zc - 1.1)
     k.qy_beam(m, v3(h.x + 0.2, h.y + 0.1, zc - 0.2), tail, 0.08)
-    k.qy_beam(m, v3(h.x + 0.2, h.y - 0.3, zc - 0.2), tail.add(v3(-0.3, -0.25, 0.1)), 0.06)
+    k.qy_beam(m, v3(h.x + 0.2, h.y - 0.28, zc - 0.2), tail.add(v3(-0.3, -0.25, 0.1)), 0.06)
     let vb = k.put(stand_at(tail.x - 0.2, tail.y, tail.z + 0.05, 0.3))
     k.use(m.cloth_in, 0)
-    k.prism([v2(-0.5, -0.22), v2(0.55, -0.55), v2(0.55, 0.6), v2(-0.5, 0.25)], -0.02, 0.02)
+    k.prism([v2(-0.5, -0.2), v2(0.55, -0.5), v2(0.55, 0.55), v2(-0.5, 0.23)], -0.02, 0.02)
     k.use(m.cloth, 0)
-    k.prism([v2(0.05, -0.39), v2(0.25, -0.455), v2(0.25, 0.5), v2(0.05, 0.43)], 0.02, 0.035)
+    k.prism([v2(0.08, -0.37), v2(0.26, -0.42), v2(0.26, 0.46), v2(0.08, 0.41)], 0.02, 0.035)
     k.at = vb
+}
 
+fn Kit.qy_pump(mut k: Kit, m: QyLooks) {
+    k.qy_mast(m)
+    let h = QY_HUB
+    let y = QY_WALK
+    let zc = h.z - 0.6
     let c = QY_CRANK
+    let p = QY_PIVOT
     k.use(STEEL, BASALT)
     k.rod(v3(h.x, h.y - 0.3, zc), v3(h.x, c.y, zc), 0.045, 8)
-    k.rod(v3(h.x, c.y, zc), v3(h.x, c.y, c.z - 0.1), 0.05, 8)
+    k.rod(v3(h.x, c.y, zc), v3(c.x, c.y, c.z - 0.1), 0.05, 8)
     k.use(m.indigo_flat, 0)
-    k.block(h.x, c.y - 0.2, zc, 0.4, 0.4, 0.4)
-    k.qy_beam(m, v3(c.x - 0.45, y, c.z - 0.3), v3(c.x, c.y, c.z - 0.3), 0.1)
-    k.qy_beam(m, v3(c.x + 0.45, y, c.z - 0.3), v3(c.x, c.y, c.z - 0.3), 0.1)
-
-    let p = QY_PIVOT
-    for sx in [-1.0f32, 1.0] { k.qy_beam(m, v3(p.x + sx * 0.42, y, p.z - 0.2), v3(p.x, p.y + 0.08, p.z - 0.2), 0.12) }
-    k.qy_beam(m, v3(p.x - 0.32, y + 0.6, p.z - 0.2), v3(p.x + 0.32, y + 0.6, p.z - 0.2), 0.08)
-    k.qy_beam(m, v3(p.x, y, p.z - 0.9), v3(p.x, p.y - 0.3, p.z - 0.2), 0.09)
+    k.block(h.x, c.y - 0.18, zc, 0.36, 0.36, 0.36)
+    k.qy_beam(m, v3(c.x - 0.34, y - 0.1, c.z - 0.22), v3(c.x, c.y, c.z - 0.22), 0.1)
+    k.qy_beam(m, v3(c.x + 0.3, y - 0.1, c.z - 0.22), v3(c.x, c.y, c.z - 0.22), 0.1)
+    for sx in [-1.0f32, 1.0] { k.qy_beam(m, v3(p.x + sx * 0.32, y - 0.1, p.z - 0.2), v3(p.x, p.y + 0.08, p.z - 0.2), 0.11) }
+    k.qy_beam(m, v3(c.x - 0.45, y - 0.12, c.z - 0.2), v3(p.x + 0.45, y - 0.12, c.z - 0.2), 0.12)
 
     let rx = QY_ROD_X
-    for i in 0..4 {
-        let gy = 2.6 + 2.1 * f(i)
+    for g in 1..4 {
+        let gy = qy_tier(g)
         k.use(m.dark_wood, 0)
-        k.box(rx - 0.2, gy - 0.05, QY_TZ, rx + 0.2, gy + 0.05, QY_PZ - 0.05)
+        k.box(rx - 0.16, gy - 0.05, qy_deep(gy), rx + 0.16, gy + 0.05, QY_PZ - 0.05)
         k.use(STEEL, BASALT)
         for s in [-1.0f32, 1.0] { k.box(rx + s * 0.08 - 0.02, gy - 0.07, QY_PZ - 0.06, rx + s * 0.08 + 0.02, gy + 0.07, QY_PZ + 0.06) }
     }
     k.use(m.indigo_flat, 0)
-    k.turned(rx, 0.3, QY_PZ, [v2(0.0, 0.0), v2(0.2, 0.0), v2(0.2, 1.5), v2(0.24, 1.52), v2(0.24, 1.62), v2(0.1, 1.68), v2(0.1, 1.8), v2(0.0, 1.8)], 20)
+    k.turned(rx, 0.3, QY_PZ, [v2(0.0, 0.0), v2(0.19, 0.0), v2(0.19, 1.3), v2(0.23, 1.32), v2(0.23, 1.42), v2(0.1, 1.48), v2(0.1, 1.6), v2(0.0, 1.6)], 20)
     k.use(ENAMEL, CHALK)
-    for t in [0.6f32, 1.2] { k.turned(rx, 0.3 + t, QY_PZ, [v2(0.21, 0.0), v2(0.21, 0.07)], 20) }
+    for t in [0.55f32, 1.0] { k.turned(rx, 0.3 + t, QY_PZ, [v2(0.2, 0.0), v2(0.2, 0.07)], 20) }
 
-    let mx = QY_MAIN_X
     let s = QY_SPOUT
-    k.pipe([v3(rx - 0.15, 1.05, QY_PZ), v3(mx, 1.05, QY_PZ), v3(mx, QY_WALK - 0.5, QY_PZ), v3(s.x - 0.25, QY_WALK - 0.5, s.z), v3(s.x - 0.25, s.y + 0.1, s.z)], 0.065, INDIGO)
-    k.use(STEEL, INDIGO)
-    k.tube(curve([v3(s.x - 0.25, s.y + 0.05, s.z), v3(s.x - 0.24, s.y + 0.22, s.z), v3(s.x - 0.12, s.y + 0.27, s.z), v3(s.x, s.y + 0.14, s.z), s.add(v3(0.04, 0.0, 0.0))], 5), [0.065], 10)
+    k.use(STEEL, SLATEBLUE)
+    k.tube(curve([v3(rx - 0.15, 1.25, QY_PZ - 0.05), v3(rx - 0.35, 1.4, QY_PZ - 0.1), v3(s.x + 0.12, s.y + 0.16, s.z), v3(s.x, s.y + 0.08, s.z), s.add(v3(-0.03, 0.0, 0.0))], 5), [0.06], 10)
     k.use(ENAMEL, CHALK)
-    k.turned(s.x + 0.04, s.y - 0.02, s.z, [v2(0.085, 0.0), v2(0.085, 0.06)], 14)
-
-    let b = QY_HEADBOX
-    for sx in [-0.4f32, 0.4] { for sz in [-0.25f32, 0.25] { k.qy_beam(m, v3(b.x + 0.15 + sx, y, b.z + sz), v3(b.x + 0.15 + sx, y + 0.3, b.z + sz), 0.08) } }
-    k.qy_trough(m, b.x - 0.4, b.x + 0.7, y + 0.3, b.z, 0.7, 0.5, m.celadon)
-    k.use(m.indigo_flat, 0)
-    for sx in [-0.3f32, 0.15, 0.6] { k.box(b.x + sx - 0.03, y + 0.3, b.z + 0.35, b.x + sx + 0.03, y + 0.8, b.z + 0.37) }
-    k.pipe([v3(b.x + 0.7, y + 0.42, b.z), v3(b.x + 0.95, y + 0.42, b.z), v3(b.x + 0.95, qy_brush_top(y) + 0.3, QY_TZ + 0.05)], 0.05, SLATEBLUE)
-    let l0 = v3(QY_TX1 - 0.25, qy_brush_top(y) + 0.12, QY_DECK_Z + 0.22)
-    let l1 = v3(QY_TX1 + 1.0, qy_brush_top(QY_EWALK) + 0.3, QY_DECK_Z + 0.22)
-    k.qy_beam(m, v3(l0.x, l0.y, QY_TZ), l0, 0.16)
-    k.qy_beam(m, v3(l1.x, l1.y - 0.05, QY_TZ), l1, 0.16)
-    k.use(m.board, 0)
-    k.strut(l0, l1, 0.16, 0.26)
-    k.use(CASCADE, MINT)
-    k.strut(l0.add(v3(0.03, 0.09, 0.0)), l1.add(v3(0.03, 0.09, 0.0)), 0.05, 0.18)
-    for i in 0..3 { let o = v3(0.0, 0.1 + 0.02 * f(i), 0.15); k.strand([l0.add(o), l0.lerp(l1, 0.5).add(o), l1.add(o)], 3.0, 1) }
-    k.faint_mark([l1.add(v3(0.05, 0.05, 0.15)), l1.add(v3(0.15, -0.1, 0.15)), l1.add(v3(0.18, -0.5, 0.15))], 2.6, 14, 0.9)
+    k.turned(s.x - 0.03, s.y - 0.02, s.z, [v2(0.08, 0.0), v2(0.08, 0.06)], 14)
 }
+
 fn Kit.qy_rotor(mut k: Kit, t: f32) {
     let r = QY_ROTOR
     let n: u64 = 16
@@ -113,8 +105,8 @@ fn Kit.qy_rotor(mut k: Kit, t: f32) {
     }
     for i in 0..n {
         let e = k.put(turn_z(f(i) / f(n) * TAU).then(turn_y(0.6)))
-        let w0 = 0.13
-        let w1 = 0.30
+        let w0 = 0.115
+        let w1 = 0.265
         let r0 = r * 0.36
         let band = r * 0.84
         k.use(OAK, if i % 4 == 0 { INDIGO } else { CHALK })
@@ -124,9 +116,9 @@ fn Kit.qy_rotor(mut k: Kit, t: f32) {
         k.at = e
     }
     k.use(ENAMEL, INDIGO)
-    k.qy_disc(v3(0.0, 0.0, 0.12), 0.24, 0.25)
+    k.qy_disc(v3(0.0, 0.0, 0.12), 0.22, 0.25)
     k.use(ENAMEL, CHALK)
-    k.ball(v3(0.0, 0.0, 0.13), v3(0.13, 0.13, 0.08), 12)
+    k.ball(v3(0.0, 0.0, 0.13), v3(0.12, 0.12, 0.08), 12)
     k.at = b
 }
 
@@ -134,10 +126,10 @@ fn Kit.qy_linkage(mut k: Kit, t: f32) {
     let c = QY_CRANK
     let a = t * TAU
     k.use(ENAMEL, INDIGO)
-    k.qy_disc(c.add(v3(0.0, 0.0, -0.04)), 0.3, 0.1)
+    k.qy_disc(c.add(v3(0.0, 0.0, -0.04)), 0.24, 0.1)
     k.use(ENAMEL, CHALK)
-    k.qy_ring(c.add(v3(0.0, 0.0, -0.03)), 0.27, 0.025)
-    for i in 0..3 { let q = a + f(i) * TAU / 3.0; k.strut(c.add(v3(0.0, 0.0, -0.03)), c.add(v3(cos(q) * 0.26, sin(q) * 0.26, -0.03)), 0.04, 0.02) }
+    k.qy_ring(c.add(v3(0.0, 0.0, -0.03)), 0.21, 0.025)
+    for i in 0..3 { let q = a + f(i) * TAU / 3.0; k.strut(c.add(v3(0.0, 0.0, -0.03)), c.add(v3(cos(q) * 0.2, sin(q) * 0.2, -0.03)), 0.04, 0.02) }
     let pin = c.add(v3(cos(a) * QY_THROW, sin(a) * QY_THROW, 0.06))
     let left = qy_beam_end(t, -1.0)
     let right = qy_beam_end(t, 1.0)
@@ -145,66 +137,43 @@ fn Kit.qy_linkage(mut k: Kit, t: f32) {
     let up = v3(-dir.y, dir.x, 0.0)
     k.use(STEEL, SILVER)
     k.rod(pin, left.add(v3(0.0, 0.0, 0.08)), 0.03, 6)
-    k.use(ENAMEL, PERSIMMON)
+    k.use(ENAMEL, OCHRE)
     k.ball(pin, v3(0.05, 0.05, 0.04), 8)
     let b = k.put(Xf { x: dir, y: up, z: v3(0.0, 0.0, 1.0), o: QY_PIVOT })
-    let l = QY_ARM + 0.12
-    k.use(OAK, PERSIMMON)
-    k.prism([v2(-l, -0.06), v2(0.0, -0.13), v2(l, -0.06), v2(l, 0.06), v2(0.0, 0.13), v2(-l, 0.06)], -0.06, 0.06)
+    let l = QY_ARM + 0.1
+    k.use(OAK, OCHRE)
+    k.prism([v2(-l, -0.06), v2(0.0, -0.12), v2(l, -0.06), v2(l, 0.06), v2(0.0, 0.12), v2(-l, 0.06)], -0.06, 0.06)
     k.use(STEEL, BASALT)
     k.qy_disc(v3(0.0, 0.0, 0.1), 0.08, 0.35)
     for s in [-1.0f32, 1.0] { k.qy_disc(v3(s * QY_ARM, 0.0, 0.1), 0.045, 0.05) }
     k.at = b
-}
-
-fn Kit.qy_pumprod(mut k: Kit, t: f32) {
-    let e = qy_beam_end(t, 1.0)
-    let top = v3(QY_ROD_X, e.y - 0.5, QY_PZ)
+    let top = v3(QY_ROD_X, right.y - 0.45, QY_PZ)
     k.use(STEEL, SILVER)
-    k.rod(e, top, 0.03, 6)
-    k.rod(top, v3(QY_ROD_X, 1.9, QY_PZ), 0.032, 6)
+    k.rod(right, top, 0.03, 6)
+    k.rod(top, v3(QY_ROD_X, 1.75, QY_PZ), 0.032, 6)
     k.use(ENAMEL, CHALK)
     k.block(QY_ROD_X, top.y - 0.08, QY_PZ, 0.14, 0.16, 0.12)
-    k.use(ENAMEL, PERSIMMON)
-    for i in 0..5 { k.block(QY_ROD_X, top.y - 1.6 - 2.0 * f(i), QY_PZ, 0.11, 0.2, 0.11) }
+    k.use(ENAMEL, OCHRE)
+    for i in 0..3 { k.block(QY_ROD_X, top.y - 1.5 - 1.6 * f(i), QY_PZ, 0.11, 0.2, 0.11) }
 }
 
+fn qy_arc(q: f32) -> V3 { let s = QY_SPOUT; v3(s.x - 0.04 - 0.45 * q, s.y - (s.y - QY_TUB) * q * q, s.z) }
+
 fn Kit.qy_gush(mut k: Kit, t: f32) {
-    let s = QY_SPOUT.add(v3(0.05, 0.0, 0.0))
-    let low = QY_WALK + 0.76
     let pulse = 0.8 + 0.2 * sin(t * TAU)
-    let path: Vec<V3> = [v3(s.x + 0.42 * q, s.y - (s.y - low) * q * q, s.z) for q in [f(i) / 8.0 for i in 0..9]]
+    let path: Vec<V3> = [qy_arc(f(i) / 8.0) for i in 0..9]
     k.use(CASCADE, MINT)
     k.tube(path, [0.055 * pulse, 0.055 * pulse, 0.05 * pulse, 0.05 * pulse, 0.05 * pulse, 0.055 * pulse, 0.06 * pulse, 0.065 * pulse, 0.07 * pulse], 8)
     for i in 0..8 {
         let q = qy_frac(t * 2.0 + f(i) / 8.0)
-        let q2 = min(q + 0.15, 1.0)
-        let o = (f(i % 3) - 1.0) * 0.03
-        k.faint_mark([v3(s.x + 0.42 * q + o, s.y - (s.y - low) * q * q, s.z + 0.08), v3(s.x + 0.42 * q2 + o, s.y - (s.y - low) * q2 * q2, s.z + 0.08)], 2.6, 1, 0.95)
+        let o = v3((f(i % 3) - 1.0) * 0.03, 0.0, 0.08)
+        k.faint_mark([qy_arc(q).add(o), qy_arc(min(q + 0.15, 1.0)).add(o)], 2.6, 1, 0.95)
     }
     let hit = path[8]
     for i in 0..10 {
         let q = qy_frac(t * 2.0 + f(i) / 10.0)
         let a = f(i) * 2.4
-        let p = hit.add(v3(cos(a) * 0.35 * q, 1.1 * q * (1.0 - q), sin(a) * 0.2 * q))
+        let p = hit.add(v3(cos(a) * 0.3 * q, 0.9 * q * (1.0 - q), sin(a) * 0.15 * q))
         k.faint_mark([p, p.add(v3(cos(a) * 0.03, 0.04 - 0.08 * q, 0.0))], 3.2, if i % 2 == 0 { 1 } else { 14 }, 0.95)
     }
-}
-
-const QY_SOCK: V3 = V3 { x: 1.45, y: 11.3, z: -4.4 }
-
-fn Kit.qy_sockpole(mut k: Kit, m: QyLooks) {
-    k.qy_beam(m, v3(QY_SOCK.x, QY_EWALK, QY_SOCK.z), QY_SOCK.add(v3(0.0, 0.25, 0.0)), 0.08)
-    k.use(STEEL, BASALT)
-    k.rod(QY_SOCK, QY_SOCK.add(v3(0.15, 0.0, 0.0)), 0.02, 5)
-}
-
-fn Kit.qy_windsock(mut k: Kit, t: f32) {
-    let o = QY_SOCK.add(v3(0.15, 0.0, 0.0))
-    k.cloth(10, 15, 1.0, 0, { _, v => (CANVAS, if (v * 5.0).to_u64() % 2 == 0 { INDIGO } else { CHALK }) }, { u, v =>
-        let a = u * TAU
-        let r = mix(0.17, 0.08, v)
-        let wave = sin(v * 5.0 - t * TAU) * 0.07 * v
-        o.add(v3(1.15 * v, cos(a) * r + wave - 0.12 * v * v, sin(a) * r + 0.05 * sin(v * 4.0 - t * TAU + 1.0) * v))
-    })
 }

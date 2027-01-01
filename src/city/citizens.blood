@@ -88,12 +88,6 @@ pub fn Stage.person(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doin
     s.stay(who, at, turn, what, 16, 3)
 }
 
-pub fn Stage.walker(mut s: Stage, p: (Body, Wear), y: f32, x0: f32, x1: f32, z: f32, what: Doing) needs { std.tasks.Tasks } {
-    let who = s.dress(p)
-    let pause = Doing { act: .Stand, hold: what.hold, dye: what.dye }
-    s.tour(who, y, what, [stop_for(x1, z, 0.5, pause, 12, 3, 1), stop_for(x0, z, -0.5, pause, 12, 3, 1)])
-}
-
 pub fn working(act: Act, far: f32) -> Doing { Doing { act, far, dye: TEAL } }
 
 fn skins(n: u32) -> u32 { let list: [u32; 8] = [PEACH, FAIR, HONEY, PEACH, BRONZE, FAIR, EBONY, HONEY]; list[(n % 8).to_u64()] }
@@ -106,7 +100,6 @@ fn hairs(n: u32) -> u32 {
 }
 
 pub fn Stage.dress(mut s: Stage, p: (Body, Wear)) -> u32 needs { std.tasks.Tasks } { s.who(p.0, p.1) }
-pub fn hatted(p: (Body, Wear), hat: Hat, hat_dye: u32, band: u32) -> (Body, Wear) { (p.0, Wear { hat, hat_dye, band, ..p.1 }) }
 pub fn doing(act: Act) -> Doing { Doing { act } }
 pub fn holding(act: Act, hold: Prop, dye: u32) -> Doing { Doing { act, hold, dye } }
 pub fn sitting(act: Act, high: f32, far: f32, dye: u32) -> Doing { Doing { act, high, far, dye } }

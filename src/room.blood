@@ -14,7 +14,7 @@ pub struct Room {
     pub fronts: Vec<Front> = []
     pub moves: Vec<Moving> = []
     pub ghosts: Vec<Tri> = []
-    pub trim: f32 = 0.0
+    pub shape: Vignette = Vignette {}
 }
 
 pub struct Moving {
@@ -23,6 +23,8 @@ pub struct Moving {
     pub hold: u32 = 1
     pub at: V3
     pub ppm: f32 = 180.0
+    pub by: V3 = V3 {}
+    pub off: bool = false
 }
 
 pub fn Room.frame(r: Room, ppm: f32) -> Frame {

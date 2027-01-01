@@ -122,6 +122,7 @@ pub struct Spot {
     pub round: bool
     pub fine: f32
     pub folk: bool = false
+    pub tag: u8 = 0
 }
 
 pub fn look_once(tree: Tree, tris: [Tri], looks: [Look], fr: Frame) -> Vec<Spot> needs { std.tasks.Tasks } {
@@ -220,5 +221,5 @@ pub fn describe(t: Tri, hit: Hit, p: V3, d: V3, looks: [Look]) -> Spot {
         let g = v3(gx, gy, gz).mul(lk.rough / e)
         bent = bent.sub(g.go(n, -g.dot(n)))
     }
-    Spot { deep: depth_of(p), n: bent.norm(), flat: n, grain, part: t.part, look: t.look, dye: t.dye, piece: pc.id, seam: pc.seam, round, fine: 1.0, folk: t.folk }
+    Spot { deep: depth_of(p), n: bent.norm(), flat: n, grain, part: t.part, look: t.look, dye: t.dye, piece: pc.id, seam: pc.seam, round, fine: 1.0, folk: t.folk, tag: t.tag }
 }

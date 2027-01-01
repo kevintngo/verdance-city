@@ -1,40 +1,136 @@
 namespace town
 
-const SF_NOTCH: f32 = 4.22
-const SF_NOTCH_Z: f32 = -1.55
-const SF_LIP: f32 = 0.24
-const SF_FAN_Z: f32 = -1.75
+const SF_KNEE: f32 = 6.25
+const SF_REACH: f32 = 7.2
+const SF_ROUND: f32 = 1.6
 
 fn sf_belly(x: f32) -> f32 {
-    let l = sat((SF_L2 - 0.1 - x) / (SF_L2 - 0.1 - SF_DL))
-    let r = sat((x - SF_R - 0.1) / (SF_DR - SF_R - 0.1))
-    SF_C2 + 0.30 * power(max(l, r), 1.8)
+    let t = sat((abs(x) - SF_OUT) / (SF_SPAN - SF_OUT))
+    SF_C2 + 0.36 * power(t, 1.5)
 }
 
-fn Kit.sf_floor_edge(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32) {
+fn sf_rim(x: f32) -> f32 {
+    let o = max(abs(x) - (SF_SPAN - SF_ROUND), 0.0)
+    SF_BACK + SF_ROUND - sqrt(max(SF_ROUND * SF_ROUND - o * o, 0.0))
+}
+
+fn sf_girder(x0: f32, x1: f32, lift_: f32, top: f32) -> Vec<V2> {
+    let pts: Vec<V2> = []
+    let n: u64 = 56
+    for i in 0..n + 1 { let x = mix(x0, x1, f(i) / f(n)); pts.push(v2(x, sf_belly(x) + lift_)) }
+    pts.push(v2(x1, top))
+    pts.push(v2(x0, top))
+    pts
+}
+
+fn sf_chord(t: f32) -> V2 {
+    let x0 = SF_OUT - 0.22
+    let top = sf_belly(SF_REACH) + 0.08
+    let u = 0.5 * t + 0.5 * (1.0 - power(1.0 - t, 2.2))
+    v2(mix(x0, SF_REACH, t), mix(SF_KNEE, top, u))
+}
+
+fn Kit.sf_frame(mut k: Kit) {
+    k.use(SF_BASE, 0)
+    k.box(-SF_OUT - 0.14, -0.3, -SF_DEEP - 0.3, SF_OUT + 0.14, SF_F0 - 0.12, 0.30)
     k.use(SF_CONC, 0)
-    let edge = [v2(x0 + 0.12, y0), v2(x1 - 0.12, y0), v2(x1, y0 + 0.12), v2(x1, y1), v2(x0, y1), v2(x0, y0 + 0.12)]
-    k.prism(edge, -0.1, 0.12)
-    k.box(x0 + 0.06, y0 + 0.03, -SF_DEEP - 0.2, x1 - 0.06, y1 - 0.03, -0.1)
-    k.use(SF_BLUE, 0)
-    k.box(x0 + 0.06, y0 + 0.08, 0.12, x1 - 0.06, y1 - 0.10, 0.16)
+    k.box(-SF_OUT - 0.18, SF_F0 - 0.12, -SF_DEEP - 0.3, SF_OUT + 0.18, SF_F0 - 0.04, 0.34)
+
+    k.use(SF_CLAD, 0)
+    for s in [-1.0f32, 1.0] {
+        let a = s * (SF_IN + 0.1)
+        let b = s * (SF_OUT - 0.06)
+        k.box(min(a, b), SF_F0 - 0.1, -SF_DEEP - 0.2, max(a, b), SF_C2, -0.2)
+    }
+    k.sf_slab(SF_C0, SF_F1)
+    k.sf_slab(SF_C1, SF_F2)
+    for s in [-1.0f32, 1.0] { k.sf_column(s) }
+    k.sf_knees(-SF_IN, SF_IN, SF_C1, 0.55)
+    k.sf_deck()
+    for s in [-1.0f32, 1.0] { k.sf_bracket(s) }
+}
+
+fn Kit.sf_slab(mut k: Kit, y0: f32, y1: f32) {
+    k.use(SF_CONC, 0)
+    k.box(-SF_IN - 0.15, y0 + 0.1, -SF_DEEP - 0.2, SF_IN + 0.15, y1 - 0.12, -0.1)
+    k.use(SF_BEAM, 0)
+    k.box(-SF_IN - 0.02, y0 - 0.012, -0.2, SF_IN + 0.02, y1 - 0.08, 0.16)
+    k.use(SF_CONC, 0)
+    k.box(-SF_IN - 0.02, y1 - 0.08, -0.2, SF_IN + 0.02, y1 + 0.012, 0.20)
+    for s in [-1.0f32, 1.0] { k.sf_gusset(s * (SF_IN - 0.15), (y0 + y1) * 0.5 - 0.04, 0.165, 0.26, 0.14) }
+}
+
+fn Kit.sf_column(mut k: Kit, s: f32) {
+    let x = s * (SF_IN + SF_OUT) * 0.5
+    let w: f32 = 0.40
+    k.use(SF_POST, 0)
+    k.box(x - w * 0.5 - 0.015, SF_F0 - 0.05, -0.25, x + w * 0.5 + 0.015, SF_C2 + 0.02, 0.22)
+    k.use(SF_CONC, 0)
+    k.box(x - w * 0.5 - 0.05, SF_F0 - 0.05, -0.28, x + w * 0.5 + 0.05, SF_F0 + 0.50, 0.27)
+    k.box(x - w * 0.5 - 0.08, SF_F0 + 0.50, -0.28, x + w * 0.5 + 0.08, SF_F0 + 0.58, 0.30)
+    for y in [SF_C0 + 0.18, SF_C2 - 0.2] { k.sf_gusset(x, y, 0.225, 0.28, 0.22) }
+}
+
+fn Kit.sf_gusset(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(STEEL, SLATEBLUE)
+    k.box(x - w * 0.5, y - h * 0.5, z - 0.01, x + w * 0.5, y + h * 0.5, z + 0.012)
+    k.use(STEEL, SILVER)
+    let rows: u64 = if h > 0.18 { 2 } else { 1 }
+    for j in 0..rows { for i in 0..2 {
+        let bx = x + (f(i) - 0.5) * 0.56 * w
+        let by = y + if rows == 1 { 0.0 } else { (f(j) - 0.5) * 0.5 * h }
+        k.ball(v3(bx, by, z + 0.015), v3(0.018, 0.018, 0.01), 6)
+    } }
+}
+
+fn Kit.sf_deck(mut k: Kit) {
+    let top = SF_DECK - 0.10
+    k.use(SF_CONC, 0)
+    let edge: Vec<V2> = []
+    for i in 0..57 { let x = mix(SF_DL + 0.12, SF_DR - 0.12, f(i) / 56.0); edge.push(v2(x, sf_belly(x))) }
+    edge.push(v2(SF_DR, sf_belly(SF_DR) + 0.12))
+    edge.push(v2(SF_DR, top))
+    edge.push(v2(SF_DL, top))
+    edge.push(v2(SF_DL, sf_belly(SF_DL) + 0.12))
+    k.prism(edge, SF_BACK + SF_ROUND, SF_LIP)
+    let plan: Vec<V2> = [v2(SF_DL, SF_BACK + SF_ROUND + 0.1), v2(SF_DR, SF_BACK + SF_ROUND + 0.1)]
+    for i in 0..41 { let x = mix(SF_DR, SF_DL, f(i) / 40.0); plan.push(v2(x, sf_rim(x))) }
+    k.solid(plan, SF_DECK - 0.4, top)
+
+    k.use(SF_BAND, 0)
+    k.prism(sf_girder(SF_DL + 0.16, SF_DR - 0.16, 0.12, top - 0.10), SF_LIP, SF_LIP + 0.04)
+    let n: u64 = 15
     k.use(SF_TRIM, 0)
-    let n = umax(((x1 - x0) / 0.85).to_u64(), 1)
     for i in 0..n {
-        let x = mix(x0 + 0.1, x1 - 0.1, (f(i) + 0.5) / f(n))
-        k.box(x - 0.065, y0 + 0.11, 0.16, x + 0.065, y1 - 0.13, 0.27)
+        let x = mix(SF_DL + 0.8, SF_DR - 0.8, f(i) / f(n - 1))
+        k.box(x - 0.065, sf_belly(x) + 0.18, SF_LIP + 0.04, x + 0.065, top - 0.16, SF_LIP + 0.12)
+    }
+    k.use(SF_CONC, 0)
+    k.box(SF_DL - 0.05, top - 0.03, SF_LIP - 0.14, SF_DR + 0.05, SF_DECK + 0.04, SF_LIP + 0.07)
+    for s in [-1.0f32, 1.0] {
+        let x = s * SF_SPAN
+        k.box(min(x, x - s * 0.14), top - 0.05, SF_BACK + SF_ROUND, max(x, x - s * 0.14), SF_DECK + 0.06, SF_LIP - 0.1)
     }
 }
 
-fn Kit.sf_column(mut k: Kit, x: f32, y0: f32, y1: f32, w: f32) {
-    k.use(SF_RED_UP, 0)
-    k.box(x - w * 0.5, y0, -0.25, x + w * 0.5, y1, 0.18)
-    k.use(SF_CONC, 0)
-    k.box(x - w * 0.5 - 0.04, y0, -0.28, x + w * 0.5 + 0.04, y0 + 0.40, 0.22)
-    k.use(STEEL, CHARCOAL)
-    k.box(x - w * 0.5 - 0.01, y1 - 0.34, 0.18, x + w * 0.5 + 0.01, y1 - 0.14, 0.195)
-    k.use(STEEL, SILVER)
-    for i in 0..4 { k.ball(v3(x + (if i % 2 == 0 { -0.07 } else { 0.07 }), y1 - 0.29 + 0.1 * f(i / 2), 0.2), v3(0.018, 0.018, 0.01), 6) }
+fn Kit.sf_bracket(mut k: Kit, s: f32) {
+    let path: Vec<V2> = [v2(s * (SF_OUT - 0.24), SF_KNEE - 0.6)]
+    for i in 0..11 { let q = sf_chord(f(i) / 10.0); path.push(v2(s * q.x, q.y)) }
+    k.use(SF_BEAM, 0)
+    k.sf_rib(path, 0.46, 0.24, -0.14, 0.16)
+
+    let a = sf_chord(0.36)
+    let b = sf_chord(0.68)
+    k.use(SF_POST, 0)
+    for q in [a, b] { k.box(s * q.x - 0.09, q.y, -0.09, s * q.x + 0.09, sf_belly(q.x) + 0.06, 0.11) }
+    k.use(SF_BEAM, 0)
+    k.sf_bar(s * (SF_OUT + 0.02), SF_C2 + 0.02, s * a.x, a.y + 0.1, 0.15, -0.07, 0.14)
+    k.sf_bar(s * a.x, sf_belly(a.x) + 0.02, s * b.x, b.y + 0.08, 0.13, -0.07, 0.14)
+    for q in [a, b] { k.sf_gusset(s * q.x, q.y + 0.02, 0.165, 0.22, 0.16) }
+    k.sf_gusset(s * (SF_OUT - 0.2), (SF_C1 + SF_F2) * 0.5, 0.225, 0.30, 0.40)
+    let tip = sf_chord(1.0)
+    k.use(STEEL, SLATEBLUE)
+    k.box(s * tip.x - 0.28, sf_belly(tip.x) - 0.05, -0.18, s * tip.x + 0.28, sf_belly(tip.x) + 0.04, 0.2)
 }
 
 fn Kit.sf_knees(mut k: Kit, x0: f32, x1: f32, y1: f32, r: f32) {
@@ -46,145 +142,4 @@ fn Kit.sf_knees(mut k: Kit, x0: f32, x1: f32, y1: f32, r: f32) {
         pts.push(v2(x - s * 0.02, y1 + 0.02))
         k.prism(pts, 0.0, 0.13)
     }
-}
-
-fn Kit.sf_frame(mut k: Kit) {
-    k.use(SF_CONC, 0)
-    k.box(SF_L0 - 0.40, -0.1, -0.1, SF_R + 0.40, SF_F0, 0.18)
-    k.box(SF_L0 - 0.40, -0.1, -SF_DEEP - 0.2, SF_R + 0.40, SF_F0 - 0.03, -0.1)
-    k.use(CUTAWAY, 0)
-    k.box(SF_L0 - 0.34, 0.05, 0.18, SF_R + 0.34, 0.13, 0.185)
-
-    k.use(SF_CONC, 0)
-    k.box(SF_L0 - 0.3, 0.0, -SF_DEEP - 0.2, SF_L0 - 0.05, SF_C0, -0.2)
-    k.box(SF_L1 - 0.3, SF_C0, -SF_DEEP - 0.2, SF_L1 - 0.05, SF_C1, -0.2)
-    k.box(SF_L2 - 0.3, SF_C1, -SF_DEEP - 0.2, SF_L2 - 0.05, SF_C2, -0.2)
-    k.box(SF_R + 0.05, 0.0, -SF_DEEP - 0.2, SF_R + 0.3, SF_C2, -0.2)
-    k.box(SF_MID0 - 0.1, SF_F0, -SF_DEEP, SF_MID0 + 0.1, SF_C0, -0.2)
-
-    k.sf_floor_edge(SF_L0 - 0.45, SF_R + 0.40, SF_C0, SF_F1)
-    k.sf_floor_edge(SF_L2 - 0.45, SF_R + 0.40, SF_C1, SF_F2)
-
-    k.sf_column(SF_L0 - 0.16, SF_F0, SF_C0, 0.32)
-    k.sf_column(SF_MID0, SF_F0, SF_C0, 0.30)
-    k.sf_column(SF_R + 0.16, SF_F0, SF_C0, 0.32)
-    k.sf_column(SF_L1 - 0.16, SF_F1, SF_C1, 0.32)
-    k.sf_column(SF_R + 0.16, SF_F1, SF_C1, 0.32)
-    k.sf_column(SF_L2 - 0.16, SF_F2, SF_C2, 0.32)
-    k.sf_column(SF_R + 0.16, SF_F2, SF_C2, 0.32)
-
-    k.sf_knees(SF_L0, SF_MID0 - 0.15, SF_C0, 0.60)
-    k.sf_knees(SF_MID0 + 0.15, SF_R, SF_C0, 0.60)
-    k.sf_knees(SF_L1, SF_R, SF_C1, 0.55)
-    k.sf_knees(SF_L2, SF_R, SF_C2, 0.75)
-
-    k.sf_cradle()
-    k.sf_deck()
-}
-
-fn Kit.sf_fan(mut k: Kit, x: f32, y0: f32, tip: f32, z: f32, s: f32) {
-    let d = tip - x
-    let top = sf_belly(tip) + 0.06
-    let h = top - y0
-    k.use(SF_RED, 0)
-    k.sf_rib([v2(x, y0), v2(x + d * 0.22, y0 + h * 0.30), v2(x + d * 0.50, y0 + h * 0.58), v2(x + d * 0.78, y0 + h * 0.82), v2(tip, top)], 0.42 * s, 0.18 * s, z - 0.14 * s, z + 0.14 * s)
-    let m1 = x + d * 0.30
-    k.sf_rib([v2(x + d * 0.24, y0 + h * 0.32), v2(x + d * 0.24, y0 + h * 0.62), v2(x + d * 0.22, y0 + h * 0.85), v2(m1, sf_belly(m1) + 0.08)], 0.24 * s, 0.13 * s, z - 0.10 * s, z + 0.10 * s)
-    let m2 = x + d * 0.62
-    k.sf_rib([v2(x + d * 0.50, y0 + h * 0.58), v2(x + d * 0.54, y0 + h * 0.80), v2(m2, sf_belly(m2) + 0.08)], 0.18 * s, 0.11 * s, z - 0.09 * s, z + 0.09 * s)
-}
-
-fn Kit.sf_cradle(mut k: Kit) {
-    k.sf_fan(SF_L1 - 0.25, SF_F1 - 0.1, SF_DL + 0.16, -3.1, 0.85)
-    k.sf_fan(SF_L1 - 0.25, SF_F1 - 0.1, SF_DL + 0.16, SF_FAN_Z, 1.1)
-    k.sf_fan(SF_R + 0.25, SF_F1 + 0.4, SF_DR - 0.16, -2.4, 1.0)
-}
-
-fn sf_girder(x0: f32, x1: f32, lift_: f32, top: f32) -> Vec<V2> {
-    let pts: Vec<V2> = []
-    let n: u64 = 40
-    for i in 0..n + 1 { let x = mix(x0, x1, f(i) / f(n)); pts.push(v2(x, sf_belly(x) + lift_)) }
-    pts.push(v2(x1, top))
-    pts.push(v2(x0, top))
-    pts
-}
-
-fn Kit.sf_deck(mut k: Kit) {
-    let top = SF_DECK - 0.26
-    k.use(SF_CONC, 0)
-    k.prism(sf_girder(SF_DL, SF_NOTCH, 0.0, top), -0.1, SF_LIP)
-    k.prism(sf_girder(SF_DL, SF_NOTCH, 0.03, top), SF_BACK, -0.1)
-    k.prism(sf_girder(SF_NOTCH - 0.02, SF_DR, 0.0, top), SF_BACK, SF_NOTCH_Z)
-    k.use(SF_BLUE, 0)
-    k.prism(sf_girder(SF_DL + 0.12, SF_NOTCH - 0.02, 0.09, top - 0.08), SF_LIP, SF_LIP + 0.04)
-    k.prism(sf_girder(SF_NOTCH, SF_DR - 0.12, 0.09, top - 0.08), SF_NOTCH_Z, SF_NOTCH_Z + 0.04)
-    for i in 0..11 {
-        let x = mix(SF_DL + 0.9, SF_NOTCH - 0.3, f(i) / 10.0)
-        let y = sf_belly(x)
-        k.use(SF_TRIM, 0)
-        k.box(x - 0.08, y + 0.14, SF_LIP + 0.04, x + 0.08, top - 0.13, SF_LIP + 0.16)
-        k.use(STEEL, CHARCOAL)
-        k.box(x - 0.1, y + 0.12, SF_LIP + 0.04, x + 0.1, y + 0.15, SF_LIP + 0.17)
-    }
-}
-
-fn Kit.sf_hoist(mut k: Kit) {
-    let a: f32 = 0.68
-    let zf: f32 = -0.06
-    let zb: f32 = -1.42
-    k.use(SF_CONC, 0)
-    k.box(SF_HX - a - 0.12, -0.1, zb - 0.12, SF_HX + a + 0.12, 0.14, zf + 0.14)
-    for s in [-1.0f32, 1.0] { for z in [zf, zb] {
-        k.use(SF_RED_UP, 0)
-        k.block(SF_HX + s * a, 0.1, z, 0.13, SF_HTOP - 0.1, 0.13)
-        k.use(STEEL, CHARCOAL)
-        k.block(SF_HX + s * a, 0.14, z, 0.17, 0.3, 0.17)
-    } }
-    let levels: [f32; 5] = [0.14, SF_F1, SF_F2, SF_DECK, SF_HTOP]
-    for i in 0..5 {
-        let y = levels[i]
-        k.use(SF_RED, 0)
-        if i > 0 {
-            k.box(SF_HX - a - 0.08, y - 0.16, zb - 0.06, SF_HX + a + 0.08, y, zb + 0.06)
-            for s in [-1.0f32, 1.0] { k.box(SF_HX + s * a - 0.06, y - 0.16, zb, SF_HX + s * a + 0.06, y, zf) }
-        }
-        if i > 0 && i < 4 {
-            k.use(OAK, CEDAR)
-            k.box(SF_R + 0.3, y - 0.08, zb, SF_HX - a + 0.04, y, zf)
-        }
-        if i < 4 {
-            let y2 = levels[i + 1]
-            k.use(STEEL, COBALT)
-            k.strut(v3(SF_HX - a, y, zb), v3(SF_HX + a, y2 - 0.16, zb), 0.05, 0.04)
-            k.strut(v3(SF_HX + a, y, zb - 0.01), v3(SF_HX - a, y2 - 0.16, zb - 0.01), 0.05, 0.04)
-            if i < 3 {
-                k.use(SF_WHITEWOOD, 0)
-                for s in [-1.0f32, 1.0] { k.strut(v3(SF_HX + s * a, y2 - 0.6, zf), v3(SF_HX + s * (a - 0.4), y2 - 0.12, zf), 0.07, 0.07) }
-                k.box(SF_HX - a, y2 - 0.14, zf - 0.04, SF_HX + a, y2 - 0.02, zf + 0.04)
-            }
-        }
-    }
-    k.use(STEEL, SILVER)
-    for s in [-1.0f32, 1.0] { k.box(SF_HX + s * 0.60 - 0.02, 0.14, SF_HZ - 0.03, SF_HX + s * 0.60 + 0.02, SF_HTOP, SF_HZ + 0.03) }
-    for o in [-0.08f32, 0.08] { k.mark([v3(SF_HX + o, 0.2, SF_HZ - 0.1), v3(SF_HX + o, SF_HTOP + 0.1, SF_HZ - 0.1)], 1.6, 0) }
-
-    k.use(SF_RED, 0)
-    k.box(SF_HX - a - 0.12, SF_HTOP - 0.18, zb - 0.1, SF_HX + a + 0.12, SF_HTOP, zf + 0.1)
-    k.use(STEEL, COBALT)
-    for s in [-1.0f32, 1.0] { for z in [zf - 0.1, zb + 0.1] { k.strut(v3(SF_HX + s * a, SF_HTOP, z), v3(SF_HX + s * 0.12, SF_HTOP + 0.62, z), 0.07, 0.07) } }
-    k.strut(v3(SF_HX, SF_HTOP + 0.62, zb), v3(SF_HX, SF_HTOP + 0.62, zf), 0.1, 0.1)
-    k.use(ENAMEL, COBALT)
-    k.block(SF_HX + 0.38, SF_HTOP, SF_HZ - 0.2, 0.36, 0.3, 0.4)
-    k.use(STEEL, CHARCOAL)
-    k.sf_cyl(v3(SF_HX, SF_HTOP + 0.36, zb + 0.1), v3(SF_HX, SF_HTOP + 0.36, zf), 0.04, 8)
-    k.sf_cyl(v3(SF_HX, SF_HTOP + 0.36, SF_HZ - 0.3), v3(SF_HX, SF_HTOP + 0.36, SF_HZ + 0.1), 0.16, 16)
-    let big = SF_SHEAVE
-    let small = SF_PULLEY
-    let e = v3(small.x - big.x, small.y - big.y, 0.0).norm()
-    let n = v3(-e.y, e.x, 0.0)
-    k.use(RUBBER, 0)
-    for s in [-1.0f32, 1.0] { k.rod(big.go(n, s * 0.25), small.go(n, s * 0.12), 0.016, 5) }
-    k.use(STEEL, CHARCOAL)
-    k.rod(v3(SF_HX, SF_HTOP + 0.62, zb + 0.1), v3(SF_HX, SF_HTOP + 1.5, zb + 0.1), 0.02, 6)
-    k.pennant(v3(SF_HX, SF_HTOP + 1.38, zb + 0.1), v3(-0.8, 0.0, 0.6).norm(), 0.8, 0.24, COBALT, WHITE)
 }

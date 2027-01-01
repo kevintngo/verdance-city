@@ -1,72 +1,5 @@
 namespace town
 
-pub fn Kit.bake_of(mut k: Kit, kind: u64, s: f32) {
-    let look = k.look
-    let dye = k.dye
-    k.look = CRUST
-    k.dye = 0
-    match kind {
-        0 => {
-            k.ball(v3(0.0, 0.042 * s, 0.0), v3(0.175 * s, 0.045 * s, 0.050 * s), 14)
-            for i in 0..5 { let q = (f(i) - 2.0) * 0.058 * s; k.mark([v3(q - 0.018 * s, 0.076 * s, 0.026 * s), v3(q, 0.088 * s, 0.0), v3(q + 0.022 * s, 0.074 * s, -0.026 * s)], 2.4, 7) }
-        }
-        1 => {
-            k.ball(v3(0.0, 0.055 * s, 0.0), v3(0.110 * s, 0.066 * s, 0.110 * s), 16)
-            for a in [0.5f32, 2.07] { k.mark([v3(cos(a) * 0.080 * s, 0.100 * s, sin(a) * 0.080 * s), v3(0.0, 0.123 * s, 0.0), v3(-cos(a) * 0.080 * s, 0.100 * s, -sin(a) * 0.080 * s)], 2.6, 7) }
-        }
-        2 => { for i in 0..6 { let q = (f(i) - 2.5) * 0.054 * s; k.ball(v3(q, 0.042 * s, if i % 2 == 0 { 0.018 * s } else { -0.018 * s }), v3(0.044 * s, 0.040 * s * (1.0 - 0.10 * abs(f(i) - 2.5)), 0.040 * s), 10) } }
-        3 => { k.ball(v3(0.0, 0.032 * s, 0.0), v3(0.056 * s, 0.040 * s, 0.056 * s), 12); k.mark([v3(-0.032 * s, 0.062 * s, 0.018 * s), v3(0.0, 0.074 * s, 0.0), v3(0.032 * s, 0.062 * s, -0.010 * s)], 1.8, 7) }
-        4 => { for i in 0..7 { let q = f(i) / 3.0 - 1.0; let a = q * 1.15; k.ball(v3(sin(a) * 0.080 * s, 0.030 * s, (1.0 - cos(a)) * 0.095 * s - 0.030 * s), v3(0.028 * s, (0.034 - 0.018 * abs(q)) * s, (0.036 - 0.018 * abs(q)) * s), 9) } }
-        5 => {
-            k.box(-0.110 * s, 0.0, -0.055 * s, 0.110 * s, 0.060 * s, 0.055 * s)
-            k.ball(v3(0.0, 0.062 * s, 0.0), v3(0.116 * s, 0.040 * s, 0.062 * s), 14)
-            k.mark([v3(-0.080 * s, 0.096 * s, 0.006 * s), v3(0.0, 0.103 * s, 0.0), v3(0.080 * s, 0.096 * s, -0.004 * s)], 2.2, 7)
-        }
-        6 => {
-            k.tube([v3((sin(t) * 0.075 + sin(t * 3.0) * 0.020) * s, 0.016 * s, (cos(t) * -0.060 + abs(sin(t * 1.5)) * 0.020) * s) for t in [f(i) / 24.0 * TAU for i in 0..25]], [0.014 * s], 7)
-            k.rod(v3(-0.040 * s, 0.022 * s, -0.040 * s), v3(0.030 * s, 0.022 * s, 0.040 * s), 0.011 * s, 6)
-            k.rod(v3(0.040 * s, 0.024 * s, -0.040 * s), v3(-0.030 * s, 0.024 * s, 0.040 * s), 0.011 * s, 6)
-        }
-        _ => { k.tube([v3(cos(f(i) / 20.0 * TAU) * 0.070 * s, 0.032 * s, sin(f(i) / 20.0 * TAU) * 0.070 * s) for i in 0..21], [0.032 * s], 9) }
-    }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.bread_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32, kinds: [u64]) {
-    let x = x0
-    let i: u64 = 0
-    while true {
-        let kind = kinds[i % kinds.len()]
-        let w = s * match kind { 0 => 0.19f32, 1 => 0.235, 2 => 0.17, 3 => 0.125, 4 => 0.18, 5 => 0.14, 6 => 0.19, _ => 0.215 }
-        if x + w > x1 { break }
-        let turn = match kind { 0 | 2 | 5 => PI * 0.5 + k.dice.sway(0.16), _ => k.dice.sway(0.30) }
-        let b = k.put(shift(x + w * 0.5, y, z + k.dice.sway(0.012)).then(turn_y(turn)))
-        k.bake_of(kind, s * k.dice.span(0.93, 1.06))
-        k.at = b
-        x += w
-        i += 1
-    }
-}
-
-pub fn Kit.baguettes(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, n: u64) {
-    k.hamper(x, y, z, r, h, false)
-    let look = k.look
-    let dye = k.dye
-    for i in 0..n {
-        let a = f(i) * 2.4
-        let q = r * 0.55 * sqrt((f(i) + 0.4) / f(n))
-        k.look = CRUST
-        k.dye = if i % 3 == 1 { HONEY } else { 0 }
-        let foot = v3(x + cos(a) * q * 0.6, y + h * 0.3, z + sin(a) * q * 0.6)
-        let tip = v3(x + cos(a) * q * 1.7, y + h * k.dice.span(1.50, 1.85), z + sin(a) * q * 1.3)
-        k.tube([foot, foot.lerp(tip, 0.5), foot.lerp(tip, 0.94), tip], [0.028, 0.031, 0.024, 0.008], 9)
-        for j in 0..5 { let c = foot.lerp(tip, 0.44 + 0.115 * f(j)); k.mark([c.add(v3(-0.018, -0.012, 0.028)), c.add(v3(0.0, 0.0, 0.033)), c.add(v3(0.018, 0.016, 0.027))], 1.8, 7) }
-    }
-    k.look = look
-    k.dye = dye
-}
-
 pub fn Kit.jam_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32, colors: [u32]) {
     let look = k.look
     let dye = k.dye
@@ -91,32 +24,6 @@ pub fn Kit.jam_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32, colors:
     k.dye = dye
 }
 
-pub fn Kit.bottle_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32, colors: [u32]) {
-    let look = k.look
-    let dye = k.dye
-    let x = x0
-    while true {
-        let kind = (k.dice.roll() * 4.0).to_u64()
-        let r = s * k.dice.span(0.028, 0.044)
-        let h = s * k.dice.span(0.13, 0.20)
-        if x + r * 2.0 > x1 { break }
-        let c = x + r
-        k.look = BOTTLE
-        k.dye = k.dice.pick(colors)
-        let prof: Vec<V2> = if kind == 0 { [v2(r * 0.94, 0.0), v2(r, h * 0.04), v2(r, h * 0.55), v2(r * 0.34, h * 0.74), v2(r * 0.30, h * 0.92), v2(r * 0.40, h * 0.94)] } else if kind == 1 { [v2(r * 0.70, 0.0), v2(r, h * 0.18), v2(r * 0.86, h * 0.40), v2(r * 0.28, h * 0.54), v2(r * 0.26, h * 0.80), v2(r * 0.38, h * 0.82)] } else if kind == 2 { [v2(r, 0.0), v2(r * 0.98, h * 0.10), v2(r * 0.36, h * 0.52), v2(r * 0.30, h * 0.72), v2(r * 0.40, h * 0.74)] } else { [v2(r * 0.92, 0.0), v2(r * 0.98, h * 0.46), v2(r * 0.70, h * 0.54), v2(r * 0.70, h * 0.60)] }
-        k.turned(c, y, z, prof, 14)
-        let top = prof[prof.len() - 1]
-        k.look = CASK
-        k.dye = CLAY
-        k.turned(c, y + top.y, z, [v2(top.x * 0.8, -0.004), v2(top.x * 0.8, h * 0.07), v2(0.0, h * 0.075)], 9)
-        k.faint_mark([v3(c - r * 0.50, y + h * 0.42, z + r * 0.88), v3(c - r * 0.58, y + h * 0.12, z + r * 0.84)], 1.8, 1, 1.0)
-        if k.dice.roll() < 0.4 { k.look = PAINTED; k.dye = IVORY; k.box(c - r * 0.5, y + h * 0.12, z + r * 0.84, c + r * 0.5, y + h * 0.32, z + r + 0.003) }
-        x += r * 2.0 + s * k.dice.span(0.006, 0.022)
-    }
-    k.look = look
-    k.dye = dye
-}
-
 pub fn Kit.plate_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, r: f32, colors: [u32]) {
     let look = k.look
     let dye = k.dye
@@ -133,71 +40,6 @@ pub fn Kit.plate_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, r: f32, color
         k.turned(0.0, 0.002, 0.0, [v2(r * 0.95, 0.0035), v2(r * 0.86, 0.0040)], 26)
         k.bloom(v3(0.0, 0.004, 0.0), v3(0.0, 1.0, 0.0), r * 0.72, c, YELLOW, 5)
         k.at = b
-    }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.pan_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32) {
-    let look = k.look
-    let dye = k.dye
-    k.look = IRON
-    k.dye = 0
-    k.rod(v3(x0 - 0.04, y, z), v3(x1 + 0.04, y, z), 0.009, 6)
-    for x in [x0 - 0.02, x1 + 0.02] { k.rod(v3(x, y, z), v3(x, y + 0.03, z - 0.05), 0.008, 5) }
-    let x = x0 + 0.02
-    let i: u64 = 0
-    while true {
-        let r = s * (0.105 - 0.0105 * f(i % 6)) * k.dice.span(0.95, 1.05)
-        if x + r * 2.0 > x1 + 0.02 { break }
-        let c = x + r
-        let long = r * 1.75
-        k.look = IRON
-        k.mark([v3(c, y + 0.010, z), v3(c + 0.012, y - 0.016, z + 0.010), v3(c, y - 0.030, z + 0.008)], 2.2, 0)
-        k.tube([v3(c, y - 0.022, z + 0.006), v3(c, y - 0.022 - long * 0.5, z + 0.012), v3(c, y - 0.022 - long * 0.62, z + 0.010)], [0.009, 0.010, 0.013], 6)
-        let b = k.put(shift(c, y - 0.022 - long * 0.58 - r, z + 0.012).then(turn_x(PI * 0.5)))
-        k.look = COPPER
-        k.dye = if i % 4 == 3 { SILVER } else { 0 }
-        k.turned(0.0, 0.0, 0.0, [v2(r, -0.045), v2(r * 0.94, 0.0), v2(r * 0.90, 0.010), v2(0.0, 0.012)], 24)
-        k.at = b
-        k.faint_mark([v3(c + cos(a) * r * 0.70, y - 0.022 - long * 0.58 - r + sin(a) * r * 0.70, z + 0.027) for a in [1.9 + 0.18 * f(j) for j in 0..8]], 2.6, 1, 0.8)
-        x += r * 2.0 + 0.018
-        i += 1
-    }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.herb_row(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, s: f32) {
-    let look = k.look
-    let dye = k.dye
-    let n = umax(((x1 - x0) / (0.17 * s)).to_u64(), 1)
-    k.mark([v3(x0 - 0.04, y + 0.01, z), v3((x0 + x1) * 0.5, y - 0.010, z), v3(x1 + 0.04, y + 0.01, z)], 1.8, 7)
-    for i in 0..n {
-        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
-        let kind = (i * 7 + k.dice.seed().to_u64() % 2) % 5
-        k.mark([v3(x, y, z), v3(x + 0.003, y - 0.05 * s, z + 0.004)], 1.6, 7)
-        match kind {
-            0 | 1 => {
-                let c = if kind == 0 { LAVENDER } else { MUSTARD }
-                for j in 0..11 {
-                    let a = k.dice.sway(0.42)
-                    let l = s * k.dice.span(0.16, 0.24)
-                    let e = v3(x + sin(a) * l, y - 0.05 * s - cos(a) * l, z + k.dice.sway(0.035))
-                    k.mark([v3(x, y - 0.03 * s, z), e], 1.2, 6)
-                    k.look = PETAL
-                    k.dye = c
-                    for p in 0..3 { k.ball(v3(x, y - 0.03 * s, z).lerp(e, 0.72 + 0.14 * f(p)), v3(0.011 * s, 0.013 * s, 0.011 * s), 6) }
-                }
-            }
-            2 => { for j in 0..9 { k.look = CHINA; k.dye = if j % 3 == 1 { BLUSH } else { IVORY }; let q = f(j / 2) * 0.050 * s; k.ball(v3(x + if j % 2 == 0 { 0.022 * s } else { -0.022 * s }, y - 0.075 * s - q, z + 0.010 * f(j % 3)), v3(0.026 * s, 0.028 * s, 0.026 * s), 9) } }
-            3 => { for j in 0..10 { k.look = PAINTED; k.dye = if j % 4 == 0 { ORANGE } else { CRIMSON }; let q = f(j / 2) * 0.034 * s; let m: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }; k.tube([v3(x, y - 0.050 * s - q, z), v3(x + m * 0.022 * s, y - 0.080 * s - q, z + 0.012), v3(x + m * 0.026 * s, y - 0.125 * s - q, z + 0.012)], [0.009 * s, 0.010 * s, 0.002], 6) } }
-            _ => {
-                k.look = LEAF
-                for j in 0..22 { let a = k.dice.sway(0.55); let l = s * k.dice.span(0.08, 0.20); let p = v3(x + sin(a) * l, y - 0.045 * s - cos(a) * l, z + k.dice.sway(0.03)); k.dye = if j % 3 == 0 { DEEP_GREEN } else if j % 3 == 1 { SAGE } else { GREEN }; k.leaf(p, v3(sin(a) + k.dice.sway(0.7), -1.0, 0.2).norm(), v3(0.0, 0.2, 1.0).norm(), 0.058 * s, 0.030 * s) }
-                k.mark([v3(x - 0.012 * s, y - 0.055 * s, z + 0.012), v3(x + 0.012 * s, y - 0.057 * s, z + 0.012)], 2.6, 7)
-            }
-        }
     }
     k.look = look
     k.dye = dye
@@ -259,45 +101,6 @@ pub fn Kit.open_sack(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, cloth_:
     k.look = PAINTED
     k.dye = inside
     k.turned(x, y, z, [v2(r * 0.94, h * 0.97), v2(r * 0.55, h * 1.06), v2(0.0, h * 1.12)], 20)
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.milk_can(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
-    let look = k.look
-    let dye = k.dye
-    k.look = COPPER
-    k.dye = SILVER
-    k.turned(x, y, z, [v2(0.095 * s, 0.0), v2(0.100 * s, 0.015 * s), v2(0.098 * s, 0.24 * s), v2(0.052 * s, 0.31 * s), v2(0.050 * s, 0.36 * s), v2(0.068 * s, 0.38 * s), v2(0.066 * s, 0.40 * s), v2(0.0, 0.41 * s)], 18)
-    for q in [-1.0f32, 1.0] { k.tube([v3(x + q * 0.060 * s, y + 0.29 * s, z), v3(x + q * 0.105 * s, y + 0.32 * s, z), v3(x + q * 0.098 * s, y + 0.23 * s, z)], [0.008 * s], 6) }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.rolling_pin(mut k: Kit, s: f32) {
-    let look = k.look
-    let dye = k.dye
-    k.look = OAK
-    k.dye = PINE
-    k.rod(v3(-0.13 * s, 0.026 * s, 0.0), v3(0.13 * s, 0.026 * s, 0.0), 0.026 * s, 12)
-    for q in [-1.0f32, 1.0] { k.tube([v3(q * 0.13 * s, 0.026 * s, 0.0), v3(q * 0.155 * s, 0.026 * s, 0.0), v3(q * 0.195 * s, 0.026 * s, 0.0)], [0.009 * s, 0.014 * s, 0.009 * s], 8) }
-    k.look = look
-    k.dye = dye
-}
-
-pub fn Kit.linen(mut k: Kit, x: f32, y: f32, z: f32, w: f32, d: f32, n: u64, colors: [u32]) {
-    let look = k.look
-    let dye = k.dye
-    k.look = FABRIC
-    for i in 0..n {
-        k.dye = colors[i % colors.len()]
-        let t: f32 = 0.026
-        let a = w * 0.5 * k.dice.span(0.94, 1.02)
-        let side = k.put(shift(x + k.dice.sway(0.006), y + t * f(i), z - d * 0.5))
-        k.prism([v2(a, 0.004), v2(a, t - 0.004), v2(a - 0.010, t), v2(-a + 0.010, t), v2(-a, t * 0.7), v2(-a, t * 0.3), v2(-a + 0.010, 0.0), v2(a - 0.010, 0.0)], 0.0, d)
-        k.mark([v3(-a + 0.006, t * 0.5, d + 0.002), v3(a - 0.004, t * 0.48, d + 0.002)], 1.1, 0)
-        k.at = side
-    }
     k.look = look
     k.dye = dye
 }

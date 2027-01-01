@@ -1,0 +1,102 @@
+namespace town
+
+fn cn_pool_tone(i: u64) -> f32 { [3.4f32, 2.8, 2.2, 2.8, 3.4][i] }
+fn cn_fade(x: f32) -> f32 { step(7.8, 11.5, abs(x)) }
+
+fn Kit.cn_dab(mut k: Kit, c: V2, lvl: f32, half: f32, tall: f32, look_: u32, lift: f32) {
+    k.use(look_, 0)
+    k.sheet(6, 1, { u, v =>
+        let q = u * 2.0 - 1.0
+        let h = tall * (0.15 + 0.85 * sqrt(max(1.0 - q * q, 0.0)))
+        cn_on(c.x + q * half, c.y + (v - 0.5) * 2.0 * h, lvl + lift)
+    })
+}
+
+fn cn_fits(ring: [V2], lvl: f32, c: V2, half: f32, tall: f32) -> bool {
+    for o in [v2(-half, 0.0), v2(half, 0.0), v2(0.0, tall), v2(0.0, -tall)] {
+        let p = cn_on(c.x + o.x, c.y + o.y, lvl)
+        if !cn_in_ring(ring, p.x, p.z) { return false }
+    }
+    true
+}
+
+fn Kit.cn_ripple(mut k: Kit, c: V2, lvl: f32, w: f32, white: bool) {
+    let h = lvl + 0.03
+    let b: f32 = 0.012
+    k.faint_mark([cn_on(c.x - w, c.y, h), cn_on(c.x - w * 0.3, c.y + b, h), cn_on(c.x + w * 0.3, c.y - b * 0.5, h), cn_on(c.x + w, c.y + b * 0.3, h)], if white { 2.0 } else { 1.3 }, if white { 1 } else { 9 }, if white { 0.8 } else { 0.55 })
+}
+
+fn cn_band_edge(i: u64, j: u64, bands: u64, s: f32) -> f32 {
+    if j == 0 { return -0.02 }
+    if j == bands { return 1.02 }
+    f(j) / f(bands) + 0.05 * noise2(s * cn_span(i) * 0.9, f(j) + f(i) * 7.0, 15)
+}
+
+fn Kit.cn_water(mut k: Kit) {
+    let d = dice(71)
+    for i in 0..CN_POOLS {
+        let lvl = CN_FILLS[i]
+        let base = cn_pool_tone(i)
+        let ring = cn_ring(i)
+        let g = k.since()
+        let end = cn_is_end(i)
+        let bands: u64 = 6
+        let n: u64 = if end { 60 } else { 20 }
+        for j in 0..bands {
+            let t = base + mix(1.6, -1.2, f(j) / f(bands - 1))
+            k.skin(n, 1, { s, _ =>
+                let q = cn_seen(cn_wet(i, s, 0.5))
+                (cn_tone(t + (if end { 2.2 * cn_fade(q.x + 0.8 * noise2(f(j) * 1.7, 2.0, 9)) } else { 0.0 })), 0)
+            }, { s, v => v2(s, v) }, { s, v =>
+                cn_pool(i, s, mix(cn_band_edge(i, j, bands, s), cn_band_edge(i, j + 1, bands, s), v), lvl)
+            })
+        }
+        if i + 1 == CN_POOLS {
+            k.skin(n, 1, { s, _ => (cn_tone(base + 1.6 + 2.2 * cn_fade(cn_seen(cn_wet(i, s, 0.5)).x + 0.8 * noise2(0.0, 2.0, 9))), 0) }, { s, v => v2(s, v) }, { s, v =>
+                cn_pool(i, s, -0.02, lvl).add(v3(0.0, 0.0, 7.0 * (1.0 - v)))
+            })
+        }
+        let count = (min(cn_span(i), 6.0) * 18.0).to_u64()
+        for j in 0..count {
+            let s = cn_reach(i, d.span(0.04, 0.96), 6.0)
+            let u = d.span(0.08, 0.92)
+            let c = cn_seen(cn_wet(i, s, u))
+            let w = d.span(0.14, 0.42)
+            let h = d.span(0.012, 0.026)
+            if !cn_fits(ring, lvl, c, w, h * 2.0) { continue }
+            let t = base + mix(1.6, -1.2, u) + d.sway(1.5) + (if end { 2.2 * cn_fade(c.x) } else { 0.0 })
+            k.cn_dab(c, lvl, w, h, cn_tone(t), 0.005 + 0.00003 * f(j))
+        }
+        for j in 0..count / 3 {
+            let s = cn_reach(i, d.span(0.12, 0.95), 4.0)
+            let c = cn_seen(cn_wet(i, s, d.span(0.15, 0.85)))
+            let w = d.span(0.12, 0.3)
+            if cn_fits(ring, lvl, c, w, 0.03) { k.cn_ripple(c, lvl, w, j % 3 == 0) }
+        }
+        for j in 0..6 {
+            let s = cn_reach(i, d.span(0.25, 0.9), 2.5)
+            k.glint(cn_wet(i, s, d.span(0.25, 0.75)).add(v3(0.0, 0.04, 0.0)), d.span(0.15, 0.35), 2.0, 1)
+        }
+        if end { k.tag(g, MELTS) }
+    }
+}
+
+fn Kit.cn_mirror(mut k: Kit, i: u64, a: V3, b: V3, low: f32, tall: f32, dab: u64, dense: f32) {
+    let lvl = CN_FILLS[i]
+    let ring = cn_ring(i)
+    let d = dice((abs(a.x * 37.0 + a.z * 11.0) * 10.0).to_u32() + 3)
+    let s0 = cn_seen(v3(a.x, lvl - low, a.z))
+    let s1 = cn_seen(v3(b.x, lvl - low, b.z))
+    let e0 = cn_seen(v3(a.x, lvl - tall, a.z))
+    let e1 = cn_seen(v3(b.x, lvl - tall, b.z))
+    let rows = umax((abs(s0.y - e0.y) / 0.05 * dense).to_u64(), 2)
+    for j in 0..rows {
+        let t = (f(j) + d.roll()) / f(rows)
+        if d.roll() < 0.1 + t * 0.85 { continue }
+        let p = s0.lerp(e0, t)
+        let q = s1.lerp(e1, t)
+        let c = p.lerp(q, d.span(0.15, 0.85))
+        let w = max(abs(q.x - p.x), 0.2) * d.span(0.15, 0.4) * (1.0 - 0.4 * t)
+        if cn_fits(ring, lvl, c, w, 0.04) { k.cn_dab(c, lvl, w, d.span(0.014, 0.026), CN_DAB + dab.to_u32(), 0.012 + 0.00002 * f(j)) }
+    }
+}

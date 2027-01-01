@@ -1,0 +1,136 @@
+namespace town
+
+const GR_L1: f32 = 1.1
+const GR_L2: f32 = 2.05
+const GR_TURN: f32 = 0.14
+const GR_REAR: f32 = -5.0
+const GR_REAR0: f32 = 3.0
+fn gr_base() -> Xf { gr_place(v3(-0.3, 0.0, -5.0), GR_TURN) }
+fn gr_b(u: f32, y: f32, w: f32) -> V3 { gr_base().point(v3(u, y, w)) }
+fn gr_tier(i: u64) -> f32 { if i == 0 { GR_L1 } else { GR_L2 } }
+fn gr_under(i: u64) -> f32 { if i == 0 { 0.0 } else { GR_L1 } }
+fn gr_tall(i: u64) -> f32 { gr_tier(i) - gr_under(i) }
+fn gr_wz(i: u64) -> f32 { if i == 0 { 1.6 } else { 0.1 } }
+fn gr_full(i: u64) -> f32 { if i == 0 { -3.4 } else { -2.2 } }
+fn gr_end(i: u64) -> f32 { if i == 0 { 2.6 } else { 2.3 } }
+fn gr_drops(i: u64) -> u64 { if i == 0 { 3 } else { 2 } }
+fn gr_drop_w(i: u64) -> f32 { if i == 0 { 0.66 } else { 0.55 } }
+fn gr_tail(i: u64) -> f32 { gr_full(i) - gr_drop_w(i) * f(gr_drops(i)) }
+
+fn gr_stepped(i: u64, u: f32) -> f32 {
+    if u >= gr_full(i) { return 1.0 }
+    if u < gr_tail(i) { return 0.0 }
+    let n = f(gr_drops(i))
+    let j = std.f32.floor((gr_full(i) - u) / gr_drop_w(i))
+    (n - j) / (n + 1.0)
+}
+
+fn gr_ramped(i: u64, u: f32) -> f32 {
+    let a = gr_tail(i) - 0.3
+    let b = gr_full(i) + 0.3
+    sat((u - a) / (b - a))
+}
+
+fn gr_fill(i: u64, u: f32, w: f32) -> f32 {
+    let into = gr_wz(i) - w
+    if into < 0.2 { return 0.0 }
+    let soft = step(0.4, 2.2, into)
+    let lvl = mix(gr_stepped(i, u), gr_ramped(i, u - 0.3 * soft), soft)
+    let side = 1.0 - step(gr_end(i) - 0.3, gr_end(i) - 0.2, u)
+    let rear = 1.0 - step(GR_REAR0, GR_REAR0 + 1.8, -w + 0.8 * (1.0 - gr_ramped(i, u)))
+    if abs(u - gr_stair_u(i)) < GR_STAIR_W * 0.5 + 0.1 && into < gr_stair_in(i) + 0.1 { return 0.0 }
+    gr_tall(i) * lvl * side * rear
+}
+
+fn gr_bank(u: f32, w: f32) -> f32 { gr_fill(0, u, w) + gr_fill(1, u, w) }
+
+fn gr_floor(x: f32, z: f32) -> f32 {
+    let q = gr_base().back(v3(x, 0.0, z))
+    gr_bank(q.x, q.z)
+}
+
+fn gr_on(u: f32, w: f32) -> V3 { gr_b(u, gr_bank(u, w), w) }
+fn gr_face_at(i: u64, u: f32) -> Xf { gr_base().then(shift(u, gr_under(i), gr_wz(i))) }
+
+fn Kit.gr_face(mut k: Kit, x0: f32, x1: f32, h: f32, e0: f32, e1: f32, band: bool) {
+    k.use(GR_WALL, 0)
+    k.box(x0 - e0 * 0.5, -0.3, -0.4, x1 + e1 * 0.5, h - 0.1, 0.0)
+    k.use(GR_RUBBLEW, 0)
+    k.box(x0 - e0, -0.3, -0.4, x1 + e1, min(0.18, h - 0.12), 0.06)
+    if h > 0.5 {
+        k.use(GR_COPE, GR_ASHLAR[2])
+        k.box(x0 - e0, 0.18, -0.4, x1 + e1, 0.23, 0.08)
+    }
+    if band {
+        k.use(GR_BRICK, 0)
+        k.box(x0 - e0 * 0.6, h - 0.26, -0.4, x1 + e1 * 0.6, h - 0.12, 0.03)
+    }
+    let n = umax(((x1 - x0) / 0.62 + 0.5).to_u64(), 1)
+    for i in 0..n {
+        let a = mix(x0 - e0, x1 + e1, f(i) / f(n))
+        let c = mix(x0 - e0, x1 + e1, f(i + 1) / f(n))
+        k.use(GR_COPE, if k.dice.roll() < 0.22 { GR_ASHLAR[2] } else { 0 })
+        k.box(a + 0.006, h - 0.12, -0.36, c - 0.006, h + 0.04 + k.dice.sway(0.006), 0.1)
+    }
+}
+
+const GR_TREAD: f32 = 0.28
+const GR_STAIR_W: f32 = 0.9
+fn gr_treads(i: u64) -> u64 { if i == 0 { 5 } else { 4 } }
+fn gr_rise(i: u64) -> f32 { gr_tall(i) / f(gr_treads(i)) }
+fn gr_stair_u(i: u64) -> f32 { if i == 0 { 0.9 } else { 1.5 } }
+fn gr_stair_out(i: u64) -> f32 { if i == 0 { 0.95 } else { 0.6 } }
+fn gr_stair_in(i: u64) -> f32 { f(gr_treads(i)) * GR_TREAD - gr_stair_out(i) }
+fn gr_stair(i: u64) -> Xf { gr_face_at(i, gr_stair_u(i)) }
+fn gr_on_stair(i: u64, j: u64) -> Xf { gr_stair(i).then(shift(0.0, gr_rise(i) * f(j + 1), gr_stair_out(i) - GR_TREAD * (f(j) + 0.5))) }
+
+fn Kit.gr_flight(mut k: Kit, i: u64) {
+    let n = gr_treads(i)
+    let h = gr_tier(i) - gr_under(i)
+    let w = GR_STAIR_W * 0.5
+    let z0 = gr_stair_out(i)
+    let z1 = -gr_stair_in(i)
+    let b = k.put(gr_stair(i))
+    for j in 0..n {
+        let y = gr_rise(i) * f(j + 1)
+        let za = z0 - GR_TREAD * f(j)
+        k.use(GR_WALL, GR_ASHLAR[2 + (j * 7) % 3])
+        k.box(-w, -0.25, z1 - 0.15, w, y - 0.05, za)
+        k.use(GR_COPE, if j % 3 == 1 { GR_ASHLAR[1] } else { 0 })
+        k.box(-w - 0.01, y - 0.06, za - GR_TREAD - 0.02, w + 0.01, y + (if j + 1 == n { 0.03 } else { 0.0 }), za + 0.03)
+    }
+    for s in [-1.0f32, 1.0] {
+        let c = k.put(shift(s * (w + 0.1), 0.0, 0.0).then(turn_y(-PI * 0.5)))
+        k.use(GR_WALL, GR_ASHLAR[2])
+        k.prism([v2(z1 - 0.15, -0.25), v2(z0, -0.25), v2(z0, 0.26), v2(0.05, h), v2(z1 - 0.15, h)], -0.1, 0.1)
+        k.use(GR_COPE, 0)
+        k.prism([v2(z1 - 0.18, h), v2(0.05, h), v2(z0 + 0.03, 0.26), v2(z0 + 0.03, 0.33), v2(0.07, h + 0.07), v2(z1 - 0.18, h + 0.07)], -0.12, 0.12)
+        k.at = c
+    }
+    k.at = b
+}
+
+fn Kit.gr_wall(mut k: Kit) {
+    let b = k.put(gr_base())
+    for i in 0..2 {
+        let h = gr_tall(i)
+        let c = k.put(shift(0.0, gr_under(i), gr_wz(i)))
+        let s0 = gr_stair_u(i) - GR_STAIR_W * 0.5 - 0.1
+        let s1 = gr_stair_u(i) + GR_STAIR_W * 0.5 + 0.1
+        k.gr_face(gr_full(i), s0, h, 0.04, 0.0, true)
+        k.gr_face(s1, gr_end(i), h, 0.0, 0.06, true)
+        let n = gr_drops(i)
+        for j in 0..n {
+            let x1 = gr_full(i) - gr_drop_w(i) * f(j)
+            k.gr_face(x1 - gr_drop_w(i), x1, h * f(n - j) / f(n + 1), 0.05, 0.0, false)
+        }
+        let r = k.put(shift(gr_end(i), 0.0, 0.0).then(turn_y(PI * 0.5)))
+        let run = gr_wz(i) + GR_REAR0
+        k.gr_face(0.0, run, h, 0.06, 0.0, true)
+        for j in 0..3 { k.gr_face(run + 0.6 * f(j), run + 0.6 * f(j + 1), h * f(3 - j) / 4.0, 0.0, 0.04, false) }
+        k.at = r
+        k.at = c
+    }
+    k.at = b
+    for i in 0..2 { k.gr_flight(i) }
+}

@@ -1,0 +1,60 @@
+namespace town
+
+const CM_DOME_Z: f32 = -2.5
+const CM_DOME_R: f32 = 3.05
+const CM_DOME_FLAT: f32 = 0.55
+const CM_DOME_TALL: f32 = 3.90
+const CM_DRUM: f32 = 1.35
+const CM_NECK: f32 = 0.80
+
+fn cm_dome_base() -> f32 { CM_TOP + CM_DRUM + CM_DOME_Z * 0.25 }
+
+fn cm_dome_r(t: f32) -> f32 {
+    CM_DOME_R * through([v2(0.0, CM_NECK), v2(0.07, 0.89), v2(0.17, 0.97), v2(0.28, 1.0), v2(0.40, 0.965), v2(0.52, 0.86), v2(0.64, 0.69), v2(0.75, 0.48), v2(0.84, 0.29), v2(0.91, 0.16), v2(0.96, 0.09), v2(1.0, 0.04)], t)
+}
+
+fn Kit.cm_drum(mut k: Kit, m: CmLooks, dr: f32) {
+    k.use(m.field, 0)
+    k.turned(0.0, -1.9, 0.0, [v2(dr, 0.0), v2(dr, 1.9)], 64)
+    k.use(m.glaze, CM_NIGHT)
+    k.turned(0.0, -0.92, 0.0, [v2(dr + 0.012, 0.0), v2(dr + 0.012, 0.66)], 64)
+    k.use(m.glaze, CM_SAFFRON)
+    for h in [-1.01f32, -0.27] { k.turned(0.0, h, 0.0, [v2(dr, 0.0), v2(dr + 0.05, 0.02), v2(dr + 0.05, 0.07), v2(dr, 0.09)], 64) }
+    k.use(m.glaze, CM_IVORY)
+    k.turned(0.0, -0.16, 0.0, [v2(dr, 0.0), v2(dr + 0.07, 0.07), v2(dr + 0.07, 0.15), v2(dr, 0.18)], 64)
+    for i in 0..16 {
+        let a = (f(i) + 0.5) / 16.0 * PI
+        let o = v3(cos(a), 0.0, sin(a))
+        let p = v3(0.0, -0.59, 0.0).go(o, dr + 0.035)
+        let b = k.put(stand_at(p.x, p.y, p.z, std.f32.atan2(o.x, o.z)))
+        let _ = k.fresh()
+        k.use(m.glaze, CM_TURQ)
+        k.cm_lozenge(0.0, 0.0, 0.20, 0.27, 0.0)
+        k.dye = CM_COBALT
+        k.cm_lozenge(0.0, 0.0, 0.13, 0.18, 0.01)
+        k.dye = CM_IVORY
+        k.cm_lozenge(0.0, 0.0, 0.06, 0.09, 0.02)
+        k.at = b
+    }
+}
+
+fn Kit.cm_dome(mut k: Kit, m: CmLooks) {
+    let y = cm_dome_base()
+    let home = k.put(shift(0.0, y, CM_DOME_Z).then(scale(1.0, 1.0, CM_DOME_FLAT)))
+    k.cm_drum(m, CM_DOME_R * CM_NECK)
+    let tall = CM_DOME_TALL
+    let ribs: f32 = 32.0
+    let dome = m.dome
+    let around = 0.26 * 8.0 * 9.0
+    k.skin(128, 40, { _, _ => (dome, 0) }, { u, v => v2(u * around, v * tall * 1.35) }, { u, v =>
+        let a = u * TAU
+        let q = cm_dome_r(v) * (1.0 + 0.03 * abs(cos(a * ribs * 0.5)) * (1.0 - v * 0.6))
+        v3(cos(a) * q, v * tall, sin(a) * q)
+    })
+    k.at = home
+    let top = y + tall
+    k.use(m.glaze, CM_SAFFRON)
+    k.turned(0.0, top - 0.22, CM_DOME_Z, [v2(0.30, 0.0), v2(0.34, 0.08), v2(0.20, 0.24), v2(0.11, 0.36), v2(0.0, 0.40)], 24)
+    k.use(m.brass, 0)
+    k.turned(0.0, top + 0.10, CM_DOME_Z, [v2(0.06, 0.0), v2(0.05, 0.14), v2(0.14, 0.24), v2(0.15, 0.29), v2(0.05, 0.41), v2(0.10, 0.49), v2(0.105, 0.53), v2(0.04, 0.62), v2(0.065, 0.68), v2(0.03, 0.75), v2(0.0, 1.15)], 16)
+}

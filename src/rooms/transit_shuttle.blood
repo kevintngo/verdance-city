@@ -1,18 +1,19 @@
 namespace town
 
-const TN_HC_HALF: f32 = 3.10
-const TN_HC_CAB: f32 = 1.10
+const TN_HC_HALF: f32 = 3.80
+const TN_HC_CAB: f32 = 1.20
 const TN_HC_H: f32 = 1.70
 const TN_HC_W: f32 = 0.60
 const TN_HC_FLOOR: f32 = 0.12
 const TN_HC_SILL: f32 = 0.60
 const TN_HC_HEAD: f32 = 1.48
-const TN_HC_DROP: f32 = 2.30
+const TN_HC_DROP: f32 = 2.35
 const TN_HC_BODY: u32 = TN_RED
 const TN_HC_UPPER: u32 = CREAM
 const TN_HC_TRIM: u32 = TN_TEAL
-const TN_HC_DOOR0: f32 = 0.10
-const TN_HC_DOOR1: f32 = 0.72
+const TN_HC_HANG: f32 = 1.80
+const TN_HC_DOOR0: f32 = 1.94
+const TN_HC_DOOR1: f32 = 2.60
 
 fn tn_hc_joint() -> f32 { TN_HC_HALF - TN_HC_CAB }
 fn tn_hc_h(y: f32) -> f32 { y / TN_HC_H }
@@ -78,7 +79,7 @@ fn Kit.tn_hc_cab(mut k: Kit, sg: f32) {
     k.tube([tn_hc_glass(sg, mix(0.52, 0.42, f(i) / 8.0), f(i) / 8.0, 0.0, 0.044) for i in 0..9], [0.02], 6)
     k.faint_mark([tn_hc_glass(sg, 0.14 + 0.03 * f(i), 0.2 + 0.12 * f(i), 0.0, 0.05) for i in 0..5], 2.4, 1, 0.75)
     k.faint_mark([tn_hc_glass(sg, 0.22 + 0.02 * f(i), 0.2 + 0.08 * f(i), 0.0, 0.05) for i in 0..4], 1.5, 1, 0.6)
-    k.use(FARAWAY, if sg < 0.0 { IVORY } else { SAFFRON })
+    k.use(FARAWAY, if sg < 0.0 { IVORY } else { CORALSTONE })
     let strip: Vec<V3> = []
     for i in 0..6 { let x = sg * (j + (0.55 + 0.07 * f(i)) * TN_HC_CAB); strip.push(tn_hc_pt(x, tn_hc_waist(x) - 0.06, 1.0, 0.02)) }
     k.tube(strip, [0.006, 0.016, 0.02, 0.02, 0.018, 0.012], 6)
@@ -96,7 +97,7 @@ fn Kit.tn_hc_bay(mut k: Kit, x0: f32, x1: f32) {
     k.tn_hc_strip(x0, x1, TN_HC_HEAD - 0.035, TN_HC_HEAD + 0.03, 0.004)
     k.tn_hc_strip(x0, x0 + 0.05, TN_HC_SILL, TN_HC_HEAD, 0.004)
     k.tn_hc_strip(x1 - 0.05, x1, TN_HC_SILL, TN_HC_HEAD, 0.004)
-    k.tn_corners(0, x0 + 0.05, TN_HC_SILL + 0.04, x1 - 0.05, TN_HC_HEAD - 0.035, 0.10, tn_hc_z(TN_HC_SILL) + 0.008, tn_hc_z(TN_HC_HEAD) + 0.010)
+    k.tn_corners(x0 + 0.05, TN_HC_SILL + 0.04, x1 - 0.05, TN_HC_HEAD - 0.035, 0.10, tn_hc_z(TN_HC_SILL) + 0.008, tn_hc_z(TN_HC_HEAD) + 0.010)
     k.tn_glints(x0 + 0.12, TN_HC_SILL + 0.42, TN_HC_W + 0.01, 0.22)
 }
 
@@ -128,20 +129,22 @@ fn Kit.tn_hc_inside(mut k: Kit) {
     k.use(ENAMEL, CREAM)
     k.box(-j, 1.58, -0.5, j, 1.62, 0.48)
     for s in [-1.0f32, 1.0] { k.box(min(s * j, s * (j + 0.04)), 0.1, -0.55, max(s * j, s * (j + 0.04)), 1.60, 0.55) }
-    k.use(FARAWAY, MORNING)
+    k.use(FARAWAY, DUCK)
     k.tn_rect(-j, 0.3, j, 1.60, -0.55)
+    k.use(FARAWAY, MORNING)
+    k.tn_rect(-j, 1.05, j, 1.60, -0.545)
     k.use(FARAWAY, MEADOW)
-    k.ridge(-j, j, 0.3, -0.545, 24, { u => 1.00 + 0.08 * sin(u * 11.0) })
-    k.use(FARAWAY, GROVE)
-    k.ridge(-j, j, 0.3, -0.54, 30, { u => 0.84 + 0.08 * sin(u * 17.0 + 1.0) + 0.04 * sin(u * 41.0) })
+    k.ridge(-j, j, 0.3, -0.54, 30, { u => 1.02 + 0.05 * sin(u * 9.0) + 0.03 * sin(u * 23.0) })
     k.use(ENAMEL, CREAM)
-    for x in [-1.33f32, 1.33] { k.box(x - 0.035, 0.3, -0.55, x + 0.035, 1.60, -0.51) }
+    for x in [-1.48f32, -0.56, 0.56, 1.48] { k.box(x - 0.03, 0.3, -0.55, x + 0.03, 1.60, -0.51) }
     k.use(FABRIC, TN_TEAL)
     for s in [-1.0f32, 1.0] {
-        let a = min(s * 0.75, s * 1.92)
-        let b = max(s * 0.75, s * 1.92)
-        k.box(a, TN_HC_FLOOR + 0.20, -0.5, b, TN_HC_FLOOR + SEAT, -0.02)
-        k.box(a, TN_HC_FLOOR + 0.28, -0.52, b, TN_HC_FLOOR + 0.78, -0.44)
+        for q in [v2(0.16, 1.88)] {
+            let a = min(s * q.x, s * q.y)
+            let b = max(s * q.x, s * q.y)
+            k.box(a, TN_HC_FLOOR + 0.20, -0.5, b, TN_HC_FLOOR + SEAT, -0.02)
+            k.box(a, TN_HC_FLOOR + 0.28, -0.52, b, TN_HC_FLOOR + 0.78, -0.44)
+        }
     }
 }
 
@@ -191,15 +194,16 @@ fn Kit.tn_hangcar(mut k: Kit) {
         k.use(STEEL, CHARCOAL)
         k.tn_face(v3(a, 0.0, -0.36), v3(b, 0.0, -0.36), v3(b, 0.0, 0.36), v3(a, 0.0, 0.36))
         k.tn_hc_door(min(s * TN_HC_DOOR0, s * TN_HC_DOOR1), max(s * TN_HC_DOOR0, s * TN_HC_DOOR1))
-        k.tn_hc_bay(min(s * TN_HC_DOOR1, s * j), max(s * TN_HC_DOOR1, s * j))
+        k.tn_hc_bay(min(s * 0.10, s * 1.02), max(s * 0.10, s * 1.02))
+        k.tn_hc_bay(min(s * 1.02, s * TN_HC_DOOR0), max(s * 1.02, s * TN_HC_DOOR0))
         k.use(ENAMEL, TN_HC_UPPER)
-        k.tn_disc(s * 1.36, 0.33, 0.612, 0.10, 20)
+        k.tn_disc(s * 1.02, 0.33, 0.612, 0.10, 20)
         k.use(ENAMEL, TN_HC_TRIM)
-        k.tn_leafmark(s * 1.36, 0.33, 0.617, 0.16, 0.75)
+        k.tn_leafmark(s * 1.02, 0.33, 0.617, 0.16, 0.75)
         k.use(STEEL, CHARCOAL)
-        let c = s * 1.1
-        k.prism([v2(c - 0.75, 0.04), v2(c - 0.58, -0.08), v2(c + 0.58, -0.08), v2(c + 0.75, 0.04)], -0.3, 0.3)
-        k.tn_hc_hanger(s * 1.45)
+        let c = s * 1.4
+        k.prism([v2(c - 1.0, 0.04), v2(c - 0.82, -0.08), v2(c + 0.82, -0.08), v2(c + 1.0, 0.04)], -0.3, 0.3)
+        k.tn_hc_hanger(s * TN_HC_HANG)
     }
     k.tn_hc_inside()
     k.use(RUBBER, 0)
@@ -215,11 +219,11 @@ const TN_HC_FACE: f32 = 0.75
 fn Kit.tn_shuttle(mut k: Kit, stage: Stage) {
     let back = k.put(shift(0.0, 0.0, -TN_HC_FACE))
     k.tn_hangcar()
-    let seats: [V3; 3] = [v3(-1.50, 0.35, 0.3), v3(1.08, 0.45, 0.6), v3(1.66, -0.4, 0.1)]
-    for i in 0..3 {
+    let seats: [V3; 2] = [v3(-1.48, 0.35, 0.3), v3(0.56, -0.4, 0.7)]
+    for i in 0..2 {
         let q = seats[i]
         let what = if i == 1 { sitting(.Talk, SEAT, 0.0, TN_TEAL) } else { sitting(.Sit, SEAT, 0.0, TN_TEAL) }
-        k.somebody(stage, TN_ABOARD + i.to_u32(), what, q.z, shift(q.x, TN_HC_FLOOR + 0.0, -0.14).then(turn_y(q.y)).then(scale(0.88, 0.88, 0.88)))
+        k.somebody(stage, TN_ABOARD + i.to_u32(), what, q.z, shift(q.x, TN_HC_FLOOR, -0.14).then(turn_y(q.y)).then(scale(0.88, 0.88, 0.88)))
     }
     k.at = back
 }

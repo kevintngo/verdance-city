@@ -1,0 +1,151 @@
+namespace town
+
+const TR_LEAN: f32 = 0.30
+
+@derive(Copy)
+struct TrTarn { c: V3, rx: f32, rz: f32, drop: f32 = 2.8, lobes: f32 = 7.0, seed: f32 = 1.0, flare: f32 = 0.16, turn: f32 = 0.0, lip: f32 = 1.0 }
+
+fn tr_flat_of(p: V3) -> V2 { v2(p.x, p.y - 0.25 * p.z) }
+
+fn TrTarn.scallop(p: TrTarn, a: f32) -> f32 {
+    let q = a / TAU * p.lobes + p.seed + 0.35 * sin(a * 2.0 + p.seed)
+    let fr = q - std.f32.floor(q)
+    let e = fr * 2.0 - 1.0
+    let lobe = sqrt(max(1.0 - e * e, 0.0))
+    0.88 + 0.16 * lobe + 0.07 * sin(a * 2.0 + p.seed * 3.0) + 0.04 * sin(a * 3.0 + p.seed)
+}
+fn TrTarn.level(p: TrTarn, z: f32) -> f32 { p.c.y + (p.c.z - z) * TR_LEAN }
+fn TrTarn.dir(p: TrTarn, a: f32) -> V3 { v3(cos(a + p.turn), 0.0, sin(a + p.turn)) }
+fn TrTarn.edge(p: TrTarn, a: f32, s: f32, out: f32) -> V3 {
+    let g = p.scallop(a) * s
+    let ex = cos(a) * (p.rx * g + out)
+    let ez = sin(a) * (p.rz * g + out)
+    let x = p.c.x + ex * cos(p.turn) - ez * sin(p.turn)
+    let z = p.c.z + ex * sin(p.turn) + ez * cos(p.turn)
+    v3(x, p.level(z), z)
+}
+fn TrTarn.on(p: TrTarn, dx: f32, dz: f32) -> V3 { v3(p.c.x + dx, p.level(p.c.z + dz), p.c.z + dz) }
+fn TrTarn.reach(p: TrTarn, x: f32, z: f32) -> f32 {
+    let dx = x - p.c.x
+    let dz = z - p.c.z
+    let lx = dx * cos(p.turn) + dz * sin(p.turn)
+    let lz = -dx * sin(p.turn) + dz * cos(p.turn)
+    v2(lx / p.rx, lz / p.rz).len()
+}
+fn TrTarn.toward(p: TrTarn, q: V3) -> f32 {
+    let dx = q.x - p.c.x
+    let dz = q.z - p.c.z
+    let lx = dx * cos(p.turn) + dz * sin(p.turn)
+    let lz = -dx * sin(p.turn) + dz * cos(p.turn)
+    std.f32.atan2(lz / p.rz, lx / p.rx)
+}
+
+fn TrTarn.skirt(p: TrTarn, a: f32, d: f32) -> V3 {
+    let around = a * (p.rx + p.rz) * 0.5
+    let grow_ = step(0.0, 0.3, d)
+    let flute = (0.05 * abs(sin(around * 11.0 + 1.5 * sin(around * 3.0 + p.seed))) + 0.02 * sin(around * 31.0)) * grow_
+    let swell = 0.07 * noise2(around * 1.5 + p.seed * 5.0, d * 2.2, 55) * grow_
+    let belly = 0.07 * sin(min(d / 0.7, 1.0) * PI)
+    let out = 0.12 + belly + p.flare * min(d, 1.6) + 0.06 * min(d, 2.0) * min(d, 2.0) + flute + swell
+    let e = p.edge(a, 1.0, out)
+    v3(e.x, e.y - d, e.z)
+}
+
+fn tr_trav_tone(u: f32, d: f32) -> u32 {
+    let stain = noise2(u * 5.0, d * 0.7, 61) + 0.5 * noise2(u * 13.0, d * 1.5, 62) + d * 0.42 + 0.12
+    if d < 0.1 { TR_TRAV0 } else if stain > 1.15 { TR_RUSTY } else if stain > 0.85 { TR_TRAV3 } else if stain > 0.5 { TR_TRAV2 } else if stain > 0.15 { TR_TRAV1 } else { TR_TRAV0 }
+}
+
+fn Kit.tr_tarn(mut k: Kit, m: TrLooks, p: TrTarn, fine: u64) {
+    let n = fine
+    let trav = m.trav
+    let drop = p.drop
+    let rows = umax((drop / 0.14).to_u64(), 4)
+    let girth = (p.rx + p.rz) * 3.0
+    let g = k.since()
+    k.skin(n, rows + 4, { u, v =>
+        let t = max(v * f(rows + 4) - 4.0, 0.0) / f(rows)
+        (trav, tr_trav_tone(u * girth + p.seed * 7.0, drop * (t * 0.5 + t * t * 0.5)))
+    }, { u, v => v2(u * girth, v * drop) }, { u, v =>
+        let a = -u * TAU
+        let j = v * f(rows + 4)
+        if j < 4.0 {
+            let prof: [V2; 5] = [v2(-0.03, -0.12), v2(0.0, 0.025), v2(0.05, 0.055), v2(0.10, 0.035), v2(0.12, 0.0)]
+            let i = umin(j.to_u64(), 3)
+            let q = prof[i].lerp(prof[i + 1], j - f(i))
+            p.edge(a, 1.0, q.x).add(v3(0.0, q.y * p.lip, 0.0))
+        } else {
+            let t = (j - 4.0) / f(rows)
+            p.skirt(a, drop * (t * 0.5 + t * t * 0.5))
+        }
+    })
+    k.tag(g, MELTS)
+    let tones: [u32; 5] = [TR_AQUA0, TR_AQUA1, TR_AQUA2, TR_AQUA3, TR_AQUA4]
+    let rings: [f32; 6] = [1.02, 0.9, 0.76, 0.58, 0.36, 0.0]
+    let deep: u64 = if p.rx > 1.2 { 5 } else { 4 }
+    for r in 0..deep {
+        k.use(m.water, tones[r])
+        let s0 = rings[r]
+        let s1 = if r + 1 == deep { 0.0 } else { rings[r + 1] }
+        k.sheet(n, 1, { u, v =>
+            let a = u * TAU
+            let s = mix(s0, s1, v)
+            let wob = if r == 0 && v < 0.5 { 0.0 } else { 0.07 * sin(a * 4.0 + p.seed + f(r)) * s }
+            let e = p.edge(a, s + wob, 0.0)
+            let z = e.z - p.rz * 0.12 * (1.0 - s)
+            v3(e.x, p.level(z), z)
+        })
+    }
+    let big = p.rx > 0.9
+    for i in 0..if big { 5u64 } else { 1 } {
+        let o = p.on(k.dice.sway(p.rx * 0.55), k.dice.sway(p.rz * 0.55)).add(v3(0.0, 0.01, 0.0))
+        let l = min(k.dice.span(0.12, 0.3), p.rx * 0.4)
+        k.faint_mark([o.add(v3(-l, 0.0, 0.0)), o.add(v3(0.0, -0.01, 0.04)), o.add(v3(l, 0.0, 0.0))], 1.8, 1, 0.75)
+    }
+    if big { k.glint(p.on(p.rx * 0.3, p.rz * 0.35).add(v3(0.0, 0.03, 0.0)), 0.25, 2.0, 1) }
+    for i in 0..(p.rx * 14.0).to_u64() {
+        let a = k.dice.span(0.1, PI - 0.1) - p.turn
+        let d0 = k.dice.span(0.06, 0.35)
+        let d1 = min(d0 + k.dice.span(0.3, 0.9), min(drop, 1.3))
+        if d1 <= d0 + 0.05 { continue }
+        let o = p.dir(a).mul(0.035)
+        k.faint_mark([p.skirt(a, mix(d0, d1, f(j) / 4.0)).add(o) for j in 0..5], 1.3, 16, 0.5)
+    }
+}
+
+fn Kit.tr_spill(mut k: Kit, m: TrLooks, p: TrTarn, a: f32, wide: f32, low: f32) {
+    let top = p.edge(a, 1.0, 0.1).y
+    let drop = max(top - low, 0.1)
+    let da = wide / ((p.rx + p.rz) * 0.5)
+    k.use(m.fall, 0)
+    k.sheet(8, 12, { u, v =>
+        let q = a + (u - 0.5) * da * (1.0 - 0.3 * sin(v * PI))
+        if v < 0.15 { p.edge(q, 1.0, mix(-0.05, 0.12, v / 0.15)).add(v3(0.0, 0.065 * sin(v / 0.15 * PI) + 0.01, 0.0)) } else { p.skirt(q, drop * (v - 0.15) / 0.85).go(p.dir(q), 0.07) }
+    })
+    let n = umax((wide / 0.09).to_u64(), 2)
+    for i in 0..n {
+        let q = a + ((f(i) + 0.5) / f(n) - 0.5) * da * 0.85
+        let line: Vec<V3> = [p.skirt(q, drop * f(j) / 6.0).go(p.dir(q), 0.11) for j in 0..7]
+        k.faint_mark(line, 1.6, if i % 2 == 0 { 1 } else { 9 }, 0.7)
+        if i % 4 == 0 { k.strand(line, 2.0, 1) }
+    }
+    let foot = p.skirt(a, drop)
+    k.use(FOAM, 0)
+    for i in 0..8 { let s = k.dice.span(0.04, 0.08); k.ball(v3(foot.x + k.dice.sway(wide * 0.7), low + 0.01, foot.z + 0.12 + k.dice.sway(0.12)), v3(s * 1.5, s * 0.6, s), 8) }
+    k.splash(v3(foot.x, low + 0.06, foot.z + 0.22), 0.5)
+}
+
+fn Kit.tr_cascade(mut k: Kit, m: TrLooks, p: TrTarn, q: TrTarn, bias: f32, wide: f32) {
+    let a = p.toward(q.c) - bias
+    let e = p.skirt(a, max(p.c.y - q.c.y, 0.1))
+    k.tr_spill(m, p, a, wide, q.level(e.z))
+}
+
+fn Kit.tr_ripple(mut k: Kit, p: TrTarn, at: V3, r: f32) {
+    for i in 0..2 {
+        let rr = r + 0.13 * f(i)
+        let line: Vec<V3> = []
+        for j in 0..13 { let a = -0.3 + (PI + 0.6) * f(j) / 12.0; let z = at.z + sin(a) * rr * 0.9; line.push(v3(at.x + cos(a) * rr, p.level(z) + 0.012, z)) }
+        k.faint_mark(line, 2.0 - 0.6 * f(i), 1, 0.85 - 0.25 * f(i))
+    }
+}

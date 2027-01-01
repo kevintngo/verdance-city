@@ -7,79 +7,60 @@ struct DmLooks {
     rib: u32
     hub: u32
     arch: u32
-    deck: u32
     pane: [u32; 6]
-    cell: u32
     rock: u32
     rock2: u32
     moss: u32
+    lawn: u32
     bark: u32
     soil: u32
     water: u32
     fall: u32
     brass: u32
     iron: u32
-    haze: [u32; 3]
-    leaf: [u32; 4]
     bund: u32
-    plank: u32
-    guava: u32
-    pv: u32
-    tile: u32
-    pave: u32
+    wash: u32
 }
 
-fn Kit.dm_flat(mut k: Kit, w: V3, ink: u32, line: f32) -> u32 {
-    k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.6, wash: w, lined: false, ink, edge: ink, line })
-}
 fn Kit.dm_matte(mut k: Kit, w: V3, ink: u32, rough: f32) -> u32 {
     k.stuff(Look { pale: 0.95, rough, wash: w, pitch: 7.5, ink, edge: 0, line: 0.85, most: 0.5 })
 }
-fn Kit.dm_leafy(mut k: Kit, w: V3, line: f32) -> u32 {
-    k.stuff(Look { pale: 1.0, rough: 0.0, wash: w, lined: false, ink: 6, edge: 6, line, most: 0.5, thin: 0.35 })
-}
+
 fn Kit.dm_pane(mut k: Kit, w: V3) -> u32 {
     k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, clear: true, thin: 1.05, wash: w, lined: false, ink: 21, edge: 21, line: 0.2 })
 }
 
 fn Kit.dm_looks(mut k: Kit) -> DmLooks {
     DmLooks {
-        stone: k.stuff(Look { lay: .Ashlar, w: 0.52, h: 0.24, bevel: 0.025, rough: 0.12, pale: 0.9, mixed: 0.16, motley: 0.6, wash: dm_sun(0xc4bcc0), pitch: 8.0, ink: 12, most: 0.5 }),
-        coping: k.dm_matte(dm_sun(0xe4dcd8), 12, 0.06),
-        rib: k.stuff(Look { rough: 0.0, pale: 1.0, wash: dm_sun(0x7fb0a4), pitch: 7.0, ink: 9, edge: 9, line: 0.55, most: 0.4 }),
-        hub: k.dm_matte(dm_sun(0xc0508c), 12, 0.0),
-        arch: k.stuff(Look { lay: .Plank, w: 6.0, h: 0.065, bevel: 0.004, pale: 1.0, mixed: 0.10, motley: 0.25, wash: dm_sun(0x2f8a74), pitch: 7.0, ink: 9, edge: 9, line: 0.9, most: 0.45 }),
-        deck: k.stuff(Look { lay: .Plank, w: 1.2, h: 0.11, bevel: 0.008, pale: 1.0, mixed: 0.14, motley: 0.4, wash: dm_sun(0xb08088), pitch: 7.0, ink: 12, line: 0.8, most: 0.5 }),
-        pane: [k.dm_pane(dm_seen(0x9cc8c0)), k.dm_pane(dm_seen(0xb4d8cc)), k.dm_pane(dm_seen(0xc8e4d4)),
-            k.dm_pane(dm_seen(0xd8e8c8)), k.dm_pane(dm_seen(0xe8ecd0)), k.dm_pane(dm_seen(0xc8b4dc))],
-        cell: k.stuff(Look { lay: .Cells, w: 0.12, h: 0.12, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.25, wash: dm_sun(0x3a3a8a), pair: DM_GRAPE, net: DM_LILAC, spot: DM_INDIGO, pitch: 8.0, ink: 12, edge: 12, line: 0.8, most: 0.30, span: 6.0 }),
-        rock: k.stuff(Look { pale: 0.9, rough: 0.04, motley: 0.3, wash: dm_sun(0x6e6a84), pitch: 7.5, ink: 8, most: 0.6, line: 0.9 }),
-        rock2: k.stuff(Look { pale: 0.9, rough: 0.04, motley: 0.3, wash: dm_sun(0x8a8094), pitch: 7.5, ink: 12, most: 0.6, line: 0.9 }),
-        moss: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.2, wash: dm_sun(0x4c9a50), lined: false, ink: 6, edge: 6, line: 0.5, most: 0.5 }),
-        bark: k.stuff(Look { pale: 0.95, rough: 0.2, along: true, wash: dm_sun(0x9a8488), pitch: 8.0, ink: 11, edge: 0, line: 0.85, most: 0.6 }),
-        soil: k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.15, wash: v3(0.40, 0.28, 0.26), pitch: 8.0, ink: 7, most: 0.5 }),
+        stone: k.stuff(Look { lay: .Ashlar, w: 0.62, h: 0.22, bevel: 0.025, rough: 0.12, pale: 0.9, mixed: 0.14, motley: 0.5, wash: dm_sun(0xcfc4b0), pitch: 8.0, ink: 11, most: 0.5 }),
+        coping: k.stuff(Look { pale: 0.95, rough: 0.06, wash: dm_sun(0xe2d8c4), pitch: 7.5, ink: 11, edge: 11, line: 0.7, most: 0.5 }),
+        rib: k.stuff(Look { rough: 0.0, pale: 1.0, wash: dm_sun(0x8cb8aa), pitch: 7.0, ink: 9, edge: 9, line: 0.45, most: 0.35 }),
+        hub: k.dm_matte(dm_sun(0x5e9a8a), 9, 0.0),
+        arch: k.stuff(Look { lay: .Plank, w: 6.0, h: 0.075, bevel: 0.004, pale: 1.0, mixed: 0.10, motley: 0.25, wash: dm_sun(0x348e78), pitch: 7.0, ink: 9, edge: 22, line: 0.7, most: 0.42 }),
+        pane: [k.dm_pane(dm_seen(0xa4ccc2)), k.dm_pane(dm_seen(0xb8dacc)), k.dm_pane(dm_seen(0xcae4d4)),
+            k.dm_pane(dm_seen(0xd8e8cc)), k.dm_pane(dm_seen(0xe8ecd2)), k.dm_pane(dm_seen(0xc4dcd8))],
+        rock: k.stuff(Look { pale: 0.9, rough: 0.06, motley: 0.3, wash: dm_sun(0x84867e), pitch: 7.5, ink: 11, most: 0.6, line: 0.8 }),
+        rock2: k.stuff(Look { pale: 0.9, rough: 0.06, motley: 0.3, wash: dm_sun(0xa09e90), pitch: 7.5, ink: 11, most: 0.6, line: 0.8 }),
+        moss: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.2, wash: dm_sun(0x5a9a50), lined: false, ink: 6, edge: 6, line: 0.5, most: 0.5 }),
+        lawn: k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.1, wash: dm_sun(0x8aa860), lined: false, ink: 6, edge: 6, line: 0.3, most: 0.4 }),
+        bark: k.stuff(Look { pale: 0.95, rough: 0.2, along: true, wash: dm_sun(0x9c8474), pitch: 8.0, ink: 11, edge: 0, line: 0.85, most: 0.6 }),
+        soil: k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.15, wash: v3(0.42, 0.32, 0.24), pitch: 8.0, ink: 7, most: 0.5 }),
         water: k.stuff(Look { lay: .Water, pale: 0.8, rough: 0.05, shine: 0.3, wash: v3(0.06, 0.40, 0.40), pitch: 12.0, ink: 9, edge: 9, line: 0.7 }),
         fall: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.62, 0.90, 0.88), lined: false, ink: 9, edge: 9, line: 0.4 }),
-        brass: k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.84, 0.64, 0.32), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.35 }),
-        iron: k.stuff(Look { pale: 1.0, rough: 0.0, wash: dm_sun(0x4a3a5c), pitch: 7.0, ink: 12, edge: 0, line: 0.7, most: 0.5 }),
-        haze: [k.dm_flat(dm_seen(0x8cbcae), 9, 0.25), k.dm_flat(dm_seen(0x6aa69c), 9, 0.3), k.dm_flat(dm_seen(0x4c8c88), 9, 0.35)],
-        leaf: [k.dm_leafy(dm_mid(0x8cb83a), 0.7), k.dm_leafy(dm_mid(0x2f9a52), 0.75), k.dm_leafy(dm_mid(0x17805a), 0.75), k.dm_leafy(dm_mid(0x0f6250), 0.7)],
-        bund: k.stuff(Look { lay: .Cobble, w: 0.20, h: 0.13, bevel: 0.03, rough: 0.12, pale: 0.95, mixed: 0.18, motley: 0.6, wash: dm_sun(0xa89a88), pitch: 8.0, ink: 11, most: 0.5 }),
-        plank: k.stuff(Look { lay: .Plank, w: 1.2, h: 0.12, bevel: 0.008, pale: 1.0, mixed: 0.14, motley: 0.4, wash: dm_sun(0xc89468), pitch: 7.0, ink: 7, line: 0.8, most: 0.5 }),
-        guava: k.stuff(Look { pale: 1.0, rough: 0.0, motley: 0.4, wash: dm_sun(0xc8a088), pitch: 8.0, ink: 7, edge: 7, line: 0.8, most: 0.45 }),
-        pv: k.stuff(Look { lay: .Cells, w: 0.16, h: 0.16, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.25, wash: dm_sun(0x2c3c8c), pair: DM_PV2, net: DM_LILAC, spot: DM_GRAPE, pitch: 8.0, ink: 8, edge: 8, line: 0.8, most: 0.30, span: 6.0 }),
-        tile: k.tiling(.Hexes, 0.20, 0.20, CHALK, CELADON, MALACHITE, 0),
-        pave: k.stuff(Look { lay: .Flags, w: 0.46, h: 0.34, pale: 0.95, bevel: 0.025, mixed: 0.18, motley: 0.6, wash: dm_sun(0xc8bcb4), pitch: 8.5, ink: 11, most: 0.5 }),
+        brass: k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.84, 0.66, 0.36), pitch: 8.0, ink: 7, edge: 7, line: 0.7, most: 0.35 }),
+        iron: k.stuff(Look { pale: 1.0, rough: 0.0, wash: dm_sun(0x3a6a60), pitch: 7.0, ink: 9, edge: 9, line: 0.6, most: 0.4 }),
+        bund: k.stuff(Look { lay: .Cobble, w: 0.24, h: 0.14, bevel: 0.03, rough: 0.12, pale: 0.95, mixed: 0.16, motley: 0.5, wash: dm_sun(0xa89c88), pitch: 8.0, ink: 11, most: 0.5 }),
+        wash: k.dm_wash(9, 0.0),
     }
 }
 
 @derive(Copy)
-struct DmShell { c: V3, r: f32, deep: f32, tall: f32, spring: f32, tuck: f32, full: f32 }
+struct DmShell { c: V3, r: f32, deep: f32, tall: f32, spring: f32, flare: f32, full: f32 }
 
 fn DmShell.share(s: DmShell, h: f32) -> f32 {
-    if h <= s.spring { let q = sat(h / max(s.spring, 0.001)); return mix(s.tuck, 1.0, 1.0 - (1.0 - q) * (1.0 - q)) }
     let q = sat((h - s.spring) / (s.tall - s.spring))
-    power(1.0 - power(q, s.full), 1.0 / s.full)
+    let foot = 1.0 - sat(h / 2.2)
+    power(1.0 - power(q, s.full), 1.0 / s.full) + s.flare * foot * foot
 }
 
 fn DmShell.at(s: DmShell, a: f32, h: f32, inset: f32) -> V3 {
@@ -122,6 +103,7 @@ fn DmShell.runs(s: DmShell) -> Vec<f32> {
     }
     run
 }
+
 fn DmShell.along(s: DmShell, run: [f32], u: f32) -> f32 {
     let n = run.len() - 1
     let want = sat(u) * run[n]
@@ -148,7 +130,9 @@ fn dm_ico(freq: u64, spin: f32) -> Vec<V3> {
     }
     out
 }
+
 fn dm_on(a: V3, b: V3, c: V3, i: u64, j: u64, n: u64) -> V3 { a.add(b.sub(a).mul(f(i) / f(n))).add(c.sub(a).mul(f(j) / f(n))).norm() }
+
 fn dm_split(mut out: Vec<V3>, a: V3, b0: V3, c0: V3, n: u64) {
     let flip = b0.sub(a).cross(c0.sub(a)).dot(a) < 0.0
     let b = if flip { c0 } else { b0 }
@@ -171,6 +155,7 @@ fn dm_clip(poly: [V3], n: V3, lim: f32) -> Vec<V3> {
     }
     out
 }
+
 fn dm_seg(a0: V3, b0: V3, n: V3, lim: f32) -> (V3, V3, bool) {
     let da = a0.dot(n) - lim
     let db = b0.dot(n) - lim
@@ -184,7 +169,7 @@ fn DmShell.place(s: DmShell, run: [f32], d: V3, low: f32) -> V3 {
     let lat = std.f32.atan2(d.y, sqrt(d.x * d.x + d.z * d.z))
     let u = (lat - low) / (PI * 0.5 - low)
     let a = std.f32.atan2(-d.z, d.x)
-    if u < 0.0 { return v3(s.c.x + cos(a) * s.r * s.tuck, s.c.y + u * s.tall, s.c.z - sin(a) * s.deep * s.tuck) }
+    if u < 0.0 { return v3(s.c.x + cos(a) * s.r * s.share(0.0), s.c.y + u * s.tall, s.c.z - sin(a) * s.deep * s.share(0.0)) }
     s.at(a, s.along(run, u), 0.0)
 }
 
@@ -201,11 +186,11 @@ fn Kit.dm_facet(mut k: Kit, poly: [V3]) {
     }
 }
 
-fn Kit.dm_geodesic(mut k: Kit, s: DmShell, freq: u64, low: f32, m: DmLooks, seed: u32, solar: V3 -> bool, skip: V3 -> bool) {
+fn Kit.dm_geodesic(mut k: Kit, s: DmShell, freq: u64, low: f32, m: DmLooks, seed: u32) {
     let dirs = dm_ico(freq, 0.3)
     let run = s.runs()
     let pts: Vec<V3> = [s.place(run, d, low) for d in dirs]
-    let thick = clamp_(s.r * 0.008, 0.014, 0.032)
+    let thick: f32 = 0.030
     let d = dice(seed)
     let i: u64 = 0
     while i + 2 < pts.len() {
@@ -214,19 +199,15 @@ fn Kit.dm_geodesic(mut k: Kit, s: DmShell, freq: u64, low: f32, m: DmLooks, seed
         if tri[0].z > s.c.z && tri[1].z > s.c.z && tri[2].z > s.c.z { continue }
         if tri[0].y < s.c.y && tri[1].y < s.c.y && tri[2].y < s.c.y { continue }
         let mid = tri[0].add(tri[1]).add(tri[2]).mul(1.0 / 3.0)
-        if skip(mid) { continue }
         let poly = dm_clip(dm_clip(tri, v3(0.0, 0.0, 1.0), s.c.z), v3(0.0, -1.0, 0.0), -s.c.y)
-        let wall = s.r > 3.0 && mid.y < DM_LAB_EAVE + 0.6
-        if wall { poly = dm_clip(poly, v3(1.0, 0.0, 0.0), DM_LAB0) }
         if poly.len() < 3 { continue }
         let h = (mid.y - s.c.y) / s.tall
         let side = (mid.x - s.c.x) / s.r
-        let pick = clamp_(h * 4.6 - side * 1.3 - 0.4 + d.sway(1.2), 0.0, 4.99).to_u64()
-        if d.roll() < 0.05 || (h > 0.80 && noise2(mid.x * 0.9, mid.y * 0.9 + mid.z, 44) > 0.3) { pick = 5 }
-        let cell_ = solar(mid)
-        k.use(if cell_ { m.cell } else { m.pane[pick] }, 0)
+        let pick = clamp_(h * 4.4 - side * 1.2 + 0.2 + d.sway(0.8), 0.0, 4.99).to_u64()
+        if d.roll() < 0.06 { pick = 5 }
+        k.use(m.pane[pick], 0)
         k.dm_facet(poly)
-        if !cell_ && !wall && d.roll() < 0.16 && poly.len() == 3 {
+        if d.roll() < 0.12 && poly.len() == 3 && h > 0.3 && abs(side) < 0.7 && mid.z < -1.5 {
             let a = tri[0].lerp(mid, 0.35).lerp(tri[1], 0.1)
             let b = tri[2].lerp(mid, 0.45)
             k.faint_mark([a.add(v3(0.0, 0.0, 0.03)), b.add(v3(0.0, 0.0, 0.03))], 3.0, 1, 0.7)
@@ -236,17 +217,16 @@ fn Kit.dm_geodesic(mut k: Kit, s: DmShell, freq: u64, low: f32, m: DmLooks, seed
             let a = tri[e]
             let b = tri[(e + 1) % 3]
             let key = v3(0.31, 0.83, 0.47)
-            if a.dot(key) > b.dot(key) && !skip(a.add(b).sub(mid)) { continue }
+            if a.dot(key) > b.dot(key) { continue }
             let one = dm_seg(a, b, v3(0.0, 0.0, 1.0), s.c.z)
             if !one.2 { continue }
             let two = dm_seg(one.0, one.1, v3(0.0, -1.0, 0.0), -s.c.y)
-            if wall { two = dm_seg(two.0, two.1, v3(1.0, 0.0, 0.0), DM_LAB0) }
             if !two.2 { continue }
             k.use(m.rib, 0)
             k.rod(two.0, two.1, thick, 6)
-            if a.z < s.c.z - 0.05 && a.y > s.c.y + 0.05 && !(wall && a.x > DM_LAB0) {
+            if a.z < s.c.z - 0.05 && a.y > s.c.y + 0.05 {
                 k.use(m.hub, 0)
-                k.ball(a, v3(thick * 1.9, thick * 1.9, thick * 1.9), 6)
+                k.ball(a, v3(thick * 1.7, thick * 1.7, thick * 1.7), 6)
             }
         }
     }
@@ -295,41 +275,29 @@ fn Kit.dm_band(mut k: Kit, p: [V2], w: f32, z0: f32, z1: f32) {
 
 fn Kit.dm_conservatory(mut k: Kit, m: DmLooks) {
     let s = dm_main()
-    k.dm_geodesic(s, 5, -0.42, m, 7,
-        { _ => false },
-        { p => (p.x > DM_LAB0 - 0.05 && p.y < dm_lab_roof(max(p.x, DM_LAB0)) + 0.1) })
-
-    let line: Vec<V2> = []
-    for q in dm_outline(s, 0.0, 36) { if q.x < DM_LAB0 || q.y > dm_lab_roof(q.x) - 0.05 { line.push(q) } }
+    k.dm_geodesic(s, 6, -0.30, m, 7)
+    let line = dm_outline(s, 0.0, 56)
     k.use(m.arch, 0)
-    k.dm_band(line, 0.26, -0.22, 0.07)
+    k.dm_band(line, 0.27, -0.22, 0.07)
     k.use(m.iron, 0)
-    k.dm_band(dm_offset(line, -0.15), 0.05, -0.24, 0.09)
+    k.dm_band(dm_offset(line, -0.145), 0.035, -0.24, 0.085)
     k.use(m.brass, 0)
-    k.dm_band(dm_offset(line, 0.10), 0.025, 0.06, 0.08)
-    let i: u64 = 4
-    while i + 2 < line.len() {
+    k.dm_band(dm_offset(line, 0.10), 0.022, 0.06, 0.08)
+    let i: u64 = 9
+    while i + 5 < line.len() {
         let a = line[i]
         let b = line[i + 1]
         k.use(m.iron, 0)
-        k.timber(a.lerp(b, 0.2), a.lerp(b, 0.8), 0.20, 0.07, 0.015)
-        k.use(m.brass, 0)
-        let c = a.lerp(b, 0.5)
-        let e = b.sub(a).norm()
-        for g in [-1.0f32, 1.0] { k.ball(v3(c.x - e.y * 0.06 * g, c.y + e.x * 0.06 * g, 0.09), v3(0.018, 0.018, 0.012), 6) }
-        i += 7
+        k.timber(a.lerp(b, 0.3), a.lerp(b, 0.7), 0.19, 0.07, 0.012)
+        i += 12
     }
-    let foot = line[line.len() - 1]
+    for foot in [line[0], line[line.len() - 1]] {
+        k.use(m.iron, 0)
+        k.box(foot.x - 0.20, DM_FLOOR - 0.02, -0.30, foot.x + 0.20, DM_FLOOR + 0.10, 0.12)
+    }
+    let n: u64 = 72
     k.use(m.stone, 0)
-    k.box(foot.x - 0.30, DM_FLOOR - 0.05, -0.40, foot.x + 0.28, DM_FLOOR + 0.55, 0.14)
+    k.sheet(n, 1, { u, v => let p = s.at(mix(0.0, PI, u), 0.0, 0.06); v3(p.x, DM_FLOOR - 0.1 + v * 0.42, p.z) })
     k.use(m.coping, 0)
-    k.box(foot.x - 0.34, DM_FLOOR + 0.55, -0.44, foot.x + 0.32, DM_FLOOR + 0.65, 0.18)
-
-    let n: u64 = 40
-    let a0: f32 = 0.75
-    k.use(m.stone, 0)
-    k.sheet(n, 1, { u, v => let p = s.at(mix(a0, PI, u), 0.0, 0.06); v3(p.x, DM_FLOOR + v * 0.55, p.z) })
-    k.use(m.coping, 0)
-    k.sheet(n, 1, { u, v => let p = s.at(mix(a0, PI, u), 0.0, mix(-0.02, 0.14, v)); v3(p.x, DM_FLOOR + 0.55, p.z) })
-    k.dm_vent(m, s)
+    k.sheet(n, 1, { u, v => let p = s.at(mix(0.0, PI, u), 0.0, mix(-0.02, 0.12, v)); v3(p.x, DM_FLOOR + 0.32, p.z) })
 }

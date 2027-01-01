@@ -1,0 +1,202 @@
+namespace town
+
+const SW_WELL_HANDS: u64 = 5
+const SW_M_CARRIER: u64 = 50
+
+fn sw_stair_spot(i: u64, s: f32, j: u64, z: f32) -> V3 {
+    let run = sw_stair_run(i)
+    let dx = run / f(SW_STAIR_N)
+    v3(s * (sw_wall_x(i, -SW_STAIR_D * 0.5) - run + dx * (f(j) + 0.5)), sw_tier_y(i) + SW_RISE / f(SW_STAIR_N) * f(j + 1), z)
+}
+
+fn sw_well_hand(i: u64) -> SwHand {
+    match i {
+        0 => SwHand { name: "filler", at: v3(-1.55, SW_QUAY, SW_LEDGE - 0.16), turn: 0.55 }
+        1 => SwHand { name: "washer", at: v3(1.55, SW_QUAY, SW_LEDGE - 0.22), turn: -0.85 }
+        2 => SwHand { name: "swimmer", at: v3(0.85, SW_WELL, -1.05), turn: -1.0 }
+        3 => SwHand { name: "bearer", at: sw_stair_spot(2, -1.0, 3, -1.0), turn: -1.15 }
+        _ => SwHand { name: "bearer", at: sw_stair_spot(1, 1.0, 4, -1.0), turn: 1.15 }
+    }
+}
+
+fn sw_well_wear(i: u64) -> (Body, Wear) {
+    match i {
+        0 => sw_tall(sw_robed(5, SAFFRON, RUST), 1.5)
+        1 => sw_tall(sw_robed(11, MADDER, OCHRE), 1.5)
+        2 => sw_tall(sw_bather(6, PERSIMMON), 1.5)
+        3 => sw_bunned(sw_tall(sw_robed(13, OCHRE, MADDER), 1.5))
+        4 => sw_bunned(sw_tall(sw_robed(3, TERRACOTTA, OATMEAL), 1.5))
+        _ => sw_bunned(sw_tall(sw_robed(9, CERULEAN, CHALK), 1.5))
+    }
+}
+
+fn sw_bunned(p: (Body, Wear)) -> (Body, Wear) { (p.0, Wear { style: .Bun, ..p.1 }) }
+
+fn sw_well_moves() -> Vec<Moving> {
+    [Moving { name: sw_well_hand(i).name, frames: 16, hold: 3, at: sw_well_hand(i).at, ppm: 200.0 } for i in 0..SW_WELL_HANDS]
+}
+
+fn Kit.sw_well_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i >= SW_M_CARRIER { k.sw_carrier(stage.folk[SW_WELL_HANDS], if i == SW_M_CARRIER { 1.0 } else { -1.0 }, t); return }
+    let h = sw_well_hand(i)
+    let who = stage.folk[i]
+    let place = h.place()
+    let frame = sw_frame(who, place)
+    match i {
+        0 => k.sw_filler(who, place, frame, t)
+        1 => k.sw_washer(who, place, frame, t)
+        2 => k.sw_swimmer(who, place, t)
+        3 => k.sw_bearer(who, place, frame, t, 0.17, 1.0)
+        _ => k.sw_bearer(who, place, frame, t, 0.17, -1.0)
+    }
+}
+
+fn Stage.sw_well_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    for i in 0..SW_WELL_HANDS + 1 { let _ = s.dress(sw_well_wear(i)) }
+    let a = sw_landing(2, -2.3)
+    let b = sw_landing(2, 1.9)
+    let n: u64 = 168
+    let shots: Vec<Shot> = []
+    for d in 0..2 { for c in 0..12 { shots.push(Shot { who: (SW_M_CARRIER + d).to_u32(), part: 1, t: f(c) / 12.0 }) } }
+    let track: Vec<Beat> = []
+    for j in 0..n { track.push(Beat { cel: ((j / 2) % 12).to_u32(), at: a.lerp(b, f(j) / f(n)) }) }
+    for j in 0..n { track.push(Beat { cel: (12 + (j / 2) % 12).to_u32(), at: b.lerp(a, f(j) / f(n)) }) }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 180.0, airy: true })
+    let wade = s.dress(sw_bather(3, SAFFRON))
+    s.stay(wade, v3(-0.75, SW_WELL - 0.80, -1.75), 0.6, Doing { act: .Bathe, high: 0.45, far: 0.80 }, 12, 4)
+}
+
+fn Kit.sw_bearer(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32, lift_: f32, near: f32) {
+    let w = sin(t * TAU)
+    let p0 = Pose { hips: v3(0.0, 0.03 + 0.012 * w, 0.03), chest: v3(0.0, 0.10, 0.0), head: v3(-0.2 * near + 0.1 * w, -0.04, 0.0), foot_l: v3(0.07, ANKLE + lift_, 0.14), foot_r: v3(-0.07, ANKLE, -0.01), knees: v3(0.1, 0.2, 1.0), ..planted(t) }
+    let q0 = stand_up(who.body, p0)
+    let size = who.body.head_size()
+    let crown = q0.head.o.add(v3(0.0, size * 0.47, -0.01))
+    let hip = v3(near * 0.25, 0.50 + p0.hips.y, 0.06)
+    let hold_ = sw_grip(hip.add(v3(near * 0.04, 0.20, 0.02)), near > 0.0)
+    let p = if near > 0.0 { Pose { left: hold_, ..p0 } } else { Pose { right: hold_, ..p0 } }
+    let _ = k.sw_pose(who, p, place)
+    let b = k.put(frame)
+    k.use(FABRIC, RUST)
+    k.turned(crown.x, crown.y - 0.05, crown.z, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.11, 0.05), v2(0.0, 0.06)], 12)
+    k.sw_pot(crown, 1.05, COPPER, 0)
+    k.sw_pot(hip, 0.85, ENAMEL, TERRACOTTA)
+    k.at = b
+}
+
+fn sw_robed(n: u32, c: u32, trim: u32) -> (Body, Wear) {
+    let p = citizen(n)
+    (p.0, Wear { garb: .Gown, main: c, under: c, band: trim, long: 3.8, flare: 0.08, collar: 5, arms: 4, vest: 0, apron: 0, belt: 0, hat: .No, glasses: false, ..p.1 })
+}
+
+fn sw_bather(n: u32, c: u32) -> (Body, Wear) {
+    let p = citizen(n)
+    (p.0, Wear { garb: .Shirt, under: c, legs: c, hose: p.1.skin, shoes: p.1.skin, boots: false, vest: 0, belt: 0, buttons: 0, collar: 0, gloves: 0, arms: 4, apron: 0, hat: .No, glasses: false, band: c, ..p.1 })
+}
+
+fn Kit.sw_carrier(mut k: Kit, who: Who, way: f32, t: f32) {
+    let place = turn_y(way * 1.2)
+    let p0 = stroll(t, 0.8)
+    let q0 = stand_up(who.body, p0)
+    let size = who.body.head_size()
+    let crown = q0.head.o.add(v3(0.0, size * 0.47, -0.01))
+    let near = -way
+    let hip = v3(near * 0.24, 0.50 + p0.hips.y, 0.06)
+    let hold_ = sw_grip(hip.add(v3(near * 0.04, 0.20, 0.02)), near > 0.0)
+    let p = if near > 0.0 { Pose { left: hold_, ..p0 } } else { Pose { right: hold_, ..p0 } }
+    let _ = k.sw_pose(who, p, place)
+    let b = k.put(place)
+    k.use(FABRIC, RUST)
+    k.turned(crown.x, crown.y - 0.05, crown.z, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.11, 0.05), v2(0.0, 0.06)], 12)
+    k.sw_pot(crown, 1.05, COPPER, 0)
+    k.sw_pot(hip, 0.85, COPPER, 0)
+    k.at = b
+}
+
+fn Kit.sw_filler(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let up = between_(t, 0.45, 0.95, 0.18)
+    let pot = v3(0.0, -0.20, 0.40).lerp(v3(0.0, 0.22, 0.30), up)
+    let p = Pose { chest: v3(0.0, mix(0.55, 0.2, up), 0.0), head: v3(0.0, mix(-0.1, 0.0, up), 0.0), face: if up > 0.5 { .Glad } else { .Down }, ..crouching(t) }
+    let _ = k.sw_pose(who, p.arms(sw_grip(pot.add(v3(0.12, 0.16, 0.0)), true), sw_grip(pot.add(v3(-0.12, 0.16, 0.0)), false)), place)
+    let b = k.put(frame)
+    k.sw_pot(pot, 0.8, COPPER, 0)
+    if up < 0.5 {
+        let r = 0.15 + 0.3 * sw_frac(t * 2.0)
+        k.faint_mark([v3(cos(f(j) / 14.0 * TAU) * r, -0.10, 0.42 + sin(f(j) / 14.0 * TAU) * r) for j in 0..15], 2.2, 1, 0.8)
+    }
+    k.at = b
+}
+
+fn Kit.sw_swimmer(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let g = heave(t)
+    let w = sin(t * TAU)
+    let p = Pose { chest: v3(0.0, 0.25, 0.0), head: v3(0.1 * w, -0.35, 0.0), face: .Glad, beat: t * TAU, ..stand(t, 1.0) }.arms(
+        arm_so(mix(0.10, 0.34, g), 0.84, mix(0.32, 0.14, g), v3(mix(0.0, 0.8, g), 0.0, 0.8), v3(0.0, -1.0, 0.0), 0),
+        arm_so(mix(-0.10, -0.34, g), 0.84, mix(0.32, 0.14, g), v3(mix(0.0, -0.8, g), 0.0, 0.8), v3(0.0, -1.0, 0.0), 0))
+    let _ = k.sw_pose(who, p, place.then(shift(0.0, -0.74 + 0.03 * g, -0.1 + 0.08 * g)).then(turn_x(0.2)))
+    let b = k.put(place)
+    k.use(FOAM, 0)
+    for i in 0..7 {
+        let u = sw_frac(t + f(i) / 7.0)
+        let s = 0.045 * (1.0 - u) + 0.01
+        k.ball(v3(0.25 * sin(f(i) * 2.4), 0.02, -0.1 - 0.6 * u), v3(s * 1.4, s * 0.6, s), 6)
+    }
+    for i in 0..2 {
+        let u = sw_frac(t + 0.5 * f(i))
+        let rr = 0.28 + 0.4 * u
+        k.faint_mark([v3(cos(f(j) / 16.0 * TAU) * rr, 0.025, 0.1 + sin(f(j) / 16.0 * TAU) * rr) for j in 0..17], 2.4, 1, 0.85 * (1.0 - u))
+    }
+    k.at = b
+}
+
+fn Kit.sw_washer(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let g = heave(t * 2.0)
+    let c = v3(0.0, 0.16 + 0.16 * g, 0.36 - 0.06 * g)
+    let p = Pose { chest: v3(0.0, 0.55 - 0.2 * g, 0.0), head: v3(0.0, -0.25, 0.0), face: .Down, ..crouching(t) }
+    let q = k.sw_pose(who, p.arms(sw_grip(c.add(v3(0.07, 0.0, 0.0)), true), sw_grip(c.add(v3(-0.07, 0.0, 0.0)), false)), place)
+    let b = k.put(frame)
+    let m = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    k.use(FABRIC, SAFFRON)
+    k.sheet(8, 10, { u, v =>
+        let z = mix(m.z, 0.66, v)
+        let y = max(mix(m.y, 0.10, min(v * 1.6, 1.0)), 0.10) + 0.015 * sin(u * 12.0 + v * 6.0)
+        v3(m.x + (u - 0.5) * mix(0.20, 0.40, v), y, z)
+    })
+    if g < 0.5 {
+        k.use(FOAM, 0)
+        for i in 0..6 { let s = 0.03 * (1.0 - g * 1.6) + 0.005; k.ball(v3(0.2 * sin(f(i) * 2.4), 0.12 + 0.2 * g + 0.04 * f(i % 3), 0.45 + 0.12 * cos(f(i) * 1.7)), v3(s, s, s), 6) }
+    }
+    k.at = b
+}
+
+fn Kit.sw_drape(mut k: Kit, i: u64, x0: f32, x1: f32, long: f32, one: u32, two: u32) {
+    let y = sw_tier_y(i + 1)
+    let z = sw_tier_z(i)
+    let ph = x0 * 3.0
+    k.cloth(10, 14, 1.0, 0, { u, _ => (FABRIC, if u < 0.1 || u > 0.9 { two } else { one }) }, { u, v =>
+        let x = mix(x0, x1, u)
+        let g = v * (long + 0.3)
+        let fold = 0.02 * sin(u * 16.0 + ph)
+        if g < 0.3 { v3(x, y + 0.015 + fold * 0.3, z - 0.24 + g) } else { v3(x + 0.02 * v, y + 0.015 - (g - 0.3) * (0.96 + 0.04 * sin(u * 6.0 + ph)), z + 0.07 + fold * (0.4 + v) + 0.02 * v) }
+    })
+}
+
+fn Kit.sw_well_props(mut k: Kit) {
+    let h = sw_well_hand(1)
+    let b = k.put(h.place())
+    k.use(SW_WET, 0)
+    k.box(-0.26, -0.3, 0.24, 0.26, 0.07, 0.68)
+    k.at = b
+    let m = v3(2.15, SW_QUAY, SW_LEDGE - 0.55)
+    k.hamper(m.x, m.y, m.z, 0.19, 0.20, false)
+    for i in 0..4 { k.use(FABRIC, [SAFFRON, IVORY, MADDER, CERULEAN][i]); k.ball(m.add(v3(0.08 * cos(f(i) * 1.6), 0.19 + 0.02 * f(i % 2), 0.07 * sin(f(i) * 1.6))), v3(0.10, 0.06, 0.09), 8) }
+    k.sw_pot(v3(-2.25, SW_QUAY, SW_LEDGE - 0.40), 1.0, COPPER, 0)
+    k.sw_pot(v3(-2.15, SW_QUAY, SW_LEDGE - 0.85), 0.85, ENAMEL, TERRACOTTA)
+    k.sw_pot(v3(-0.95, SW_QUAY, SW_LEDGE - 0.55), 0.9, COPPER, 0)
+    let p = v3(sw_wall_x(2, -3.3) - 0.6, sw_tier_y(2), -3.3)
+    k.sw_pot(p.add(v3(0.1, 0.0, -0.65)), 1.0, COPPER, 0)
+    k.sw_pot(p.add(v3(0.3, 0.0, 0.6)), 0.8, ENAMEL, TURQUOISE)
+
+    k.sw_drape(0, -0.50, -0.06, 0.80, SAFFRON, MADDER)
+    k.sw_drape(0, 0.06, 0.50, 0.62, CERULEAN, IVORY)
+}

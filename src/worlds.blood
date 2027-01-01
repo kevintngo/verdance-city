@@ -8,94 +8,55 @@ pub fn plain_glsl() -> str {
 
 fn world_glsl() -> str {
     """
+    const vec3 PAPER = vec3(.868, .792, .655);
     vec3 opened(vec3 c) { return pow(max(c, 0.), vec3(2.2)); }
     float most(vec3 c) { return max(c.r, max(c.g, c.b)); }
-    vec3 bared(vec3 q, float k) { q = clamp((q - .1) / .9, 0., .9925); return -log(1. - q * q) / k; }
-    float built(vec3 q) { return smoothstep(.03, .085, most(q)); }
+    vec3 bared(vec3 q, float k) { q = clamp((q - .2) / .8, 0., .9925); return -log(1. - q * q) / k; }
+    float built(vec3 q) { return smoothstep(.012, .185, most(q)); }
     vec3 glows(vec2 u) {
         vec2 e = 1.1 * here.z / size;
-        return texture(fill, u).rgb * .4 + (texture(fill, u + e * vec2(1., .4)).rgb + texture(fill, u + e * vec2(-.4, 1.)).rgb + texture(fill, u - e * vec2(1., .4)).rgb + texture(fill, u - e * vec2(-.4, 1.)).rgb) * .15;
+        return texture(fill, u).rgb * .4 + (texture(fill, u + e * vec2(1., .4)).rgb + texture(fill, u + e * vec2(-.4, 1.)).rgb + texture(fill, u + e * vec2(-.4, 1.)).rgb + texture(fill, u - e * vec2(1., .4)).rgb) * .15;
     }
     vec4 clouds(vec2 p) { return texture(tooth, p); }
-    vec2 hill(vec2 m) {
-        vec2 k = vec2(0., 60.);
-        for (int i = 0; i < 2; i++) {
-            vec4 h = textureLod(ridge, vec2((m.x + 96.5) / 193., (float(i) + .5) / 2.), 0.), up = step(vec4(m.y), h);
-            k.x += dot(1. - up, vec4(1.));
-            h = mix(vec4(60.), h, up);
-            k.y = min(k.y, min(min(h.x, h.y), min(h.z, h.w)));
-        }
-        return k;
-    }
-    const float FAR[9] = float[9](.04, .20, .26, .50, .40, .74, .84, .94, 1.);
-    float beyond(vec2 m) { return step(72., abs(m.x)); }
-    float built_at(vec3 q, vec2 m) { return mix(built(q), clamp(most(q) / .1, 0., 1.), beyond(m)); }
-    float bay(float k, vec2 m) { return step(.5, k) * step(k, 1.5) * smoothstep(58., 68., m.x) * smoothstep(6.5, 9., m.y); }
     vec3 shaded(vec3 c) { return pow(clamp(c / (1. + max(c - .6, 0.) * .5), 0., 1.), vec3(1. / 2.2)); }
-
-    """
-}
-
-fn evening_glsl() -> str {
-    """
-    vec3 evening(float y) {
-        vec3 c = mix(vec3(1.10, .90, .60), vec3(1.06, .71, .44), smoothstep(9.5, 14.5, y));
-        c = mix(c, vec3(.98, .48, .43), smoothstep(14., 18.5, y));
-        c = mix(c, vec3(.66, .33, .52), smoothstep(18., 22., y));
-        c = mix(c, vec3(.36, .26, .52), smoothstep(21.5, 25.5, y));
-        return mix(c, vec3(.18, .18, .42), smoothstep(25., 30., y));
-    }
+    vec3 toned(vec3 c) { return pow(clamp(c * (1. + c / 4.) / (1. + c * .55), 0., 1.), vec3(1. / 2.2)); }
 
     """
 }
 
 pub fn sunset_glsl() -> str {
     """
-    ${world_glsl()}${evening_glsl()}
+    ${world_glsl()}
+    vec3 evening(float y) {
+        vec3 c = mix(vec3(1.10, .90, .60), vec3(1.06, .71, .44), smoothstep(9.5, 14.5, y));
+        c = mix(c, vec3(.98, .48, .43), smoothstep(14., 18.5, y));
+        return mix(c, vec3(.66, .33, .52), smoothstep(18., 22., y));
+    }
     vec3 drawn(vec2 m) {
-        vec2 back = hill(m);
         vec4 f = texture(folk, at);
-        vec3 c = lined(texture(sheet, at).rgb, at), a = opened(c), q = texture(dusk, at).rgb;
-        float t = light(c), near = mix(smoothstep(.10, .20, q.b), q.b, beyond(m)), k = back.x, far = FAR[int(k)], sky = step(7.5, k), crest = exp((m.y - back.y) / mix(.9, 2.6, far)), low = .35 * smoothstep(-.9, -2.0, m.y);
-        q.b *= 1. - beyond(m);
+        vec3 c = lined(texture(sheet, at).rgb, at), a = opened(c), q = texture(dusk, at).rgb, g = glows(at);
+        float t = light(c), near = max(built(texture(fill, at).rgb), built(g) * .85);
         float pane = smoothstep(.80, .92, q.b), pool = smoothstep(.56, .62, q.b) * (1. - smoothstep(.74, .86, q.b)), falls = smoothstep(.40, .46, q.b) * (1. - smoothstep(.54, .60, q.b));
         vec2 l = -log(1. - min(q.rg * q.rg, .992)) / 1.8;
-        float climb = smoothstep(-1., 8., m.y);
-        l.r *= (1. - .93 * low) * mix(.62, 1.12, climb);
-        l.g = mix(l.g, min(l.g, .20), low);
-        vec3 lamp = bared(glows(at), 1.);
-        vec3 sun = mix(vec3(2.05, .74, .33), vec3(2.12, .93, .39), climb) * (.25 + .75 * weather), dim = vec3(.250, .185, .420) * 1.25 * (1. - .45 * low);
+        vec3 lamp = bared(g, 1.);
+        vec3 sun = vec3(2.10, .86, .37) * (.25 + .75 * weather), dim = vec3(.290, .205, .390) * 1.35;
         vec3 fire = .95 * lamp / (lamp + .50) * vec3(1.04, .90, .78) * (1. - .75 * smoothstep(.10, .55, l.r));
-        vec3 house = a * (sun * l.r + dim * l.g + fire);
-        house = mix(house, a * vec3(1.65, .78, .52), pane * (1. - low));
-        vec3 still = opened(evening(11.5 + 9.5 * smoothstep(3.6, .2, m.y) + (t - .8) * 6.)) * (.72 + .42 * t);
-        house = mix(house, still, pool * (1. - low));
-        house = mix(house, mix(vec3(.30, .17, .46), vec3(1.25, .74, .66), smoothstep(.62, .92, t)) * mix(.62, 1.05, climb), falls * (1. - low));
-        float lit_ = smoothstep(.60, .93, t), high = clamp((m.y - 1.) / 16., 0., 1.);
-        vec3 deep = mix(vec3(.25, .17, .34), vec3(.72, .36, .44), smoothstep(.05, .88, far));
-        vec3 glow = mix(vec3(.56, .32, .44), vec3(1.0, .66, .47), smoothstep(.10, .88, far));
-        vec3 land = opened(mix(deep, glow, lit_)) * mix(1., .86 + .28 * high, 1. - far);
-        land = mix(land, land * (a / max(light(a), .05)), .22 * (1. - far));
-        land += crest * lit_ * mix(vec3(.30, .10, .05), vec3(.26, .13, .06), far) * (1. - .4 * high);
-        float sea = bay(k, m);
-        land = mix(land, opened(evening(13. + (9.8 - m.y) * 1.25 + (.86 - t) * 26.)) * (.5 + .55 * t), sea);
-        float flats = step(.5, k) * step(k, 1.5) * smoothstep(58., 68., m.x) * smoothstep(-1.4, -.6, m.y) * (1. - sea);
-        land = mix(land, a * vec3(.95, .52, .50) + vec3(.05, .02, .05), flats * .6);
-        land = mix(land, land * .8 + a * vec3(.30, .16, .20), smoothstep(-1., -3., m.y));
-        vec3 even = vec3(0.);
-        for (int i = 0; i < 6; i++) even += texture(sheet, at + vec2(cos(float(i) * 1.047 + .3), sin(float(i) * 1.047 + .3)) * .11 * 180. * here.z / size).rgb / 6.;
-        float puff = smoothstep(-.13, -.03, even.r - even.b) * (1. - smoothstep(.12, .19, even.r - even.b)) * smoothstep(.84, .92, light(even)) * smoothstep(26.5, 23.5, m.y);
-        vec3 dome = opened(evening(m.y)) * (.80 + .30 * t);
-        vec3 cloud = mix(evening(m.y) * .62, mix(vec3(1.0, .78, .54), vec3(1.0, .56, .50), smoothstep(13., 24., m.y)), smoothstep(.78, .97, t));
-        dome = mix(dome, opened(cloud), puff * .9);
-        vec3 sum = mix(mix(land, dome, sky), house, near);
+        vec3 full = pow(clamp(a / PAPER, .002, 1.), vec3(1. / max(near, .6))) * PAPER;
+        vec3 house = full * (sun * l.r + dim * l.g + fire);
+        house = mix(house, full * vec3(1.65, .78, .52), pane);
+        vec3 still = opened(evening(13. + (t - .8) * 8.)) * (.72 + .42 * t);
+        house = mix(house, still, pool);
+        house = mix(house, mix(vec3(.30, .17, .46), vec3(1.25, .74, .66), smoothstep(.62, .92, t)) * .95, falls);
+        vec3 ground = mix(vec3(.90, .56, .50), vec3(.95, .66, .46), smoothstep(0., 1., at.y));
+        vec3 bare = pow(clamp(a / PAPER * ground, 0., 1.), vec3(1. / 2.2));
+        vec3 sum = mix(bare, toned(house), near * mix(.7, 1., near * near));
         if (f.a > .004) {
-            vec3 b = textureLod(dusk, at, 2.2).rgb, g = bared(textureLod(fill, at, 1.6).rgb, 1.);
+            vec3 b = textureLod(dusk, at, 2.2).rgb, h = bared(textureLod(fill, at, 1.6).rgb, 1.);
             vec2 e = -log(1. - min(b.rg * b.rg, .992)) / 1.8;
-            vec3 open = mix(sun * .42 + dim * .8, sun * (.10 + .90 * e.r) + dim * (.35 + .9 * e.g) + .95 * g / (g + .5) * vec3(1.04, .90, .78) * (1. - .75 * smoothstep(.10, .55, e.r)), smoothstep(.05, .20, b.b));
-            sum = mix(sum, opened(f.rgb / f.a) * open, f.a);
+            vec3 open = mix(sun * .42 + dim * .8, sun * (.10 + .90 * e.r) + dim * (.35 + .9 * e.g) + .95 * h / (h + .5) * vec3(1.04, .90, .78) * (1. - .75 * smoothstep(.10, .55, e.r)), smoothstep(.05, .20, b.b));
+            sum = mix(sum, toned(opened(f.rgb / f.a) * open), f.a);
         }
-        return pow(clamp(sum * (1. + sum / 4.) / (1. + sum * .55), 0., 1.), vec3(1. / 2.2));
+        return sum;
     }
     """
 }
@@ -126,7 +87,7 @@ pub fn print_glsl() -> str {
         vec3 c0 = drew(at), c1 = drew(at + vec2(slip, -slip * .6) * px), c2 = drew(at - vec2(slip * .8, -slip * .4) * px);
         vec3 v = vec3(inks(c1).x, inks(c2).y, inks(c0).z);
         vec3 q = texture(dusk, at).rgb, g = glows(at);
-        float near = built_at(g, m);
+        float near = built(g);
         vec2 l = -log(1. - min(q.rg * q.rg, .992)) / 1.8;
         float lit = smoothstep(.08, .5, l.r);
         v.z = clamp(v.z + near * (1. - lit) * .10 * (1. - smoothstep(.1, .5, light(bared(g, 1.)))), 0., 1.);
@@ -157,15 +118,15 @@ pub fn snow_glsl() -> str {
         return step(1. - .55 * weather, z) * smoothstep(wide + soft, wide - soft, length(e)) * min(1., big * 260. * here.z * .5);
     }
     vec3 drawn(vec2 m) {
-        vec2 back = hill(m);
         vec4 f = texture(folk, at);
         vec3 c = lined(texture(sheet, at).rgb, at), a = opened(c), g = glows(at), w = texture(air, at).rgb;
         float open_ = mix(1., w.g, texture(air, at).a);
-        float t = light(c), near = built_at(g, m), k = back.x, far = FAR[int(k)], sky = step(7.5, k), crest = exp((m.y - back.y) / mix(.9, 2.6, far)), low = .3 * smoothstep(-1.0, -2.2, m.y);
+        float t = light(c), near = max(built(texture(fill, at).rgb), built(g) * .85);
         vec3 lamp = bared(g, 1.);
-        vec3 dim = mix(vec3(.17, .17, .235), vec3(.56, .61, .76), w.g) * mix(1., .42, low);
+        vec3 dim = mix(vec3(.27, .28, .37), vec3(.56, .61, .76), w.g);
         vec3 fire = 1.15 * lamp / (lamp + .50) * vec3(1.04, .95, .84);
-        vec3 house = a * (dim + fire * mix(1., .75, w.g));
+        vec3 full = pow(clamp(a / PAPER, .002, 1.), vec3(1. / max(near, .6))) * PAPER;
+        vec3 house = full * (dim + fire * mix(1., .75, w.g));
         float rough = (clouds(m * .31).g - .5) * .16 + (clouds(m * 1.27).b - .5) * .10, px = 1. / (here.z * 180. * .244);
         vec2 e = vec2(.022 * 180. * here.z) / size;
         float s = w.r + rough * smoothstep(.2, .5, w.r), lay = smoothstep(.5 - px, .5 + px, s);
@@ -173,23 +134,17 @@ pub fn snow_glsl() -> str {
         float lean = clamp(dot(tip, vec2(.9, 1.6)) * 2.2, -1., 1.);
         vec3 snow = mix(vec3(.50, .58, .80), vec3(.86, .89, .97), clamp(.62 + .5 * lean + .30 * (t - .75) + .22 * (clouds(m * .8).g - .5), 0., 1.));
         snow *= mix(1., .80 + .20 * smoothstep(.45, .85, t), .55);
-        snow += fire * .25 * (1. - low);
+        snow += fire * .25;
         float rim = smoothstep(.055 + px, .055 - px * .2, abs(s - .5)) * smoothstep(.02, -.03, dot(tip, vec2(0., 1.)));
-        house = mix(house, snow, lay * (1. - low));
-        house = mix(house, vec3(.055, .05, .10), rim * .55 * near * (1. - low));
-        float bush = smoothstep(.80, .60, t), lit_ = smoothstep(.7, .95, t), wet = smoothstep(.11, .04, w.r) * near;
-        house = mix(house, mix(vec3(.075, .125, .215), vec3(.25, .32, .45), smoothstep(.45, .95, t)) * mix(1., .55, low) + fire * .10, wet * .86);
-        vec3 land = mix(vec3(.80, .84, .95), vec3(.72, .74, .88), far) * (.72 + .40 * smoothstep(.70, .95, t));
-        land = mix(land, vec3(.16, .23, .31), bush * (1. - far * .7));
-        land = mix(land, vec3(.70, .66, .80), far * far * .62) + crest * vec3(.10, .07, .09) * lit_;
-        land = mix(land, mix(vec3(.17, .24, .36), vec3(.42, .46, .60), smoothstep(3., 10., m.y)) * (.35 + .85 * smoothstep(.6, .95, t)), bay(k, m));
-        land *= mix(1., .85, smoothstep(-1., -3., m.y));
-        float h = clamp((m.y - 11.) / 16., 0., 1.);
-        vec3 dome = mix(mix(vec3(.90, .66, .62), vec3(.60, .55, .70), smoothstep(0., .42, h)), vec3(.27, .33, .52), smoothstep(.25, 1., h)) * (.66 + .40 * t);
-        vec3 sum = mix(mix(land, dome, sky), house, near);
+        house = mix(house, snow, lay);
+        house = mix(house, vec3(.055, .05, .10), rim * .55 * near);
+        float wet = smoothstep(.11, .04, w.r) * near * step(.5, texture(air, at).a);
+        house = mix(house, mix(vec3(.075, .125, .215), vec3(.25, .32, .45), smoothstep(.45, .95, t)) + fire * .10, wet * .86);
+        vec3 ground = mix(vec3(.46, .52, .70), vec3(.56, .61, .75), smoothstep(0., 1., at.y));
+        vec3 sum = mix(a / PAPER * ground, house, near);
         if (f.a > .004) {
             vec3 own = opened(f.rgb / f.a), l = bared(textureLod(fill, at, 1.6).rgb, 1.);
-            sum = mix(sum, own * (mix(vec3(.24, .24, .31), vec3(.64, .69, .82), open_) * mix(1., .6, low) + 1.15 * l / (l + .5) * vec3(1.04, .95, .84)), f.a);
+            sum = mix(sum, own * (mix(vec3(.24, .24, .31), vec3(.64, .69, .82), open_) + 1.15 * l / (l + .5) * vec3(1.04, .95, .84)), f.a);
         }
         float fall = 0.;
         if (weather > 0.) {
@@ -197,7 +152,7 @@ pub fn snow_glsl() -> str {
             fall += flakes(m + 3.7, .52, .020, .75, 15u) * .9;
             fall += flakes(m + 9.1, .92, .034, 1.05, 25u);
         }
-        sum = mix(sum, vec3(.93, .95, 1.), min(fall, 1.) * mix(1., smoothstep(.45, .95, w.g), near) * (1. - low) * .92);
+        sum = mix(sum, vec3(.93, .95, 1.), min(fall, 1.) * mix(.8, smoothstep(.45, .95, w.g), near) * .92);
         return shaded(sum);
     }
     """

@@ -1,0 +1,100 @@
+namespace town
+
+fn cn_walk_at(i: u64, s: f32, out: f32, lift: f32) -> V3 { cn_pool(i, s, 1.0, cn_walk_y(i) + lift).add(v3(0.0, 0.0, -out)) }
+
+fn Kit.cn_walk(mut k: Kit) {
+    for i in 1..CN_POOLS - 1 {
+        k.skin(32, 3, { _, _ => (CN_FLAGS, 0) }, { u, v => let s = u; let p = cn_walk_at(i, s, mix(0.2, 0.25 + cn_walk_w(i, s), v), 0.0); v2(p.x, p.z) }, { u, v => let s = u; cn_walk_at(i, s, mix(0.2, 0.25 + cn_walk_w(i, s), v), 0.0) })
+        k.use(CN_COPE, 0)
+        k.sheet(32, 1, { u, v => let s = u; cn_walk_at(i, s, 0.25 + cn_walk_w(i, s), -0.6 * (1.0 - v)) })
+        k.sheet(32, 1, { u, v => let s = u; cn_walk_at(i, s, 0.2, -0.6 * (1.0 - v)) })
+    }
+    for b in [1u64, CN_POOLS - 1] {
+        let c = cn_bound(b, 1.0, 0.0)
+        let top = cn_walk_y(if b == 1 { 1 } else { b - 1 })
+        k.use(CN_WET, 0)
+        k.box(c.x - 0.15, top - 1.0, c.z - 1.6, c.x + 0.15, top - 0.04, c.z - 0.2)
+        k.use(CN_COPE, 0)
+        k.box(c.x - 0.19, top - 0.04, c.z - 1.64, c.x + 0.19, top + 0.05, c.z - 0.2)
+    }
+    for b in 2..CN_POOLS - 1 {
+        let hi = cn_walk_y(b - 1)
+        let lo = cn_walk_y(b)
+        let c = cn_bound(b, 1.0, 0.0)
+        k.use(CN_WET, 0)
+        k.box(c.x - 0.1, lo - 0.8, c.z - 0.25 - cn_walk_w(b - 1, 1.0), c.x, hi - 0.01, c.z - 0.2)
+        for j in 0..2 {
+            let top = mix(hi, lo, f(j + 1) / 3.0)
+            k.use(CN_COPE, 0)
+            k.box(c.x, lo - 0.3, c.z - 1.5, c.x + 0.36 * f(2 - j), top, c.z - 0.32)
+        }
+    }
+}
+
+fn Kit.cn_land(mut k: Kit) {
+    let g = k.since()
+    k.use(CN_TURF, 0)
+    for i in 0..CN_POOLS {
+        let n: u64 = if cn_is_end(i) { 48 } else { 28 }
+        k.sheet(n, 14, { u, v => cn_ground(i, u, 1.0, mix(9.0, -0.3, power(v, 0.6))) })
+        k.sheet(n, 24, { u, v => cn_ground(i, u, -1.0, mix(-0.3, 12.0, power(v, 1.6))) })
+    }
+    for b in 1..CN_POOLS {
+        k.sheet(24, 1, { u, v => let o = mix(-0.3, 12.0, power(u, 1.6)); if v < 0.5 { cn_ground(b - 1, 1.0, -1.0, o) } else { cn_ground(b, 0.0, -1.0, o) } })
+    }
+    k.tag(g, MELTS)
+    k.cn_walk()
+}
+
+fn cn_tree_at() -> V3 { cn_on_land(cn_wx(-3.2, -12.8), -12.8) }
+
+fn cn_shore(i: u64, far_out: f32, side: f32, out: f32) -> V3 {
+    let p = cn_ground(i, cn_reach(i, 1.0, far_out), side, out)
+    v3(p.x, max(p.y, CN_FILLS[i]), p.z)
+}
+
+fn cn_behind(i: u64, s: f32, out: f32) -> V3 { cn_ground(i, s, -1.0, 0.25 + cn_walk_w(i, s) + out) }
+
+fn Kit.cn_planting(mut k: Kit) {
+    let d = dice(1212)
+    let t = cn_tree_at()
+    k.broadleaf(t.x, t.y - 0.1, t.z, 4.7, 4.3, CN_MEADOW, 0, 31)
+
+    k.shrub(t.x - 0.7, cn_on_land(t.x - 0.7, t.z + 0.3).y - 0.1, t.z + 0.3, 0.55, CN_MEADOW, 0)
+    k.shrub(t.x + 0.5, cn_on_land(t.x + 0.5, t.z + 0.5).y - 0.1, t.z + 0.5, 0.42, CN_MEADOW, 0)
+    for q in [v3(1.0, 0.72, 0.5), v3(1.0, 0.95, 0.4), v3(2.0, 0.72, 0.5), v3(2.0, 0.82, 0.36), v3(3.0, 0.5, 0.4)] {
+        let p = cn_behind(q.x.to_u64(), q.y, 0.45)
+        k.shrub(p.x, p.y - 0.1, p.z, q.z, CN_MEADOW, if q.z > 0.45 { WHITE } else { 0 })
+    }
+
+    k.cn_reedbed(cn_shore(0, 1.1, -1.0, 0.3), 0.9, 0.4, 1.5, 46, 41)
+    k.cn_reedbed(cn_shore(0, 2.4, -1.0, 0.5), 0.55, 0.3, 1.0, 22, 42)
+    k.cn_reedbed(cn_shore(0, 0.6, 1.0, 0.3), 0.55, 0.35, 0.9, 24, 43)
+    k.cn_reedbed(cn_shore(4, 1.1, -1.0, 0.3), 1.0, 0.4, 1.6, 50, 44)
+    k.cn_grasses(cn_at_bank(5.0, 1.0, 0.6), 0.55, 0.5, 22, 46)
+
+    k.cn_reedbed(cn_wet(3, 0.66, 0.93), 0.8, 0.28, 1.05, 32, 47)
+    k.cn_pads(cn_wet(3, 0.62, 0.76), 0.55, 10, 5)
+    k.cn_pads(cn_wet(4, cn_reach(4, 1.0, 1.9), 0.74), 0.55, 8, 6)
+
+    k.cn_grasses(cn_behind(1, 0.3, 0.3), 0.7, 0.7, 28, 61)
+    k.cn_grasses(cn_behind(3, 0.25, 0.25), 0.7, 0.75, 28, 62)
+    k.cn_grasses(cn_behind(2, 0.93, 0.2), 0.5, 0.55, 20, 66)
+    k.cn_grasses(cn_behind(3, 0.8, 0.3), 0.6, 0.6, 22, 63)
+    k.cn_grasses(cn_at_bank(-4.8, 1.0, 0.6), 0.6, 0.5, 24, 64)
+    k.cn_grasses(cn_at_bank(2.1, 1.0, 0.6), 0.6, 0.45, 22, 65)
+    k.cn_stones(cn_at_bank(-5.4, 1.0, 0.8), 0.2, 3, 3)
+    k.cn_stones(cn_at_bank(2.8, 1.0, 0.8), 0.2, 3, 4)
+
+    for i in 0..60 {
+        let x = d.span(-9.0, 8.5)
+        let side: f32 = if i % 3 == 0 { 1.0 } else { -1.0 }
+        let p = cn_at_bank(x, side, d.span(0.6, 1.6))
+        let q = cn_locate(p.x, side)
+        let j = q.0
+        if side < 0.0 { p = cn_behind(j, q.1, d.span(0.2, 1.6)) }
+        if cn_under_pav(p.x, p.z) > 0.0 { continue }
+        if cn_is_end(j) && p.y < CN_FILLS[j] + 0.05 { continue }
+        k.tuft(p.x, p.y, p.z, d.span(0.18, 0.3), 6)
+    }
+}

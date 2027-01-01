@@ -10,6 +10,7 @@ pub struct Tri {
     pub dye: u32
     pub folk: bool = false
     pub kind: u8 = 0
+    pub tag: u8 = 0
 }
 
 @derive(Copy)

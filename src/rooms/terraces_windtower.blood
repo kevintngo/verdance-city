@@ -1,0 +1,67 @@
+namespace town
+
+const TR_TOWER: V3 = V3 { x: 5.55, y: 11.30, z: -4.30 }
+const TR_TOWER_W: f32 = 1.75
+const TR_ROTOR_H: f32 = 1.55
+const TR_ROTOR_R: f32 = 0.6
+
+fn Kit.tr_merlons(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, z: f32, n: u64) {
+    for i in 0..n {
+        let c = mix(x0 + 0.14, x1 - 0.14, f(i) / f(n - 1))
+        k.use(m.cob, 0)
+        k.prism([v2(c - 0.15, y), v2(c + 0.15, y), v2(c + 0.15, y + 0.1), v2(c + 0.09, y + 0.1), v2(c + 0.09, y + 0.2), v2(c, y + 0.32), v2(c - 0.09, y + 0.2), v2(c - 0.09, y + 0.1), v2(c - 0.15, y + 0.1)], z - 0.1, z + 0.08)
+    }
+}
+
+fn Kit.tr_tower(mut k: Kit, m: TrLooks) {
+    let c = TR_TOWER
+    let a = TR_TOWER_W * 0.5
+    let d = a * 0.85
+    let foot: f32 = 8.5
+    k.use(m.earth, 0)
+    k.taper(c.x, foot, c.z, TR_TOWER_W * 1.1, d * 2.2, c.y - foot, TR_TOWER_W, d * 2.0)
+    k.tr_box(m.zellige, 0, c.x - a - 0.03, c.y - 0.42, c.z + d - 0.1, c.x + a + 0.03, c.y - 0.26, c.z + d + 0.05)
+    k.tr_box(m.blush, 0, c.x - a - 0.1, c.y - 0.16, c.z - d - 0.1, c.x + a + 0.1, c.y, c.z + d + 0.1)
+
+    let top = c.y + TR_ROTOR_H + 0.3
+    k.tr_box(m.adobe, TR_SIENNA, c.x - a, c.y, c.z - d, c.x + a, top, c.z - d + 0.12)
+    for s in [-1.0f32, 1.0] {
+        for q in [-1.0f32, 1.0] {
+            k.use(m.earth, 0)
+            k.taper(c.x + s * (a - 0.13), c.y, c.z + q * (d - 0.13), 0.28, 0.28, top - c.y, 0.22, 0.22)
+        }
+    }
+    let arch_: Vec<V2> = [v2(c.x - a, top + 0.05), v2(c.x - a, top - 0.55)]
+    for i in 0..17 {
+        let t = f(i) / 16.0
+        let x = mix(c.x - a + 0.24, c.x + a - 0.24, t)
+        arch_.push(v2(x, top - 0.55 + 0.42 * sqrt(max(1.0 - power(abs(t * 2.0 - 1.0), 2.6), 0.0))))
+    }
+    arch_.push(v2(c.x + a, top - 0.55)); arch_.push(v2(c.x + a, top + 0.05))
+    k.use(m.cob, 0)
+    k.prism(arch_, c.z + d - 0.2, c.z + d + 0.01)
+    k.use(m.wood, 0)
+    k.rod(v3(c.x, c.y, c.z), v3(c.x, top, c.z), 0.045, 8)
+
+    k.tr_box(m.earth, 0, c.x - a, top, c.z - d, c.x + a, top + 0.3, c.z + d)
+    k.tr_box(m.blush, 0, c.x - a - 0.1, top + 0.02, c.z - d - 0.1, c.x + a + 0.1, top + 0.12, c.z + d + 0.1)
+    k.tr_box(m.blush, 0, c.x - a - 0.12, top + 0.3, c.z - d - 0.12, c.x + a + 0.12, top + 0.4, c.z + d + 0.12)
+    k.tr_merlons(m, c.x - a - 0.05, c.x + a + 0.05, top + 0.4, c.z + d, 5)
+}
+
+fn Kit.tr_rotor(mut k: Kit, t: f32) {
+    let c = TR_TOWER.add(v3(0.0, 0.1, 0.0))
+    let n: u64 = 6
+    for i in 0..n {
+        let a = (f(i) + t * 2.0) / f(n) * TAU
+        let out = v3(cos(a), 0.0, sin(a))
+        let side = v3(-out.z, 0.0, out.x)
+        k.use(POSTS, TR_WOOD)
+        for y in [0.0f32, TR_ROTOR_H] { k.rod(c.add(v3(0.0, y, 0.0)), c.go(out, TR_ROTOR_R).add(v3(0.0, y, 0.0)), 0.022, 5) }
+        k.rod(c.go(out, TR_ROTOR_R), c.go(out, TR_ROTOR_R).add(v3(0.0, TR_ROTOR_H, 0.0)), 0.02, 5)
+        let one = if i % 2 == 0 { TR_CREAM } else { TR_ROSE }
+        k.cloth(5, 8, 1.0, 0, { _, v => let b = (v * 8.0).to_u64(); (CANVAS, if b == 1 || b == 6 { TR_RUST } else { one }) }, { u, v =>
+            c.go(out, mix(0.12, TR_ROTOR_R - 0.02, u)).go(side, 0.14 * sin(u * PI) * sin(v * PI * 0.9 + 0.15)).add(v3(0.0, mix(0.05, TR_ROTOR_H - 0.05, v), 0.0))
+        })
+    }
+}

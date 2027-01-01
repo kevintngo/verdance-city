@@ -1,37 +1,97 @@
 namespace town
 
-const SF_BX: f32 = 0.55
-const SF_BZ: f32 = -3.8
-const SF_BTURN: f32 = -0.74
-const SF_BY: f32 = 10.40
-
-const SF_TX: f32 = -2.55
-const SF_TZ: f32 = -1.30
-const SF_TTURN: f32 = 1.30
-
-const SF_WX: f32 = -2.30
-const SF_WZ: f32 = -6.6
+const SF_BX: f32 = -1.2
+const SF_BZ: f32 = -3.2
+const SF_BTURN: f32 = -0.66
+const SF_BY: f32 = 10.30
+const SF_BSCALE: f32 = 1.4
+const SF_SILO_AT: V3 = V3 { x: 3.6, y: 10.30, z: -7.0 }
 
 fn sf_ground(x: f32, z: f32) -> f32 {
-    let d = max(-z - 0.4, 0.0)
-    let field = 0.06 * sat(d / 1.6) + 1.20 * sat((d - 1.5) / 5.4)
-    let yard = (SF_BY - SF_DECK) * step(0.9, 2.9, -z)
-    let w = step(-2.8, -1.0, x)
-    let ease_ = 0.55 + 0.45 * step(SF_DL, SF_DL + 1.6, x)
-    SF_DECK + mix(field * ease_, yard, w)
+    let d = max(-z - 0.6, 0.0)
+    let yard = (SF_BY - SF_DECK) * step(0.0, 1.2, d)
+    let rise = 0.55 * sat((d - 0.4) / 6.8) * step(-3.0, -4.2, x)
+    SF_DECK + yard + rise * (1.0 - 0.6 * step(6.8, 7.8, -x))
 }
 fn sf_on(x: f32, z: f32) -> V3 { v3(x, sf_ground(x, z), z) }
 fn sf_stand(x: f32, z: f32, turn: f32) -> Xf { stand_at(x, sf_ground(x, z), z, turn) }
 
-fn sf_rim(x: f32) -> f32 { SF_BACK + 0.3 + 0.2 * sin(x * 1.3) }
+fn Kit.sf_roof(mut k: Kit) {
+    k.use(SF_TURF, 0)
+    k.sheet(90, 44, { u, v => let x = mix(SF_DL + 0.1, SF_DR - 0.1, u); let z = mix(SF_LIP - 0.1, sf_rim(x) + 0.08, v); v3(x, sf_ground(x, z), z) })
+    k.sf_field()
+    k.sf_yard()
+    k.sf_edge()
+}
 
-fn Kit.sf_patch(mut k: Kit, x0: f32, x1: f32, z0: f32, z1: f32, skew: f32, lift_: f32) {
-    k.sheet(16, 16, { u, v =>
-        let z = mix(z1, z0, v)
-        let wob = 0.05 * sin(v * 11.0 + x0) * (u * 2.0 - 1.0)
-        let x = clamp_(mix(x0, x1, u) + skew * v + wob, SF_DL + 0.06, SF_DR - 0.06)
-        v3(x, sf_ground(x, z) + lift_, z)
-    })
+fn Kit.sf_yard(mut k: Kit) {
+    k.use(SF_PATH, 0)
+    k.sf_oval(-1.5, -2.2, 1.9, 1.3, 0.03)
+    k.sf_track([v2(-4.4, -1.6), v2(-3.1, -1.4), v2(-1.7, -2.1), v2(-0.8, -3.0)], 1.0)
+    k.sf_track([v2(-0.8, -1.6), v2(0.9, -1.15), v2(2.5, -1.4), v2(3.3, -2.7)], 0.75)
+    k.use(SF_PATH, 0)
+    k.sf_oval(3.3, -2.7, 0.55, 0.5, 0.032)
+
+    let c = sf_on(-0.35, -1.25)
+    k.sf_crate(c.x, c.y, c.z, 0.52, 0.27, 0.38, 0.2, false)
+    k.sf_crate(c.x + 0.02, c.y + 0.27, c.z, 0.48, 0.24, 0.35, 0.05, true)
+
+    let y = SF_BY
+    k.sf_bale(-3.0, y, -3.75, -0.66, 1.15)
+    k.sf_bale(-2.95, y + 0.41, -3.8, -0.55, 1.05)
+
+    k.sf_fence(4.5, -7.5, 6.3, -7.5, 0.8)
+    k.sf_fence(6.3, -7.5, 7.5, -6.3, 0.8)
+    k.sf_fence(7.5, -6.3, 7.5, -0.5, 0.8)
+    k.sf_fence(7.5, -0.5, 3.9, -0.5, 0.6)
+    k.sf_ewe(sf_on(6.6, -4.5), -1.1, 1.25, 0.0, 0.0, 0.3)
+    k.sf_ewe(sf_on(5.1, -5.8), 1.3, 1.2, 1.0, 0.0, 0.0)
+    let g = sf_on(4.75, -2.75)
+    k.sf_goat(g.x, g.y, g.z, -1.5, 1.25, IVORY, NUT)
+    let t = k.put(sf_stand(6.6, -6.4, -0.6))
+    k.sf_trough(1.1)
+    k.at = t
+}
+
+fn Kit.sf_edge(mut k: Kit) {
+    let n: u64 = 120
+    for i in 0..n {
+        let x = mix(SF_DL + 0.2, SF_DR - 0.2, (f(i) + k.dice.roll()) / f(n))
+        k.tuft(x, SF_DECK - 0.02, SF_LIP - 0.22, k.dice.span(0.12, 0.24), 5)
+    }
+    for i in 0..90 {
+        let x = k.dice.span(3.6, 7.6)
+        let z = k.dice.span(sf_rim(x) + 0.3, -0.2)
+        k.tuft(x, sf_ground(x, z), z, k.dice.span(0.12, 0.26), 5)
+    }
+    for i in 0..60 {
+        let x = k.dice.span(-3.2, 7.6)
+        let z = sf_rim(x) + k.dice.span(0.15, 0.4)
+        k.tuft(x, sf_ground(x, z), z, k.dice.span(0.16, 0.3), 5)
+    }
+    k.meadow(-7.6, -4.4, SF_DECK, -0.75, 0.0, 0.16, [WHITE, WHITE, BUTTER], 0.7)
+    k.meadow(1.6, 7.6, SF_DECK, -0.35, 0.05, 0.14, [WHITE, BUTTER], 0.5)
+    for q in [(SF_DL + 0.25, SF_DL + 1.5, 0.55f32), (-3.9, -3.3, 0.4), (2.0, 2.8, 0.45), (SF_DR - 1.3, SF_DR - 0.25, 0.6)] {
+        k.spill(q.0, q.1, SF_DECK + 0.05, SF_LIP + 0.17, q.2, 1.3, 0)
+        let m = umax(((q.1 - q.0) / 0.35).to_u64(), 1)
+        for i in 0..m {
+            let x = mix(q.0, q.1, (f(i) + 0.5) / f(m))
+            k.foliage(v3(x, SF_DECK + 0.04, SF_LIP + 0.02), v3(0.24, k.dice.span(0.10, 0.15), 0.16), SF_GREENS, 0.14)
+        }
+    }
+    for i in 0..7 {
+        let x = mix(SF_DL + 0.5, -6.7, f(i) / 6.0)
+        let z = sf_rim(x) + 0.4
+        let r = k.dice.span(0.25, 0.36)
+        k.foliage(v3(x, sf_ground(x, z) + r * 0.4, z), v3(r * 1.2, r * 0.8, r * 0.8), SF_GREENS, 0.18)
+    }
+}
+
+fn Stage.sf_roof_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    s.sf_who(grower(1), sf_on(-3.45, -2.3), -1.25, Doing { act: .Plant, dye: WHITE })
+    s.sf_who(grower(0), sf_on(-2.45, -2.45), 0.75, holding(.Stand, .Sack, 0))
+    s.sf_who(grower(5), sf_on(-1.4, -1.6), -1.15, holding(.Chat, .Crate, CLOVER))
+    s.sf_who(kid(4), sf_on(3.3, -3.0), 1.25, Doing { act: .Feed, dye: 0 })
 }
 
 fn Kit.sf_oval(mut k: Kit, cx: f32, cz: f32, rx: f32, rz: f32, lift_: f32) {
@@ -73,147 +133,4 @@ fn Kit.sf_track(mut k: Kit, pts: [V2], w: f32) {
         k.flat3(quad[0], quad[1], quad[3])
         k.flat3(quad[0], quad[3], quad[2])
     }
-}
-
-fn Kit.sf_roof(mut k: Kit) {
-    k.use(SF_TURF, 0)
-    k.sheet(60, 36, { u, v => let x = mix(SF_DL + 0.03, SF_NOTCH, u); let z = mix(SF_LIP - 0.02, sf_rim(x), v); v3(x, sf_ground(x, z), z) })
-    k.sheet(10, 28, { u, v => let x = mix(SF_NOTCH, SF_DR - 0.03, u); let z = mix(SF_NOTCH_Z + 0.02, sf_rim(x), v); v3(x, sf_ground(x, z), z) })
-    k.use(TURF_CUT, 0)
-    k.box(SF_DL + 0.03, SF_DECK - 0.27, SF_LIP - 0.3, SF_NOTCH, SF_DECK, SF_LIP - 0.02)
-    k.sheet(10, 1, { u, v => let x = mix(SF_NOTCH, SF_DR - 0.03, u); v3(x, mix(SF_DECK - 0.27, sf_ground(x, SF_NOTCH_Z + 0.02), v), SF_NOTCH_Z + 0.02) })
-    k.use(GRAVEL, 0)
-    k.box(SF_DL + 0.03, SF_DECK - 0.27, SF_LIP - 0.02, SF_NOTCH, SF_DECK - 0.20, SF_LIP - 0.01)
-    for i in 0..30 {
-        let x = mix(SF_DL + 0.2, SF_NOTCH - 0.3, (f(i) + k.dice.roll()) / 30.0)
-        let y = SF_DECK - 0.04
-        k.touch([v3(x, y, SF_LIP), v3(x + 0.03, y - 0.07, SF_LIP), v3(x + k.dice.sway(0.08), y - 0.14, SF_LIP)], 1.4, 16, 1, 0.8)
-        if i % 3 == 0 { k.use(ROCK, CONCRETE); k.ball(v3(x + 0.15, y - 0.08, SF_LIP - 0.02), v3(0.04, 0.03, 0.02), 8) }
-    }
-    k.sf_fields()
-    k.sf_yard()
-    k.sf_treeline()
-    k.sf_edge()
-}
-
-fn Kit.sf_veg(mut k: Kit, p: V3, s: f32, kind: u64) {
-    match kind % 6 {
-        0 => {
-            k.use(CANOPY, TILE_SAGE)
-            k.ball(p.add(v3(0.0, 0.09 * s, 0.0)), v3(0.11, 0.10, 0.11).mul(s), 10)
-            for i in 0..7 { let a = f(i) * 0.9 + p.x; k.use(BLADE, if i % 2 == 0 { JADE } else { FERN }); k.leaf(p.add(v3(0.0, 0.03, 0.0)), v3(cos(a), 0.55, sin(a)).norm(), v3(0.0, 1.0, 0.2).norm(), 0.2 * s, 0.17 * s) }
-        }
-        1 => {
-            k.use(CANOPY, LICHEN)
-            k.ball(p.add(v3(0.0, 0.07 * s, 0.0)), v3(0.10, 0.08, 0.10).mul(s), 8)
-            for i in 0..8 { let a = f(i) * 0.8 + p.z; k.use(BLADE, if i % 3 == 0 { SUNLEAF } else { CLOVER }); k.leaf(p, v3(cos(a), 0.8, sin(a)).norm(), v3(0.0, 1.0, 0.2).norm(), 0.18 * s, 0.14 * s) }
-        }
-        2 => {
-            for i in 0..8 {
-                let a = f(i) * 2.4 + p.x
-                let d = v3(cos(a) * 0.6, 1.0, sin(a) * 0.6).norm()
-                k.use(PETAL, CRIMSON)
-                k.rod(p, p.go(d, 0.12 * s), 0.012, 4)
-                k.use(BLADE, if i % 2 == 0 { FERN } else { PLUM })
-                k.leaf(p.go(d, 0.08 * s), d, v3(cos(a), 0.5, sin(a) + 0.5).norm(), 0.22 * s, 0.13 * s)
-            }
-        }
-        3 => {
-            for i in 0..7 { let a = f(i) * 2.4 + p.x * 3.0; k.use(BLADE, if i % 2 == 0 { CLOVER } else { FERN }); k.leaf(p, v3(cos(a) * 0.5, 1.0, sin(a) * 0.5).norm(), v3(0.0, 0.4, 1.0).norm(), 0.26 * s, 0.06 * s) }
-            k.use(PETAL, ORANGE)
-            k.ball(p.add(v3(0.0, 0.02, 0.03)), v3(0.035, 0.03, 0.035).mul(s), 6)
-        }
-        4 => {
-            k.foliage(p.add(v3(0.0, 0.13 * s, 0.0)), v3(0.17, 0.14, 0.15).mul(s), [LICHEN, CLOVER, FERN, SPRUCE], 0.12)
-            if k.dice.roll() < 0.5 { k.bloom(p.add(v3(0.03, 0.27 * s, 0.08)), v3(0.0, 0.8, 0.6).norm(), 0.07, IVORY, MARIGOLD, 5) }
-        }
-        _ => {
-            for i in 0..6 { let a = f(i) * 1.05 + p.x; k.use(BLADE, if i % 2 == 0 { FERN } else { CLOVER }); k.leaf(p.add(v3(0.0, 0.05, 0.0)), v3(cos(a), 0.35, sin(a)).norm(), v3(0.0, 1.0, 0.3).norm(), 0.26 * s, 0.22 * s) }
-            k.pumpkin(p.x + 0.08, p.y, p.z + 0.1, 0.11 * s, p.x, if k.dice.roll() < 0.7 { ORANGE } else { OCHRE })
-        }
-    }
-}
-
-fn Kit.sf_row(mut k: Kit, a: V2, b: V2, kind: u64, gap: f32, s: f32) {
-    let e = b.sub(a)
-    let l = e.len()
-    let dir = e.mul(1.0 / l)
-    let side = v2(-dir.y, dir.x)
-    let ph = a.x * 3.0 + a.y
-    k.use(SF_FURROW, 0)
-    k.sheet(4, 14, { u, v =>
-        let c = a.add(e.mul(v)).add(side.mul(0.04 * sin(v * 7.0 + ph)))
-        let q = c.add(side.mul((u - 0.5) * 0.40))
-        let end = min(min(v, 1.0 - v) * 12.0, 1.0)
-        v3(q.x, sf_ground(q.x, q.y) + 0.02 + 0.08 * sin(u * PI) * end, q.y)
-    })
-    let n = umax((l / gap).to_u64(), 1)
-    for i in 0..n {
-        let v = (f(i) + 0.5) / f(n)
-        let c = a.add(e.mul(v)).add(side.mul(0.04 * sin(v * 7.0 + ph) + k.dice.sway(0.03)))
-        let p = v3(c.x, sf_ground(c.x, c.y) + 0.07, c.y)
-        if kind >= 10 { k.crop(p.x, p.y, p.z, s * k.dice.span(0.85, 1.1), kind - 10) } else { k.sf_veg(p, s * k.dice.span(0.85, 1.15), kind) }
-    }
-}
-
-fn Kit.sf_wheat(mut k: Kit, x0: f32, x1: f32, z0: f32, z1: f32, tall: f32) {
-    k.use(SF_WHEAT, 0)
-    k.sheet(24, 10, { u, v =>
-        let x = mix(x0 + 0.1, x1 - 0.1, u)
-        let z = mix(z1 - 0.1, z0 + 0.1, v)
-        let edge = min(min(u, 1.0 - u) * 8.0, min(min(v, 1.0 - v) * 4.0, 1.0))
-        v3(x, sf_ground(x, z) + tall * 0.62 * sqrt(edge) * (1.0 + 0.15 * sin(x * 6.0 + z * 4.0)), z)
-    })
-    let n = ((x1 - x0) * (z1 - z0) * 110.0).to_u64()
-    for i in 0..n {
-        let x = k.dice.span(x0, x1)
-        let front = z1 + 0.12 * sin(x * 3.0)
-        let z = k.dice.span(z0, front)
-        let near = sat(1.0 - (front - z) / 0.5)
-        let g = sf_ground(x, z)
-        let rim = min(min(x - x0, x1 - x) * 4.0, 1.0)
-        let hgt = tall * k.dice.span(0.8, 1.15) * (0.6 + 0.4 * rim)
-        let base = v3(x, g + hgt * 0.55 * (1.0 - near) * rim, z)
-        let tip = v3(x + 0.08 + k.dice.sway(0.06), g + hgt, z + 0.02)
-        k.use(STRAW, if i % 3 == 0 { OCHRE } else if i % 3 == 1 { MUSTARD } else { KHAKI })
-        if near > 0.3 || rim < 1.0 { k.leaf(base, tip.sub(base).norm(), v3(0.0, 0.2, 1.0).norm(), tip.sub(base).len(), 0.035) }
-        else { k.faint_mark([base, tip], 1.4, 19, 0.9) }
-        k.use(STRAW, if i % 4 == 0 { OCHRE } else if i % 2 == 1 { MUSTARD } else { PINE })
-        let b = k.put(shift(tip.x, tip.y, tip.z).then(turn_z(-0.3 + k.dice.sway(0.25))))
-        k.ball(V3 {}, v3(0.026, 0.07, 0.026), 6)
-        k.at = b
-        if i % 23 == 0 { k.bloom(tip.add(v3(0.05, -0.08, 0.05)), v3(0.0, 0.5, 1.0).norm(), 0.09, COBALT, WISTERIA_DEEP, 8) }
-    }
-}
-
-fn Kit.sf_fields(mut k: Kit) {
-    k.sf_track([v2(-5.75, -1.55), v2(-3.5, -1.45), v2(-1.6, -1.15), v2(-0.6, -1.6), v2(-0.1, -2.6), v2(0.5, -3.6)], 1.0)
-    k.sf_track([v2(-0.8, -1.5), v2(0.8, -0.9), v2(2.6, -0.75), v2(4.2, -0.7)], 0.7)
-    k.use(SF_PATH, 0)
-    k.sf_oval(0.0, -2.9, 1.1, 0.9, 0.035)
-
-    k.use(SF_FURROW, 0)
-    k.sf_patch(SF_DL + 0.1, -2.75, -5.05, -2.25, 0.9, 0.015)
-    let kinds: [u64; 7] = [0, 1, 2, 4, 3, 1, 5]
-    for i in 0..7 {
-        let x = SF_DL + 0.32 + 0.43 * f(i)
-        let kind = kinds[i]
-        let gap: f32 = if kind == 5 { 0.55 } else if kind == 3 { 0.22 } else if kind == 4 { 0.4 } else { 0.34 }
-        k.sf_row(v2(x, -2.35), v2(x + 0.86, -4.95), kind, gap, 1.2)
-    }
-    k.sf_row(v2(-2.35, -2.6), v2(-1.55, -4.9), 12, 0.5, 0.85)
-
-    k.sf_wheat(SF_DL + 0.12, -3.25, -6.6, -5.45, 0.62)
-    for i in 0..10 {
-        let x = -3.05 + 0.2 * f(i) + k.dice.sway(0.06)
-        let z = -5.45 - 0.42 * f(i % 3) - k.dice.roll() * 0.2
-        if abs(x - SF_WX) < 0.25 && z < -6.2 { continue }
-        k.crop(x, sf_ground(x, z), z, k.dice.span(0.85, 1.1), 5)
-    }
-    let b = k.put(sf_stand(-4.3, -5.7, 0.25))
-    k.sf_scarecrow()
-    k.at = b
-
-    k.sf_row(v2(-5.6, -0.25), v2(-4.75, -0.3), 16, 0.34, 0.85)
-    k.sf_row(v2(-5.6, -0.75), v2(-4.95, -0.8), 0, 0.34, 1.0)
 }

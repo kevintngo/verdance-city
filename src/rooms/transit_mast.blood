@@ -1,0 +1,139 @@
+namespace town
+
+const TN_LIFT_X: f32 = 7.95
+const TN_LIFT_LO: f32 = 0.62
+const TN_LIFT_HI: f32 = 4.30
+const TN_HALT_X0: f32 = 3.3
+const TN_HALT_EDGE: f32 = -2.2
+const TN_HALT_BACK: f32 = -3.4
+const TN_HALT_STOP: f32 = 5.8
+
+fn tn_lift_x(y: f32) -> f32 { TN_LIFT_X - TN_RAKE * max(TN_MR_DECK - y, 0.0) }
+
+fn Kit.tn_mast(mut k: Kit, m: TnLooks) {
+    let zb = TN_MR_Z - TN_MR_HALF
+    let zf = TN_MR_Z + TN_MR_HALF
+    let levels: [f32; 5] = [TN_FOOT + 0.1, 2.6, 3.9, 5.2, TN_MR_DECK - 0.25]
+    for j in 0..4 {
+        let y0 = if j == 0 { TN_FOOT } else { levels[j] }
+        let y1 = levels[j + 1]
+        k.use(if j % 2 == 0 { m.glass } else { m.glass2 }, 0)
+        k.sheet(1, 6, { u, v => let y = mix(y0, y1, v); v3(mix(tn_stem_x(y), tn_spine_x(y), u), y, zb - 0.06) })
+    }
+    for j in 0..levels.len() {
+        let y = levels[j]
+        let a = tn_stem_x(y)
+        let b = tn_spine_x(y)
+        k.use(m.teal, 0)
+        if j < 4 { k.strut(v3(a, y, zb), v3(b, y, zb), 0.11, 0.10) }
+        if j > 0 {
+            k.strut(v3(a, y, zb), v3(a, y, zf), 0.10, 0.10)
+            k.strut(v3(b, y, zb), v3(b, y, zf), 0.10, 0.10)
+        }
+        if j + 1 < levels.len() {
+            let y2 = levels[j + 1]
+            k.use(STEEL, TN_TEAL)
+            if j == 0 {
+                k.strut(v3(tn_lift_x(y), y, zb), v3(tn_lift_x(y2), y2, zb), 0.05, 0.05)
+            } else if j % 2 == 0 { k.strut(v3(a, y, zb), v3(tn_spine_x(y2), y2, zb), 0.07, 0.07) } else { k.strut(v3(b, y, zb), v3(tn_stem_x(y2), y2, zb), 0.07, 0.07) }
+        }
+    }
+    k.use(STEEL, CHARCOAL)
+    for s in [-0.60f32, 0.60] { k.strut(v3(tn_lift_x(TN_FOOT) + s, TN_FOOT, TN_MR_Z - 0.12), v3(tn_lift_x(TN_MR_DECK - 0.1) + s, TN_MR_DECK - 0.1, TN_MR_Z - 0.12), 0.06, 0.07) }
+    for s in [-0.1f32, 0.1] { k.mark([v3(tn_lift_x(TN_FOOT) + s, TN_FOOT, TN_MR_Z - 0.3), v3(tn_lift_x(TN_MR_DECK - 0.2) + s, TN_MR_DECK - 0.2, TN_MR_Z - 0.3)], 1.3, 0) }
+    for z in [zb, zf] {
+        for x in [tn_stem_x(TN_FOOT), tn_spine_x(TN_FOOT)] {
+            k.use(m.stone, 0)
+            k.taper(x, TN_FOOT, z, 0.86, 0.58, 0.30, 0.70, 0.44)
+            k.use(STEEL, CHARCOAL)
+            k.block(x, TN_FOOT + 0.30, z, 0.66, 0.06, 0.40)
+        }
+    }
+}
+
+fn tn_halt_plan(g: f32) -> Vec<V2> {
+    let e = TN_HALT_STOP
+    let pts: [V2; 15] = [v2(TN_HALT_X0 + 0.8, TN_HALT_BACK), v2(5.8, TN_HALT_BACK - 0.05), v2(8.3, TN_HALT_BACK + 0.05), v2(9.2, TN_HALT_BACK + 0.6), v2(9.5, -1.7), v2(9.45, -0.6), v2(9.0, 0.05), v2(7.9, 0.28), v2(6.9, 0.15), v2(e + 0.45, -0.35), v2(e + 0.08, -1.1), v2(e - 0.05, TN_HALT_EDGE + 0.35), v2(e - 0.55, TN_HALT_EDGE + 0.02), v2(4.3, TN_HALT_EDGE), v2(TN_HALT_X0 + 0.1, TN_HALT_EDGE - 0.05)]
+    tn_loop(pts, g)
+}
+
+fn tn_brace(t: f32) -> V3 {
+    let y = TN_MR_DECK
+    let z = TN_HALT_BACK + 0.62
+    tn_bez(v3(tn_stem_x(y - 3.8), y - 3.8, TN_MR_Z - TN_MR_HALF), v3(tn_stem_x(y - 1.4) + 0.1, y - 1.4, z + 0.25), v3(6.0, y - 0.62, z), v3(TN_HALT_X0 + 0.4, y - 0.36, z), t)
+}
+
+fn Kit.tn_corbel(mut k: Kit, s: V3, e: V3, w: f32) {
+    let o = v3(e.x - s.x, 0.0, e.z - s.z).norm()
+    let h = e.y - s.y
+    let l = v2(e.x - s.x, e.z - s.z).len()
+    k.tn_beam(tn_arc(s, s.add(v3(0.0, h * 0.6, 0.0)), e.go(o, -l * 0.55).add(v3(0.0, -0.08, 0.0)), e, 14), w, w * 0.4, w * 0.7, w * 0.5, v3(-o.z, 0.0, o.x))
+}
+
+fn Kit.tn_halt(mut k: Kit, m: TnLooks) {
+    let y = TN_MR_DECK
+    k.use(m.lam2, 0)
+    k.solid(tn_halt_plan(-0.14), y - 0.36, y - 0.24)
+    k.use(m.lam, 0)
+    k.solid(tn_halt_plan(0.0), y - 0.26, y - 0.05)
+    k.use(m.floor, 0)
+    k.solid(tn_halt_plan(-0.04), y - 0.06, y)
+    k.use(m.cream, 0)
+    let rim = tn_run_of(tn_halt_plan(0.012), 0, 76, y)
+    k.tn_skirt2(rim, y - 0.17, y - 0.12)
+    k.use(m.teal, 0)
+    k.box(TN_HALT_X0 + 0.35, y, TN_HALT_EDGE - 0.20, TN_HALT_STOP - 0.5, y + 0.008, TN_HALT_EDGE - 0.10)
+
+    k.use(m.lam2, 0)
+    k.tn_beam([tn_brace(f(i) / 28.0) for i in 0..29], 0.40, 0.12, 0.26, 0.16, v3(0.0, 0.0, 1.0))
+    let zf = TN_MR_Z + TN_MR_HALF
+    k.tn_corbel(v3(tn_stem_x(y - 2.2), y - 2.2, zf), v3(6.6, y - 0.32, -0.15), 0.28)
+    k.use(m.lam, 0)
+    k.tn_corbel(v3(tn_spine_x(y - 2.2), y - 2.2, zf), v3(8.8, y - 0.32, -0.15), 0.28)
+    k.use(m.teal, 0)
+    let prev = tn_brace(0.32)
+    for i in 0..5 {
+        let q = tn_brace(0.32 + 0.12 * f(i + 1))
+        let up = v3(prev.x, y - 0.3, prev.z)
+        k.strut(prev, up, 0.07, 0.07)
+        k.strut(q, up, 0.06, 0.06)
+        prev = q
+    }
+    k.tn_screen(m)
+    let plan = tn_halt_plan(-0.07)
+    k.tn_rail(tn_run_of(plan, 71, 60, y), 0.70)
+}
+
+fn Kit.tn_screen(mut k: Kit, m: TnLooks) {
+    let y = TN_MR_DECK
+    let zb = TN_MR_Z - TN_MR_HALF - 0.08
+    let pane: Vec<V2> = [v2(TN_STEM_X, y), v2(TN_SPINE, y), v2(TN_SPINE, TN_SHOULDER)]
+    for i in 0..13 { pane.push(tn_portal(1.0 - f(i) / 12.0)) }
+    pane.push(tn_fillet(0.15))
+    pane.push(tn_fillet(0.0))
+    k.use(m.glass, 0)
+    k.tn_shape(pane, zb)
+    k.use(m.tile2, 0)
+    k.box(TN_STEM_X, y, zb - 0.02, TN_SPINE, y + 0.55, zb + 0.04)
+    k.use(m.cream, 0)
+    k.box(TN_STEM_X, y + 0.55, zb - 0.03, TN_SPINE, y + 0.61, zb + 0.06)
+    k.tn_glints(TN_STEM_X + 0.3, y + 1.05, zb + 0.03, 0.35)
+}
+
+fn Kit.tn_cage(mut k: Kit) {
+    let a: f32 = 0.52
+    let d: f32 = 0.38
+    k.use(ENAMEL, TN_RED)
+    k.box(-a, -0.12, -d, a, 0.0, d)
+    k.prism([v2(-a - 0.02, 1.70), v2(a + 0.02, 1.70), v2(a + 0.02, 1.80), v2(a - 0.14, 1.90), v2(-a + 0.14, 1.90), v2(-a - 0.02, 1.80)], -d, d)
+    k.use(SLATS, CELADON)
+    k.box(-a, 0.0, -d, a, 1.70, -d + 0.03)
+    k.use(STEEL, TN_TEAL)
+    for s in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] { k.rod(v3(s * a, 0.0, q * d), v3(s * a, 1.70, q * d), 0.022, 6) } }
+    k.use(ENAMEL, TN_TEAL)
+    k.box(-a, 0.0, d - 0.02, a, 0.45, d + 0.01)
+    k.use(ENAMEL, TN_CREAM)
+    k.tn_rect(-a, 0.32, a, 0.38, d + 0.015)
+    k.use(STEEL, CHARCOAL)
+    k.box(-0.14, 1.90, -0.08, 0.14, 1.98, 0.08)
+}

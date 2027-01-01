@@ -65,8 +65,8 @@ fn Take.seen(s: Take, u: f32) -> V3 {
     let e = mix(q, q * q * (3.0 - 2.0 * q), s.ease)
     let w = s.a.z * std.f32.exp(std.f32.ln(s.b.z / s.a.z) * e)
     let along = if abs(s.b.z - s.a.z) > 0.01 { (w - s.a.z) / (s.b.z - s.a.z) } else { e }
-    let mid = if s.name == "town" { 0.0 } else { stands(s.name) }
-    v3((mid + mix(s.a.x, s.b.x, along)) * DOTS, -mix(s.a.y, s.b.y, along) * DOTS, w * DOTS)
+    let o = origin_of(s.name)
+    v3((o.x + mix(s.a.x, s.b.x, along)) * DOTS, -(o.y + mix(s.a.y, s.b.y, along)) * DOTS, w * DOTS)
 }
 
 fn film_box(c: V3) -> [f32; 4] {
@@ -87,22 +87,23 @@ fn Film.prepare(mut t: Film, k: u64) needs { std.sys.Fs, std.tasks.Tasks } fails
     let box_ = s.reach()
     let other = if k + 1 < t.takes.len() { film_union(box_, t.takes[k + 1].reach()) } else { box_ }
     if k > 0 && t.lead(k) > 0 { other = film_union(other, t.takes[k - 1].reach()) }
-    t.leaves.need(other[0], other[2])?
+    t.leaves.need(other)?
     let tight = min(s.a.z, s.b.z) * DOTS
     let loose = max(s.a.z, s.b.z) * DOTS
     let zoom = f(FILM_W) / tight * if s.grow > 0.0 { 1.0 } else { clamp_(2.2 * tight / loose, 1.2, 1.5) }
     let pad = FILM_EDGE / zoom
     let plate = View { x: box_[0] - pad, y: box_[1] - pad, w: ((box_[2] - box_[0]) * zoom + 2.0 * FILM_EDGE).to_u64() + 1, h: ((box_[3] - box_[1]) * zoom + 2.0 * FILM_EDGE).to_u64() + 1, zoom }
     t.reels[r] = Reel { shot: k, plate }
-    t.settle(1.0, 1.0, 1.0)
+    t.settle(k, 1.0, 1.0, 1.0)
     if s.grow <= 0.0 { t.reels[r].sheets = [t.leaves.sheet(plate, b.to_u32()) for b in 0..3] }
 }
 
-fn Film.settle(mut t: Film, inked: f32, grown: f32, peopled: f32) {
+fn Film.settle(mut t: Film, k: u64, inked: f32, grown: f32, peopled: f32) {
     for i in 0..t.leaves.list.len() {
-        t.leaves.list[i].inked = inked
-        t.leaves.list[i].grown = grown
-        t.leaves.list[i].peopled = peopled
+        let on: f32 = if t.takes[k].name != "town" && t.leaves.list[i].name != t.takes[k].name { 0.0 } else { 1.0 }
+        t.leaves.list[i].inked = inked * on
+        t.leaves.list[i].grown = grown * on
+        t.leaves.list[i].peopled = peopled * on
     }
 }
 
@@ -125,10 +126,10 @@ fn Film.lay(mut t: Film, k: u64, tick: u64) needs { std.tasks.Tasks } {
         let g = sat(secs / s.grow)
         let inked = if g < 0.45 { mix(0.20, 0.50, g / 0.45) } else { mix(0.50, 1.0, (g - 0.45) / 0.55) }
         let grown = if g < 0.28 { 0.0 } else { mix(0.42, 0.96, power(sat((g - 0.28) / 0.72), 1.3)) }
-        t.settle(inked, grown, sat((secs - s.grow * 0.80) / 2.0))
+        t.settle(k, inked, grown, sat((secs - s.grow * 0.80) / 2.0))
         if g < 1.0 { laid = t.leaves.sheet(part, own.to_u32()) }
         else if t.reels[r].sheets.len() == 0 { t.reels[r].sheets = [t.leaves.sheet(plate, b.to_u32()) for b in 0..3] }
-    } else { t.settle(1.0, 1.0, 1.0) }
+    } else { t.settle(k, 1.0, 1.0, 1.0) }
     if t.reels[r].sheets.len() > 0 { film_crop(t.reels[r].sheets[own], plate.w, x0, y0, w, mut laid) }
     let near = f(FILM_W) / s.seen(0.5).z
     t.leaves.people(mut laid, part, near, s.from + tick)
@@ -216,7 +217,7 @@ fn Film.expose(t: Film, k: u64, i: u64) -> Vec<u8> needs { std.tasks.Tasks } {
         let vy = (f(y) / f(FILM_H) - 0.5) * 1.1
         for x in 0..FILM_W {
             let vx = f(x) / f(FILM_W) - 0.5
-            let fall = 1.0 - 0.10 * step(0.25, 0.75, sqrt(vx * vx + vy * vy))
+            let fall = 1.0 - 0.05 * step(0.25, 0.75, sqrt(vx * vx + vy * vy))
             let a = grade[dark[(sat(acc[x * 3]) * 8191.0).to_u64()].to_u64()]
             let b = grade[dark[(sat(acc[x * 3 + 1]) * 8191.0).to_u64()].to_u64()]
             let d = grade[dark[(sat(acc[x * 3 + 2]) * 8191.0).to_u64()].to_u64()]

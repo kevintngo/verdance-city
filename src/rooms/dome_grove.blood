@@ -1,0 +1,168 @@
+namespace town
+
+const DM_PICK_TURN: f32 = -1.0
+const DM_POLE_TURN: f32 = 1.15
+
+fn dm_wade(i: u64, x: f32, back: f32) -> V3 { v3(x, dm_shelf_y(i) - 0.08, dm_shelf_z(i, x) - back) }
+
+fn dm_planter_at() -> V3 { dm_wade(0, 1.01, 0.95) }
+
+fn dm_reaper_at() -> V3 { dm_wade(1, 3.47, 0.45) }
+
+fn dm_wader_at() -> V3 { dm_wade(2, 0.34, 0.5) }
+
+fn dm_wading() -> [V3; 3] { [dm_planter_at(), dm_reaper_at(), dm_wader_at()] }
+
+const DM_PICKER: V3 = V3 { x: -4.03, y: 1.65, z: -4.25 }
+const DM_POLER: V3 = V3 { x: -0.62, y: 1.65, z: -5.25 }
+const DM_CARRIER: V3 = V3 { x: -3.08, y: 1.65, z: -4.55 }
+
+fn dm_pole_role() -> DmRole { DmRole { kind: DM_POLE, at: DM_POLER, turn: DM_POLE_TURN, high: 0.7, far: 2.2, dye: DM_SACK } }
+
+fn dm_low_bough() -> V3 { dm_ahead(DM_PICKER, DM_PICK_TURN, 0.34, -0.14).add(v3(0.0, 1.80, 0.0)) }
+
+fn dm_pole_bough() -> V3 { let r = dm_pole_role(); let tip = dm_pole_tip(r); dm_ahead(r.at, r.turn, tip.z + 0.08, tip.x).add(v3(0.0, tip.y + 0.50, -0.05)) }
+
+fn dm_spills() -> [(u64, f32); 4] { [(4, 2.8), (3, 2.24), (2, 1.68), (1, -0.56)] }
+
+fn dm_unsown(p: V3) -> bool {
+    let pl = dm_planter_at()
+    if abs(p.y - pl.y) < 0.2 && p.x > pl.x - 0.3 && p.x < pl.x + 1.2 && p.z > pl.z - 0.5 { return true }
+    let re = dm_reaper_at()
+    if abs(p.y - re.y) < 0.2 && p.x > re.x - 1.0 && p.x < re.x + 0.3 { return true }
+    let wa = dm_wader_at()
+    if abs(p.y - wa.y) < 0.2 && p.x > wa.x - 0.3 && p.x < wa.x + 0.9 { return true }
+    for s in dm_spills() { if abs(p.x - s.1) < 0.38 && abs(p.y - dm_shelf_y(s.0) + 0.17) < 0.3 { return true } }
+    false
+}
+
+fn dm_spill_line(i: u64, x: f32) -> (V3, V3, f32) {
+    let z = dm_shelf_z(i, x)
+    let t = v2(0.2, dm_shelf_z(i, x + 0.1) - dm_shelf_z(i, x - 0.1)).norm()
+    (v3(x, dm_shelf_y(i), z), v3(-t.y, 0.0, t.x), dm_shelf_y(i) - dm_shelf_y(i - 1))
+}
+
+fn dm_spill_pt(q: (V3, V3, f32), u: f32, v: f32) -> V3 {
+    let o = q.1
+    let side = v3(-o.z, 0.0, o.x)
+    q.0.go(side, u * mix(0.20, 0.28, v)).go(o, 0.03 + 0.32 * sqrt(v)).add(v3(0.0, 0.03 - (q.2 + 0.03) * (0.4 * v + 0.6 * v * v), 0.0))
+}
+
+fn Kit.dm_spill(mut k: Kit, q: (V3, V3, f32), m: DmLooks) {
+    let e = q.0
+    let o = q.1
+    let side = v3(-o.z, 0.0, o.x)
+    k.use(m.coping, 0)
+    for s in [-1.0f32, 1.0] { k.strut(e.go(side, s * 0.26).go(o, -0.12).add(v3(0.0, 0.04, 0.0)), e.go(side, s * 0.26).go(o, 0.16).add(v3(0.0, 0.04, 0.0)), 0.12, 0.08) }
+    k.use(CASCADE, 0)
+    k.sheet(4, 8, { u, v => dm_spill_pt(q, u * 2.0 - 1.0, v) })
+    k.use(FOAM, 0)
+    for c in [-0.5f32, 0.1, 0.6] { k.sheet(1, 8, { u, v => dm_spill_pt(q, c + (u - 0.5) * 0.3, v).go(o, 0.012) }) }
+    let foot = dm_spill_pt(q, 0.0, 1.0)
+    for j in 0..8 { k.ball(foot.go(side, (f(j) - 3.5) * 0.07).go(o, 0.04 * f(j % 2)), v3(0.07, 0.04, 0.06), 6) }
+}
+
+fn Kit.dm_interior(mut k: Kit, m: DmLooks) {
+    k.dm_paddies(m)
+    k.dm_sheen(m)
+    for s in dm_spills() { k.dm_spill(dm_spill_line(s.0, s.1), m) }
+    let from = k.tris.len()
+    let dots = k.dots.len()
+    k.dm_crag(m)
+    k.dm_margins(m)
+    k.dm_great_mango(m)
+    k.dm_contain(from, dots)
+}
+
+fn Kit.dm_contain(mut k: Kit, from: u64, dots: u64) {
+    let s = dm_main()
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if dm_inside(s, t.a) && dm_inside(s, t.b) && dm_inside(s, t.c) { continue }
+        k.tris[i] = Tri { a: dm_tuck(s, t.a), b: dm_tuck(s, t.b), c: dm_tuck(s, t.c), ..t }
+    }
+    for i in dots..k.dots.len() { if !dm_inside(s, k.dots[i]) { k.dots[i] = dm_tuck(s, k.dots[i]) } }
+}
+
+fn dm_inside(s: DmShell, p: V3) -> bool { p.z < -0.03 && (p.y < DM_FLOOR + 0.3 || s.holds(p, 0.08)) }
+
+fn dm_tuck(s: DmShell, p: V3) -> V3 {
+    let q = v3(p.x, p.y, min(p.z, -0.03))
+    if q.y < DM_FLOOR + 0.3 { return q }
+    s.keep(q, 0.08)
+}
+
+fn Kit.dm_taro_leaf(mut k: Kit, hub: V3, way: V3, long: f32, dye: u32, vein: u32) {
+    let y = way.norm()
+    let z = dm_sq(v3(y.x * 0.4, 0.75, 1.0), y)
+    let q = PaddleLeaf { long, wide: long * 0.40, sink: 0.10, fold: 0.12, heart: 1.0, dye, seed: 3 }
+    let root = hub.go(y, -long * 0.28)
+    for sd in [1.0f32, -1.0] {
+        k.skin(4, 10, { _, _ => (FROND, dye) }, { u, v => v2(u, v) }, { u, v => q.at(root, y, z, v, sd * u, 0.0) })
+    }
+    k.use(FROND, vein)
+    k.tube([q.at(root, y, z, f(i) / 6.0 * 0.9, 0.0, 0.0).go(z, 0.012) for i in 0..7], [0.012, 0.004], 4)
+    for i in 1..4 { for sd in [1.0f32, -1.0] {
+        let t = 0.2 + 0.17 * f(i)
+        k.faint_mark([q.at(root, y, z, t, 0.0, 0.0).go(z, 0.012), q.at(root, y, z, t + 0.1, sd * 0.8, 0.0).go(z, 0.012)], 1.1, 18, 0.5)
+    } }
+}
+
+fn Kit.dm_taro(mut k: Kit, foot: V3, s: f32, leaves: u64, dark: bool, seed: u32) {
+    let d = dice(seed)
+    for i in 0..leaves {
+        let q = if leaves > 1 { f(i) / f(leaves - 1) * 2.0 - 1.0 } else { 0.0 }
+        let a = q * 1.3 + d.sway(0.2)
+        let h = s * mix(1.05, 0.6, abs(q)) * d.span(0.9, 1.1)
+        let hub = foot.add(v3(sin(a) * s * 0.5, h, d.span(-0.15, 0.25) * s))
+        k.use(LEAF_STALK, if dark { DM_TARO3 } else { DM_GRASS2 })
+        k.tube(curve([foot.add(v3(q * 0.04, -0.05, 0.0)), foot.lerp(hub, 0.6).add(v3(-q * 0.05, 0.08 * s, 0.0)), hub], 4), [0.026 * s + 0.006, 0.016 * s + 0.004], 5)
+        let way = v3(sin(a) * 0.9 + 0.01, -0.75 + 0.3 * (1.0 - abs(q)), 0.35)
+        k.dm_taro_leaf(hub, way, s * d.span(0.55, 0.68), if dark { [DM_TARO3, DM_LEAF4, DM_TARO2][i % 3] } else { [DM_TARO, DM_TARO2, DM_LEAF2, DM_TARO][i % 4] }, if dark { DM_TARO } else { DM_RICE2 })
+    }
+}
+
+fn Kit.dm_margins(mut k: Kit, m: DmLooks) {
+    let t = dm_tables()
+    let d = dice(515)
+    for i in 1..DM_SHELVES {
+        let sp = dm_shelf_span(t, i)
+        for sd in [-1.0f32, 1.0] {
+            let x = if sd < 0.0 { sp.x + 0.35 } else { sp.y - 0.35 }
+            let z = dm_tz(t[i], x) + 0.15
+            let y = dm_shelf_y(i - 1)
+            if i < DM_TOPSHELF && z < dm_tz(t[DM_TOPSHELF], x) + 0.2 { continue }
+            k.dm_boulder(v3(x, y + 0.12, z), v3(0.42, 0.32, 0.36), m, 0.8, d.seed())
+            if (i == 2 && sd > 0.0) || (i == 3 && sd < 0.0) { k.dm_taro(v3(x - sd * 0.35, y, z + 0.2), 0.8, 6, i % 2 == 0, d.seed()) }
+            else { k.dm_lemongrass(v3(x - sd * 0.3, y, z + 0.25), 0.7, d.seed()) }
+        }
+    }
+    for q in [(-4.2f32, -5.2f32, 0.55f32), (-3.4, -6.2, 0.7), (-1.0, -6.6, 0.75), (0.3, -6.3, 0.6), (-4.6, -4.6, 0.4)] {
+        k.foliage(v3(q.0 * DM_WIDE, dm_rise(q.0 * DM_WIDE, q.1) + q.2 * 0.4, q.1), v3(q.2 * 1.3, q.2 * 0.8, q.2), DM_SHADE, 0.2)
+    }
+    k.dm_crate(v3(-1.34, DM_BANK, -4.75), 0.40, 0.3, 0, 0)
+    k.dm_hamper(v3(-3.25, DM_BANK, -3.95), 0.17, 0.26, 0)
+    let re = dm_reaper_at()
+    for i in 0..2 { k.dm_sheaf(v3(re.x - 0.55 - 0.25 * f(i), re.y + 0.06, re.z + 0.05 - 0.2 * f(i)), 1.5, true) }
+    let pl = dm_planter_at()
+    for q in [v3(0.45, 0.0, 0.12), v3(0.75, 0.0, -0.10)] { k.dm_sheaf(v3(pl.x + q.x, DM_POND, pl.z + q.z), 1.1, false) }
+}
+
+fn Kit.dm_sheen(mut k: Kit, m: DmLooks) {
+    let t = dm_tables()
+    let d = dice(909)
+    k.look = m.wash
+    for i in 0..70 {
+        let s = i % 3
+        let x = d.span(-5.8, 5.8)
+        let z0 = dm_tz(t[s], x)
+        let z1 = dm_next_z(t, s, x)
+        if z0 - z1 < 0.6 { continue }
+        let z = mix(z0 - 0.12, z1 + 0.3, d.roll() * 0.5)
+        if !dm_inside_plan(v2(x, z), dm_shelf_y(s), 0.5) { continue }
+        k.dye = dm_tone(DM_R_PADDY, d.span(0.85, 1.0))
+        k.dm_dab(v3(x, dm_shelf_y(s) + 0.004, z), d.span(0.12, 0.35), d.span(0.015, 0.03))
+        if i % 9 == 0 { k.glint(v3(x, dm_shelf_y(s) + 0.02, z), 0.18, 2.0, 1) }
+    }
+    k.dye = 0
+}

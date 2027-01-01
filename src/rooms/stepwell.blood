@@ -1,0 +1,92 @@
+namespace town
+
+const SW_TIERS: u64 = 5
+const SW_RISE: f32 = 1.36
+const SW_RIM: f32 = 0.0
+const SW_QUAY: f32 = SW_RIM - SW_RISE * 5.0
+const SW_WELL: f32 = SW_QUAY - 0.14
+const SW_INSET: f32 = 1.18
+const SW_FLIGHT: f32 = 0.32
+const SW_GRAND: f32 = 0.55
+const SW_WELL_Z: f32 = -4.4
+const SW_LEDGE: f32 = SW_WELL_Z + 1.35
+const SW_POOLW: f32 = 2.20
+const SW_SHELL: f32 = 0.28
+const SW_SINK: f32 = 1.0
+const SW_EYE: V3 = V3 { x: 0.0, y: 4.4, z: 24.0 }
+
+fn sw_tier_y(i: u64) -> f32 { SW_QUAY + SW_RISE * f(i) }
+fn sw_tier_w(i: u64) -> f32 { SW_POOLW + SW_INSET * f(umin(i, SW_TIERS - 1)) }
+fn sw_tier_run(i: u64) -> f32 { [1.35f32, 0.80, 1.20, 0.80, 0.80][i] }
+fn sw_tier_z(i: u64) -> f32 {
+    let z = SW_WELL_Z
+    for j in 1..i + 1 { z -= sw_tier_run(j) }
+    z
+}
+const SW_SPLAY: f32 = 0.10
+const SW_STAIR_D: f32 = 1.9
+fn sw_wall_x(i: u64, z: f32) -> f32 { sw_tier_w(i) - SW_SPLAY * z }
+fn sw_back_w(i: u64) -> f32 { sw_wall_x(i, sw_tier_z(i)) }
+fn sw_rim_w() -> f32 { sw_tier_w(SW_TIERS - 1) }
+fn sw_rim_z() -> f32 { sw_tier_z(SW_TIERS - 1) }
+fn sw_landing(i: u64, x: f32) -> V3 { v3(x, sw_tier_y(i), sw_tier_z(i) + SW_GRAND + (sw_tier_run(i) - SW_GRAND) * 0.5) }
+fn sw_scale_at(z: f32) -> f32 { SW_EYE.z / (SW_EYE.z - z) }
+
+fn sw_well_edge() -> Vec<V2> {
+    let out: Vec<V2> = []
+    let w = sw_rim_w()
+    let bed = SW_WELL - SW_SINK
+    let right: Vec<V2> = [v2(0.0, bed - 1.30), v2(1.3, bed - 1.20), v2(2.6, bed - 0.80), v2(3.45, SW_WELL - 0.70)]
+    for i in 0..SW_TIERS {
+        let wob = 0.22 * sin(f(i) * 2.3 + 0.4)
+        right.push(v2(sw_tier_w(i) + 1.40 + wob, sw_tier_y(i) - 0.35 + 0.1 * cos(f(i) * 1.7)))
+    }
+    right.push(v2(w + 1.6, -1.0))
+    right.push(v2(w + 3.1, -0.66))
+    right.push(v2(w + 4.4, -0.30))
+    right.push(v2(w + 4.0, 0.32))
+    right.push(v2(w + 2.2, 0.95))
+    right.push(v2(w * 0.95, 1.75))
+    right.push(v2(w * 0.6, 2.15))
+    right.push(v2(w * 0.25, 2.05))
+    right.push(v2(0.0, 2.2))
+    for q in right { out.push(q) }
+    for i in 1..right.len() - 1 {
+        let q = right[right.len() - 1 - i]
+        let wob = 0.25 * sin(f(i) * 1.9 + 2.0)
+        out.push(v2(-q.x - wob, q.y + 0.08 * cos(f(i) * 2.9)))
+    }
+    eased(out, 2)
+}
+
+pub fn stepwell() -> Room {
+    let k = city_kit("stepwell", 207)
+    k.sw_stuff()
+    k.sw_well_earth()
+    k.sw_well_tiers()
+    k.sw_well_cut()
+    k.sw_well_pool()
+    k.sw_well_rim()
+    k.sw_well_props()
+    let fronts: Vec<Front> = [Front { x0: -30.0, y0: -20.0, x1: 30.0, y1: 20.0, eye: SW_EYE, mood: v3(0.78, 0.82, 0.92), half: 6.0, open: true }]
+    let room = city_room(k, "stepwell", 6.0, fronts)
+    room.day.sun = v3(-0.40, 0.60, 0.80).norm()
+    room.moves = sw_well_moves()
+    let v = vignette(sw_well_edge(), v2(0.0, -4.4), v2(7.0, 6.2))
+    v.open = true
+    v.melt = 1.05
+    v.ragged = 1.2
+    v.hush = 0.3
+    v.seed = 7
+    room.shaped(v)
+    room.bound(-11.4, -9.6, 11.4, 3.3)
+    room.graded(v3(1.06, 1.0, 0.95), 1.04, 1.0)
+    room
+}
+
+pub fn stepwell_part(mut k: Kit, i: u64, t: f32, stage: Stage) needs { std.tasks.Tasks } { k.sw_well_part(i, t, stage) }
+pub fn stepwell_folk() -> Stage needs { std.tasks.Tasks } { let s = Stage.new(207); s.sw_well_folk(); s }
+pub fn stepwell_cover(p: V3) -> f32 {
+    if abs(p.x) < sw_wall_x(0, p.z) && p.z > SW_LEDGE && p.y < SW_WELL + 0.06 { return 0.0 }
+    1.0
+}

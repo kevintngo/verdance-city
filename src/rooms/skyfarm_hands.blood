@@ -1,6 +1,9 @@
 namespace town
 
-const SF_TURNER: V3 = V3 { x: 0.25, y: 4.40, z: -2.55 }
+const SF_CREW: u32 = 20
+const SF_TURNER: V3 = V3 { x: 0.05, y: 4.40, z: -2.55 }
+const SF_MALTSTER: (f32, f32, f32, f32) = (-1.50, 3.36, -1.12, 1.30)
+const SF_GRADER: (f32, f32, f32, f32) = (1.95, 3.36, -1.25, 0.0)
 
 fn sf_turner_x(t: f32) -> f32 { SF_TURNER.x + 0.42 * sin(t * TAU) }
 
@@ -83,31 +86,29 @@ fn Kit.sf_pour(mut k: Kit, t: f32) {
         u = u - std.f32.floor(u)
         k.sf_kernel(SF_CHUTE_TOP.lerp(SF_CHUTE_END, u).add(v3(0.0, 0.06, sway(hash(i.to_u32() + 40)) * 0.06)), i, 1.2)
     }
-    let o = SF_BAG_AT
-    for i in 0..18 {
-        let u = t * 3.0 + f(i) / 18.0
-        u = u - std.f32.floor(u)
-        k.use(PETAL, if i % 2 == 0 { SIENNA } else { OCHRE })
-        k.ball(v3(o.x + sway(hash(i.to_u32() * 3 + 1)) * 0.04, o.y + mix(0.84, 0.64, u * u), o.z + sway(hash(i.to_u32() * 3 + 2)) * 0.04), v3(0.02, 0.016, 0.016), 5)
-    }
 }
 
-const SF_HANDS: u64 = 6
-const SF_MALTSTER: (f32, f32, f32, f32) = (-1.30, 3.36, -1.12, 1.30)
-const SF_BAGMAN: (f32, f32, f32, f32) = (1.56, 3.36, -1.43, 1.30)
-const SF_GRADER: (f32, f32, f32, f32) = (-2.85, 3.36, -1.30, 0.0)
+fn sf_grasp(b: Body, p0: Pose, side: u64, at: V3) -> Pose {
+    let p = p0
+    for i in 0..3 {
+        let d = at.sub(grip_at(stand_up(b, p), side))
+        if side == 0 { p = Pose { left: Arm2 { to: p.left.to.add(d), ..p.left }, ..p } } else { p = Pose { right: Arm2 { to: p.right.to.add(d), ..p.right }, ..p } }
+    }
+    p
+}
+
+fn sf_hold(to: V3, along: V3, palm: V3, grip: u32) -> Arm2 { reach(to, v3(0.8, -0.7, -0.3), along, palm, grip) }
 
 fn sf_hand(i: u64) -> (Body, Wear) {
     match i {
-        0 => (Body { tall: 1.52, girth: 1.12 }, Wear { garb: .Shirt, under: WHITE, vest: BARNRED, legs: DENIM, boots: true, shoes: CHARCOAL, arms: 1, belt: UMBER, band: BARNRED, hat: .Cap, hat_dye: COBALT, skin: BRONZE, hair: RAVEN, style: .Short, beard: .Chin })
-        1 => (Body { woman: true, tall: 1.46 }, Wear { garb: .Shirt, under: CERULEAN, legs: CHARCOAL, apron: OATMEAL, long: 3.0, boots: true, shoes: UMBER, arms: 1, band: CERULEAN, hat: .Kerchief, hat_dye: VERMILION, skin: FAIR, hair: CHESTNUT, style: .Bun, gloves: KHAKI })
+        0 => (Body { tall: 1.52, girth: 1.12 }, Wear { garb: .Shirt, under: WHITE, vest: BARNRED, legs: DENIM, boots: true, shoes: CHARCOAL, arms: 1, belt: UMBER, band: BARNRED, hat: .Cap, hat_dye: DENIM, skin: BRONZE, hair: RAVEN, style: .Short, beard: .Chin })
         _ => (Body { woman: true, tall: 1.44 }, Wear { garb: .Coat, main: IVORY, under: TEAL, legs: INDIGO, long: 2.6, flare: 0.05, band: TEAL, shoes: CHARCOAL, skin: EBONY, hair: RAVEN, style: .Curls, glasses: true })
     }
 }
-fn sf_hand_at(i: u64) -> (f32, f32, f32, f32) { match i { 0 => SF_MALTSTER, 1 => SF_BAGMAN, _ => SF_GRADER } }
+fn sf_hand_at(i: u64) -> (f32, f32, f32, f32) { if i == 0 { SF_MALTSTER } else { SF_GRADER } }
 
 fn Kit.sf_hand_body(mut k: Kit, stage: Stage, i: u64, p: Pose) -> (Bones, Xf) {
-    let who = stage.folk[SF_HANDS + i]
+    let who = stage.folk[i]
     let c = sf_hand_at(i)
     let place = stand_at(c.0, c.1, c.2, c.3)
     k.folk = true
@@ -131,11 +132,13 @@ fn sf_keys(keys: [V3], t: f32) -> V3 {
 }
 
 const SF_GRIPS: [V3; 5] = [V3 { x: 0.04, y: 0.72, z: 0.12 }, V3 { x: 0.04, y: 0.68, z: 0.20 }, V3 { x: 0.04, y: 0.66, z: 0.17 }, V3 { x: 0.04, y: 0.66, z: 0.17 }, V3 { x: 0.04, y: 0.70, z: 0.12 }]
+
 const SF_TIPS: [V3; 5] = [V3 { x: -0.12, y: 0.12, z: 0.74 }, V3 { x: -0.12, y: 0.12, z: 0.88 }, V3 { x: -0.10, y: 0.26, z: 0.90 }, V3 { x: -0.06, y: 0.40, z: 0.92 }, V3 { x: -0.10, y: 0.26, z: 0.78 }]
+
 const SF_LEANS: [V3; 5] = [V3 { x: 0.25, y: 0.0 }, V3 { x: 0.34, y: 0.06 }, V3 { x: 0.26, y: 0.04 }, V3 { x: 0.16, y: 0.03 }, V3 { x: 0.20, y: 0.01 }]
 
 fn Kit.sf_maltster(mut k: Kit, t: f32, stage: Stage) {
-    let b = stage.folk[SF_HANDS].body
+    let b = stage.folk[0].body
     let rear = sf_keys(SF_GRIPS, t)
     let tip = sf_keys(SF_TIPS, t)
     let lean = sf_keys(SF_LEANS, t)
@@ -171,25 +174,15 @@ fn Kit.sf_maltster(mut k: Kit, t: f32, stage: Stage) {
     k.at = o.1
 }
 
-fn Kit.sf_bagman(mut k: Kit, t: f32, stage: Stage) {
-    let b = stage.folk[SF_HANDS + 1].body
-    let w = sin(t * TAU * 3.0)
-    let l = v3(0.13, 0.66 + 0.015 * w, 0.34)
-    let r = v3(-0.13, 0.66 - 0.015 * w, 0.34)
-    let base = Pose { hips: v3(0.0, -0.03, -0.02), chest: v3(0.05 * w, 0.22, 0.0), head: v3(-0.45, 0.05, 0.0), face: .Glad, ..planted(t) }
-    let o = k.sf_hand_body(stage, 1, sf_both(b, base, l, r))
-    k.at = o.1
-}
-
 fn Kit.sf_grader(mut k: Kit, t: f32, stage: Stage) {
-    let b = stage.folk[SF_HANDS + 2].body
+    let b = stage.folk[1].body
     let lift_ = between_(t, 0.15, 0.85, 0.15)
     let rub = 0.02 * sin(t * TAU * 6.0)
     let l = v3(0.10, 0.70, 0.30).lerp(v3(0.03, 0.86, 0.30), lift_)
     let r = v3(-0.10, 0.70, 0.30).lerp(v3(-0.03 + rub, 0.90, 0.31), lift_)
     let base = Pose { chest: v3(0.0, 0.14 - 0.06 * lift_, 0.0), head: v3(0.0, 0.16, 0.04 * sin(t * TAU)), face: .Down, ..planted(t) }
     let p = base.arms(sf_hold(l, v3(-0.5, 0.0, 0.8), v3(0.0, 1.0, 0.0), 0), sf_hold(r, v3(0.5, -0.1, 0.8), v3(0.0, -1.0, 0.0), 0))
-    let o = k.sf_hand_body(stage, 2, sf_grasp(b, sf_grasp(b, p, 0, l), 1, r))
+    let o = k.sf_hand_body(stage, 1, sf_grasp(b, sf_grasp(b, p, 0, l), 1, r))
     let g = grip_at(o.0, 0)
     if lift_ > 0.3 {
         k.use(PETAL, SAFFRON)
@@ -204,15 +197,14 @@ fn Kit.sf_grader(mut k: Kit, t: f32, stage: Stage) {
 }
 
 fn Stage.sf_dress_hands(mut s: Stage) needs { std.tasks.Tasks } {
-    for i in 0..3 { let _ = s.dress(sf_hand(i)) }
+    for i in 0..2 { let _ = s.dress(sf_hand(i)) }
 }
 
 fn Stage.sf_malt_folk(mut s: Stage) needs { std.tasks.Tasks } {
-    let holds: [u64; 3] = [2, 3, 3]
-    for i in 0..3 {
+    let holds: [u64; 2] = [2, 3]
+    for i in 0..2 {
         let c = sf_hand_at(i)
-        s.part(SF_CREW + 6 + i.to_u32(), v3(c.0, c.1, c.2), 20, holds[i], 200.0)
+        s.part(SF_CREW + i.to_u32(), v3(c.0, c.1, c.2), 20, holds[i], 200.0)
         s.late(i * 13)
     }
-    s.sf_who(grower(8), v3(2.95, SF_F1, -0.70), 1.15, holding(.Stand, .Sack, 0))
 }

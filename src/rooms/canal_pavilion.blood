@@ -1,0 +1,194 @@
+namespace town
+
+const CN_DECKY: f32 = 0.36
+const CN_PAV_W: f32 = 2.0
+const CN_PAV_D: f32 = 2.5
+const CN_PAV_E: f32 = 2.7
+const CN_PAV_R: f32 = 2.35
+const CN_APRON: f32 = 0.95
+const CN_APRON_W: f32 = 2.55
+const CN_STEPS_W: f32 = 1.8
+const CN_STEP_RISE: f32 = 0.2
+const CN_STEP_RUN: f32 = 0.6
+
+fn cn_pav_at() -> Xf { stand_at(cn_wx(-0.1, -9.4), CN_FILLS[2], -9.4, 0.22) }
+fn cn_step_top(i: u64) -> f32 { CN_DECKY - CN_STEP_RISE * f(i + 1) }
+
+fn cn_profile(v: f32) -> V2 {
+    let a = CN_PAV_W + 0.45
+    let x = a * (1.0 - v)
+    let y = CN_PAV_R * (0.5 * v + 0.5 * power(v, 1.8))
+    v2(x, CN_PAV_E + y)
+}
+fn cn_profile_y(x: f32) -> f32 { cn_profile(sat(1.0 - abs(x) / (CN_PAV_W + 0.45))).y }
+
+fn Kit.cn_pav_roof(mut k: Kit) {
+    let zf: f32 = 0.4
+    let zb = -CN_PAV_D - 0.35
+    for s in [-1.0f32, 1.0] {
+        k.skin(8, 16, { _, _ => (CN_TILE, 0) }, { u, v => v2(u * (zf - zb), v * 3.8) }, { u, v => let q = cn_profile(v); v3(s * q.x, q.y + 0.1, mix(zf, zb, u)) })
+        k.use(CN_WOOD, ASHWOOD)
+        k.sheet(2, 16, { u, v => let q = cn_profile(v); v3(s * q.x, q.y - 0.04, mix(zf, zb, u)) })
+        let e0 = cn_profile(0.0)
+        k.use(CN_PAINT, WHITE)
+        k.box(s * e0.x - 0.03, e0.y - 0.06, zb, s * e0.x + 0.03, e0.y + 0.1, zf)
+    }
+    let edge: Vec<V3> = []
+    for j in 0..33 {
+        let t = f(j) / 16.0 - 1.0
+        let q = cn_profile(1.0 - abs(t))
+        edge.push(v3(if t < 0.0 { -q.x } else { q.x }, q.y, zf))
+    }
+    k.use(CN_PAINT, WHITE)
+    k.sweep(edge, [v2(-0.12, -0.06), v2(-0.12, 0.06), v2(0.1, 0.06), v2(0.1, -0.06)], v3(0.0, 0.0, 1.0), false)
+    k.sweep([v3(q.x, q.y, zb) for q in edge], [v2(-0.12, -0.06), v2(-0.12, 0.06), v2(0.1, 0.06), v2(0.1, -0.06)], v3(0.0, 0.0, 1.0), false)
+    k.use(CN_PAINT, LAPIS)
+    k.sweep(edge, [v2(-0.16, -0.04), v2(-0.16, 0.04), v2(-0.1, 0.04), v2(-0.1, -0.04)], v3(0.0, 0.0, 1.0), false)
+    k.use(CN_PAINT, SIENNA)
+    k.rod(v3(0.0, CN_PAV_E + CN_PAV_R + 0.1, zf - 0.02), v3(0.0, CN_PAV_E + CN_PAV_R + 0.1, zb), 0.08, 8)
+}
+
+fn cn_infill() -> Vec<V2> {
+    let a = CN_PAV_W + 0.1
+    let out: Vec<V2> = []
+    for j in 0..25 { let x = mix(a, -a, f(j) / 24.0); out.push(v2(x, max(cn_profile_y(x), CN_PAV_E + 0.02))) }
+    out.push(v2(-a, CN_PAV_E - 0.05))
+    out.push(v2(a, CN_PAV_E - 0.05))
+    out
+}
+
+fn Kit.cn_column(mut k: Kit, x: f32, z: f32, w: f32) {
+    k.use(CN_WET, 0)
+    k.block(x, 0.0, z, w + 0.16, 0.5, w + 0.16)
+    k.use(CN_COPE, 0)
+    k.block(x, 0.5, z, w + 0.22, 0.08, w + 0.22)
+    k.use(CN_RENDER, CHALK)
+    k.block(x, 0.58, z, w, CN_PAV_E - 0.58, w)
+    k.use(CN_TRIM, 0)
+    k.block(x, CN_PAV_E - 1.05, z, w + 0.1, 0.1, w + 0.1)
+}
+
+fn Kit.cn_spandrel(mut k: Kit, x0: f32, x1: f32, top: f32, rise: f32, z: f32, tiled: bool) {
+    let c = (x0 + x1) * 0.5
+    let a = (x1 - x0) * 0.5
+    let line: Vec<V2> = [v2(c + a * cos(f(i) / 20.0 * PI), top - rise + rise * sin(f(i) / 20.0 * PI)) for i in 0..21]
+    let arc: Vec<V3> = [v3(q.x, q.y, z) for q in line]
+    line.push(v2(x0, top + 0.1))
+    line.push(v2(x1, top + 0.1))
+    k.use(CN_RENDER, CHALK)
+    k.prism(line, z - 0.2, z)
+    if tiled {
+        k.use(CN_DELFT, 0)
+        k.sweep(arc, [v2(-0.16, 0.0), v2(-0.16, 0.02), v2(0.0, 0.02), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), false)
+        k.use(CN_TRIM, 0)
+        k.sweep(arc, [v2(-0.23, 0.0), v2(-0.23, 0.05), v2(-0.16, 0.05), v2(-0.16, 0.0)], v3(0.0, 0.0, 1.0), false)
+    } else {
+        k.use(CN_TRIM, 0)
+        k.sweep(arc, [v2(-0.08, 0.0), v2(-0.08, 0.04), v2(0.0, 0.04), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), false)
+    }
+}
+
+fn Kit.cn_pav_body(mut k: Kit) {
+    let a = CN_PAV_W
+    let d = CN_PAV_D
+    let e = CN_PAV_E
+    for x in [-a, a] { for z in [0.0f32, -d] { k.cn_column(x, z, 0.3) } }
+    k.use(CN_RENDER, CHALK)
+    k.box(-a - 0.15, e - 0.12, -0.15, a + 0.15, e + 0.1, 0.15)
+    k.box(-a - 0.15, e - 0.12, -d - 0.15, a + 0.15, e + 0.1, -d + 0.15)
+    for s in [-1.0f32, 1.0] { k.box(s * a - 0.15, e - 0.12, -d, s * a + 0.15, e + 0.25, 0.0) }
+    k.cn_spandrel(-a + 0.15, a - 0.15, e - 0.2, 0.75, 0.12, true)
+    k.use(CN_RENDER, CHALK)
+    k.prism(cn_infill(), -0.12, 0.12)
+    k.prism(cn_infill(), -d - 0.12, -d + 0.12)
+    k.use(CN_TRIM, 0)
+    k.prism([v2(-0.1, e - 0.24), v2(0.1, e - 0.24), v2(0.15, e + 0.1), v2(-0.15, e + 0.1)], 0.1, 0.2)
+    k.box(-a + 0.2, e + 0.1, 0.1, a - 0.2, e + 0.17, 0.18)
+    let cy = e + 0.78
+    let o: f32 = 0.27
+    k.use(CN_GLASS, 0)
+    k.prism(ring2(0.0, cy, o, 24), 0.12, 0.135)
+    k.use(CN_PAINT, WHITE)
+    k.roll(ring2(0.0, cy, o + 0.02, 24), 0.14, 0.05, true)
+    k.box(-0.02, cy - o, 0.12, 0.02, cy + o, 0.16)
+    k.box(-o, cy - 0.02, 0.12, o, cy + 0.02, 0.16)
+    k.use(CN_DELFT, 0)
+    let c = k.put(shift(0.0, cy, 0.12))
+    k.prism_ring(o + 0.06, o + 0.18, 0.0, 0.02, 28)
+    k.at = c
+    k.faint_mark([v3(-0.16, cy + 0.06, 0.15), v3(-0.06, cy + 0.18, 0.15)], 2.2, 1, 0.5)
+    for s in [-1.0f32, 1.0] { k.cn_tile_at(v3(s * 0.95, e + 0.42, 0.12), 0.26, 3, 0.0, 0.0) }
+
+    for s in [-1.0f32, 1.0] {
+        let b = k.put(shift(s * a, 0.0, -d * 0.5).then(turn_y(s * PI * 0.5)))
+        k.cn_spandrel(-d * 0.5 + 0.15, d * 0.5 - 0.15, e - 0.2, 0.6, 0.1, false)
+        k.use(CN_DELFT_BIG, 0)
+        k.box(-d * 0.5 - 0.15, e - 0.1, 0.15, d * 0.5 + 0.15, e + 0.14, 0.165)
+        k.at = b
+        k.use(CN_WET, 0)
+        k.box(s * a - 0.12, 0.0, -d, s * a + 0.12, 0.5, 0.0)
+        k.use(CN_COPE, 0)
+        k.box(s * a - 0.17, 0.5, -d, s * a + 0.17, 0.57, 0.0)
+    }
+    k.use(CN_RENDER, CHALK)
+    k.box(-a, 0.0, -d - 0.1, a, e, -d + 0.1)
+    k.use(CN_DELFT, 0)
+    k.box(-a + 0.15, 0.0, -d + 0.1, a - 0.15, 0.8, -d + 0.12)
+    k.use(CN_PAINT, LAPIS)
+    k.box(-a + 0.15, 0.8, -d + 0.1, a - 0.15, 0.88, -d + 0.15)
+    for j in 0..3 { for i in 0..5 { k.cn_tile_at(v3((f(i) - 2.0) * 0.28, 1.12 + 0.28 * f(j), -d + 0.1), 0.28, if j == 1 && i == 2 { 0 } else if (i + j) % 2 == 0 { 3 } else { 1 }, 0.0, 0.0) } }
+    let zb = -d + 0.15
+    k.use(CN_WOOD, CEDAR)
+    for j in 0..4 { k.box(-a + 0.25, SEAT - 0.05, zb + 0.11 * f(j), a - 0.25, SEAT, zb + 0.11 * f(j) + 0.095) }
+    k.use(CN_WOOD, WALNUT)
+    for x in [-1.4f32, 0.0, 1.4] { k.box(x - 0.04, 0.0, zb + 0.05, x + 0.04, SEAT - 0.05, zb + 0.4) }
+    for j in 0..4 { k.use(FABRIC, [WHITE, CERULEAN, WHITE, MUSTARD][j]); k.block(1.3 + 0.01 * f(j % 2), SEAT + 0.07 * f(j), zb + 0.22, 0.42, 0.07, 0.3) }
+    k.use(CN_WOOD, WALNUT)
+    k.box(-1.7, 1.6, zb - 0.03, -0.9, 1.7, zb + 0.02)
+    k.cn_drape(-1.5, 1.63, zb + 0.06, 0.3, 0.7, TERRACOTTA, WHITE)
+    k.cn_drape(-1.12, 1.63, zb + 0.06, 0.3, 0.6, CERULEAN, WHITE)
+    k.lamp(v3(0.0, 2.0, -0.8), 5.0, 0.5, 5.0, v3(1.0, 0.92, 0.82))
+}
+
+fn Kit.cn_pavilion(mut k: Kit) {
+    let m = cn_pav_at()
+    let b = k.put(m)
+    let y = CN_DECKY
+    let hw = CN_APRON_W
+    let back = -CN_PAV_D - 0.45
+    k.use(CN_WET, 0)
+    k.box(-hw, -0.9, back, hw, y - 0.1, CN_APRON)
+    k.use(CN_FLAGS, 0)
+    k.box(-hw, y - 0.1, back, hw, y, CN_APRON - 0.25)
+    k.use(CN_COPE, 0)
+    k.box(-hw - 0.04, y - 0.1, CN_APRON - 0.25, hw + 0.04, y + 0.005, CN_APRON + 0.04)
+    for s in [-1.0f32, 1.0] { k.box(min(s * (hw - 0.2), s * (hw + 0.04)), y - 0.1, back, max(s * (hw - 0.2), s * (hw + 0.04)), y + 0.005, CN_APRON - 0.25) }
+    k.use(CN_DELFT, 0)
+    for s in [-1.0f32, 1.0] { k.box(min(s * (CN_STEPS_W + 0.3), s * hw), 0.08, CN_APRON, max(s * (CN_STEPS_W + 0.3), s * hw), y - 0.1, CN_APRON + 0.012) }
+    for i in 0..2 {
+        let top = cn_step_top(i)
+        let z0 = CN_APRON + CN_STEP_RUN * f(i)
+        k.use(CN_COPE, 0)
+        k.box(-CN_STEPS_W, -0.6, z0, CN_STEPS_W, top, z0 + CN_STEP_RUN)
+        k.use(CN_CHECK, 0)
+        k.box(-CN_STEPS_W, top - CN_STEP_RISE, z0 + CN_STEP_RUN, CN_STEPS_W, top - 0.025, z0 + CN_STEP_RUN + 0.01)
+    }
+    for s in [-1.0f32, 1.0] {
+        let x0 = min(s * CN_STEPS_W, s * (CN_STEPS_W + 0.3))
+        let x1 = max(s * CN_STEPS_W, s * (CN_STEPS_W + 0.3))
+        let z1 = CN_APRON + CN_STEP_RUN * 1.3
+        k.use(CN_WET, 0)
+        k.box(x0, -0.6, CN_APRON, x1, y - 0.1, z1)
+        k.use(CN_COPE, 0)
+        k.box(x0 - 0.03, y - 0.1, CN_APRON, x1 + 0.03, y + 0.005, z1 + 0.03)
+    }
+    k.faint_mark([v3(-CN_STEPS_W, 0.03, CN_APRON + CN_STEP_RUN + 0.06), v3(CN_STEPS_W, 0.03, CN_APRON + CN_STEP_RUN + 0.06)], 2.4, 1, 0.9)
+    let c = k.put(shift(0.0, y, 0.0))
+    k.cn_pav_body()
+    k.cn_pav_roof()
+    k.cn_kitbag(v3(-1.45, 0.0, -0.9), CERULEAN)
+    k.at = c
+    k.at = b
+    k.cn_mirror(2, m.point(v3(-2.4, 0.0, 0.3)), m.point(v3(2.4, 0.0, 0.3)), 2.2, 3.0, 4, 0.9)
+    k.cn_mirror(2, m.point(v3(-2.4, 0.0, 0.0)), m.point(v3(2.4, 0.0, 0.0)), 3.2, 4.6, 2, 0.9)
+}
