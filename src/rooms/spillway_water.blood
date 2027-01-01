@@ -1,0 +1,175 @@
+namespace town
+
+@derive(Copy)
+struct SwFall {
+    x: f32
+    y1: f32
+    y0: f32
+    z: f32
+    w: f32
+    w1: f32
+    out: f32 = 0.25
+    drift: f32 = 0.0
+    bow: f32 = 0.0
+    seed: u32 = 1
+}
+
+fn SwFall.on(q: SwFall, u: f32, v: f32, near: f32) -> V3 {
+    let go = sqrt(v)
+    let half = mix(q.w, q.w1, v) * 0.5
+    let x = q.x + q.drift * go + u * half
+    let y = mix(q.y1, q.y0, v) - 0.03 * u * u * (1.0 - v)
+    v3(x, y, q.z + q.out * go - q.bow * u * u + near)
+}
+
+fn Kit.sw_streak(mut k: Kit, q: SwFall, c: f32, w: f32, a: f32, b: f32, near: f32) {
+    k.sheet(2, 14, { u, v =>
+        let g = mix(a, b, v)
+        let fat = if a <= 0.0 && v < 0.5 { 1.0 } else if b >= 1.0 && v > 0.5 { 1.0 } else { sqrt(sin(PI * v)) }
+        let wob = 0.04 * noise2(g * 4.0, c * 7.0, q.seed)
+        q.on(c + wob + (u * 2.0 - 1.0) * w * fat * (0.8 + 0.3 * noise2(g * 9.0, c * 3.0, q.seed + 1)), g, near)
+    })
+}
+
+fn Kit.sw_fall(mut k: Kit, q: SwFall, froth: f32) {
+    let d = dice(q.seed * 17 + 3)
+    let drop = q.y1 - q.y0
+    let g = Kit.new(q.seed)
+    g.waterfall(q.x - q.w * 0.5, q.x + q.w * 0.5, q.y0, q.y1, q.z, q.out)
+    let n: u64 = 0
+    for m in g.movers {
+        if m.kind != Motion.Strand { continue }
+        n += 1
+        if n % 2 == 0 || n > 12 { continue }
+        let c = clamp_((m.a.x - q.x) / (q.w * 0.5), -0.9, 0.9)
+        k.strand([q.on(c, f(j) / 8.0, 0.09) for j in 0..9], m.s, if n % 4 == 1 { 14 } else { 1 })
+    }
+
+    k.use(SW_FALL, 0)
+    k.sheet(14, 20, { u, v =>
+        let w = u * 2.0 - 1.0
+        let e = w * (1.0 + 0.07 * noise2(v * drop * 1.5, if w > 0.0 { 1.0 } else { 5.0 }, q.seed))
+        q.on(e, v, 0.02 * sin(u * 23.0 + f(q.seed.to_u64())))
+    })
+    let count = umax((q.w * 9.0).to_u64(), 4)
+    let unit_ = 1.0 / max(q.w * 0.5, 0.15)
+    for i in 0..count / 2 + 1 {
+        k.use(SW_DEEP, 0)
+        let s: f32 = if i % 2 == 0 { -1.0 } else { 1.0 }
+        let a = d.span(0.0, 0.4)
+        k.sw_streak(q, s * d.span(0.3, 0.85), d.span(0.03, 0.07) * unit_, a, min(a + d.span(0.3, 0.6), 0.98), 0.03)
+    }
+    let many = count * 3 / 2
+    for i in 0..many {
+        let broad = i % 5 == 0
+        let c = -0.92 + 1.84 * (f(i) + d.roll()) / f(many)
+        let whole = broad || d.roll() < 0.25
+        let a = if whole { 0.0 } else { d.span(0.05, 0.55) }
+        let b = if whole { 1.0 } else { min(a + d.span(0.25, 0.6), 0.98) }
+        k.use(if i % 2 == 1 { SW_LIT } else { SW_WHITE }, 0)
+        k.sw_streak(q, c, (if broad { d.span(0.03, 0.055) } else { d.span(0.012, 0.028) }) * unit_, a, b, 0.04 + 0.006 * f(i % 4))
+    }
+    k.use(SW_WHITE, 0)
+    let lip = min(0.10 / drop, 0.2)
+    k.sheet(14, 2, { u, v => q.on(u * 2.0 - 1.0, v * lip * (0.6 + 0.8 * abs(noise2(u * 8.0, 1.0, q.seed))), 0.07) })
+    let foot = min(0.35 / drop, 0.35)
+    for i in 0..count {
+        let c = -0.9 + 1.8 * (f(i) + 0.5) / f(count)
+        k.sw_streak(q, c, 1.3 / f(count), 1.0 - foot * d.span(0.5, 1.3), 1.0, 0.068)
+    }
+    for i in 0..count {
+        let c = d.sway(0.9)
+        let a = d.span(0.05, 0.6)
+        let l = d.span(0.12, 0.3)
+        k.touch([q.on(c + 0.02 * sin(f(j) + c * 9.0), a + l * f(j) / 5.0, 0.075) for j in 0..6], 1.8, 9, 3, 0.5)
+    }
+    if froth > 0.0 {
+        let p = q.on(0.0, 1.0, 0.05)
+        k.sw_froth(p, q.w1 * 0.6, 0.22 * froth + 0.06, 0.11 * froth, umax((q.w1 * 12.0).to_u64(), 6))
+        k.splash(p.add(v3(0.0, 0.08, 0.15)), clamp_(q.w1 * 0.8, 0.4, 1.2))
+    }
+}
+
+fn Kit.sw_froth(mut k: Kit, c: V3, rx: f32, rz: f32, size: f32, n: u64) {
+    k.use(FOAM, 0)
+    for i in 0..n {
+        let a = f(i) * 2.39996
+        let r = sqrt((f(i) + 0.5) / f(n))
+        let s = size * k.dice.span(0.6, 1.2) * (1.2 - 0.6 * r)
+        k.ball(c.add(v3(cos(a) * r * rx, s * 0.2, sin(a) * r * rz)), v3(s * 1.2, s * 0.7, s), 8)
+    }
+}
+
+fn Kit.sw_jet(mut k: Kit, path: [V3], r0: f32, r1: f32) {
+    let line = curve(path, 6)
+    k.use(SW_FALL, 0)
+    k.tube(line, [mix(r0, r1, f(i) / f(line.len() - 1)) for i in 0..line.len()], 8)
+    k.touch([line[i].add(v3(-r0 * 0.3, 0.0, mix(r0, r1, f(i) / f(line.len() - 1)) + 0.01)) for i in 0..line.len()], 3.0, 1, 2, 0.9)
+    k.strand([line[i].add(v3(0.0, 0.0, r1 + 0.06)) for i in 0..line.len()], 3.0, 1)
+}
+
+fn Kit.sw_pool(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    let t0 = k.tris.len()
+    k.pool(x0, x1, y, z0, z1)
+    k.sw_retint(t0, WATER, SW_GIVEN, 0)
+    k.sw_ripples(x0, x1, y, z0, z1)
+}
+
+fn Kit.sw_ripples(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    let n = ((x1 - x0) * (z1 - z0) * 5.0).to_u64() + 2
+    for i in 0..n {
+        let x = k.dice.span(x0 + 0.1, x1 - 0.1)
+        let z = k.dice.span(z0 + 0.05, z1 - 0.05)
+        let l = min(k.dice.span(0.08, 0.3), (x1 - x0) * 0.2)
+        let white = i % 3 != 0
+        k.touch([v3(x - l, y + 0.008, z), v3(x, y + 0.008, z - 0.03), v3(x + l, y + 0.008, z)], k.dice.span(1.5, 3.2), if white { 1 } else { 9 }, 3, if white { 0.75 } else { 0.45 })
+    }
+}
+
+fn Kit.sw_rings(mut k: Kit, x: f32, y: f32, z: f32, r: f32, n: u64) {
+    for i in 0..n {
+        let rr = r * (0.5 + 0.5 * f(i))
+        let a0 = k.dice.span(0.0, 1.0)
+        k.touch([v3(x + cos(a0 + f(j) / 12.0 * 4.2) * rr, y + 0.01, z + sin(a0 + f(j) / 12.0 * 4.2) * rr) for j in 0..13], 2.2, 1, 3, 0.8 - 0.15 * f(i))
+    }
+}
+
+fn Kit.sw_section(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
+    let h = y1 - y0
+    let tones_: [u32; 4] = [SW_LIT, SW_FALL, SW_STILL, SW_DEEP]
+    let cuts: [f32; 5] = [0.0, 0.07, 0.35, 0.68, 1.0]
+    for i in 0..4 {
+        k.use(tones_[i], 0)
+        let ph = f(i) * 2.3
+        let hi = y1 - h * cuts[i]
+        k.sheet(30, 1, { u, v => let x = mix(x0, x1, u); v3(x, mix(y0, hi + if i == 0 { 0.0 } else { h * 0.06 * noise2(x * 1.7, ph, 8) }, v), z + 0.004 * f(i)) })
+    }
+    let n = ((x1 - x0) * 4.0).to_u64()
+    for i in 0..n {
+        let x = k.dice.span(x0 + 0.1, x1 - 0.3)
+        let y = y1 - h * k.dice.span(0.1, 0.8)
+        let l = k.dice.span(0.1, 0.3)
+        k.touch([v3(x, y, z + 0.02), v3(x + l * 0.5, y + 0.012, z + 0.02), v3(x + l, y, z + 0.02)], 2.0, if i % 2 == 0 { 1 } else { 14 }, 3, 0.6)
+    }
+}
+
+fn Kit.sw_tumble(mut k: Kit, x0: f32, x1: f32, y1: f32, y0: f32, z: f32, out: f32) {
+    let ph = k.dice.roll() * 20.0
+    k.use(SW_FALL, 0)
+    k.sheet(10, 4, { u, v => v3(mix(x0, x1, u), mix(y1, y0, v), z + out * sqrt(v) + 0.015 * sin(u * 20.0 + ph)) })
+    let n = umax(((x1 - x0) * 9.0).to_u64(), 3)
+    for i in 0..n {
+        let c = mix(x0 + 0.03, x1 - 0.03, (f(i) + k.dice.roll()) / f(n))
+        let w = k.dice.span(0.015, 0.05)
+        let a = if i % 2 == 0 { 0.0 } else { k.dice.span(0.0, 0.4) }
+        k.use(if i % 3 == 0 { SW_LIT } else { SW_WHITE }, 0)
+        k.sheet(1, 4, { u, v => let g = mix(a, 1.0, v); v3(c + (u - 0.5) * 2.0 * w * (0.4 + 0.6 * g), mix(y1, y0, g), z + out * sqrt(g) + 0.03) })
+    }
+    k.use(FOAM, 0)
+    let m = umax(((x1 - x0) * 7.0).to_u64(), 2)
+    for i in 0..m {
+        let s = k.dice.span(0.05, 0.09)
+        k.ball(v3(mix(x0, x1, (f(i) + k.dice.roll()) / f(m)), y0 + 0.01, z + out + 0.04), v3(s * 1.5, s * 0.7, s), 8)
+    }
+    for i in 0..2 { let x = mix(x0, x1, 0.3 + 0.4 * f(i)); k.strand([v3(x, y1, z + 0.08), v3(x, mix(y1, y0, 0.3), z + out * 0.55 + 0.08), v3(x, y0, z + out + 0.08)], 3.0, 1) }
+}

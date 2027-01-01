@@ -1,0 +1,278 @@
+namespace town
+
+fn Kit.tn_rails(mut k: Kit, line: u64, s0: f32, s1: f32) {
+    k.use(GRAVEL, 0)
+    k.tn_strip(line, s0, s1, -0.95, 0.95, 0.0)
+    k.use(OAK, WALNUT)
+    let s = s0 + 0.2
+    while s < s1 {
+        k.strut(tn_on(line, s, -0.72, 0.03), tn_on(line, s, 0.72, 0.03), 0.05, 0.18)
+        s += 0.45
+    }
+    k.use(STEEL, SILVER)
+    for o in [-0.45f32, 0.45] { k.tube(tn_along(line, s0, s1, o, 0.09), [0.035], 5) }
+}
+
+fn Kit.tn_platform_edge(mut k: Kit, m: TnLooks, line: u64, s0: f32, s1: f32, sd: f32, h: f32, drop: f32) {
+    k.use(CEMENT_PLAIN, IVORY)
+    k.tn_strip(line, s0, s1, sd * 0.90, sd * 1.10, h + 0.006)
+    k.tn_skirt(line, s0, s1, sd * 0.90, h - 0.08, h + 0.006)
+    k.use(m.red, 0)
+    k.tn_strip(line, s0, s1, sd * 1.14, sd * 1.28, h + 0.006)
+    k.use(m.dark, 0)
+    k.tn_skirt(line, s0, s1, sd * 0.95, h - drop, h - 0.08)
+}
+
+fn Kit.tn_floor_part(mut k: Kit, s0: f32, s1: f32, o: f32, wall: [f32]) {
+    let pts: Vec<V2> = []
+    let n: u64 = 48
+    for i in 0..n + 1 { pts.push(tn_on2(0, mix(s0, s1, f(i) / f(n)), o)) }
+    for i in 0..wall.len() - 1 {
+        let a = wall[i]
+        let b = wall[i + 1]
+        if (a == 0.0 && b == 1.0) || (a == 1.0 && b == 0.0) { let p = tn_plan(b); pts.push(v2(p.x + 0.2, -0.04)); continue }
+        let c = umax((abs(b - a) * 80.0).to_u64(), 1)
+        for j in 0..c + 1 {
+            if j == 0 && i > 0 { continue }
+            let q = mix(a, b, f(j) / f(c))
+            let p = tn_plan(q)
+            let out = p.sub(v2(2.6, -4.0)).norm().mul(0.25)
+            pts.push(v2(p.x + out.x, min(p.y + out.y, -0.04)))
+        }
+    }
+    k.solid(pts, TN_LOW - 0.4, TN_LOW_FL)
+}
+
+fn Kit.tn_lower_level(mut k: Kit, m: TnLooks) {
+    k.use(m.dark, 0)
+    k.box(-2.6, TN_LOW - 0.4, -11.5, 7.8, TN_LOW - 0.01, -2.0)
+    k.tn_rails(0, TN_LO_IN - 0.5, TN_LO_OUT + 0.6)
+    k.use(m.floor, 0)
+    k.tn_floor_part(2.0, 14.2, -0.95, [0.105, 0.0, 1.0, 0.538])
+    k.tn_floor_part(2.2, 14.6, 0.95, [0.204, 0.459])
+    k.tn_platform_edge(m, 0, TN_LO_IN + 0.4, TN_LO_OUT - 0.4, -1.0, 0.30, 0.3)
+    k.tn_platform_edge(m, 0, TN_LO_IN + 0.4, TN_LO_OUT - 0.4, 1.0, 0.30, 0.3)
+    k.tn_inlay(m, v2(1.0, -1.2), 0.9)
+    k.use(m.cut, 0)
+    k.face4(v3(TN_JAMB_L - 0.45, -8.45, -0.005), v3(TN_JAMB_R + 0.45, -8.45, -0.005), v3(TN_JAMB_R + 0.45, TN_LOW_FL - 0.08, -0.005), v3(TN_JAMB_L - 0.45, TN_LOW_FL - 0.08, -0.005))
+    k.use(m.teal, 0)
+    k.tn_rect(TN_JAMB_L - 0.45, TN_LOW_FL - 0.12, TN_JAMB_R + 0.45, TN_LOW_FL, 0.0)
+    k.use(m.red, 0)
+    k.tn_rect(TN_JAMB_L - 0.45, TN_LOW_FL - 0.17, TN_JAMB_R + 0.45, TN_LOW_FL - 0.12, 0.002)
+}
+
+fn tn_oval(c: V2, r: f32, n: u64) -> Vec<V2> { [v2(c.x + cos(f(i) / f(n) * TAU) * r, c.y + sin(f(i) / f(n) * TAU) * r) for i in 0..n] }
+
+fn Kit.tn_inlay(mut k: Kit, m: TnLooks, c: V2, r: f32) {
+    let y = TN_LOW_FL
+    k.use(m.teal, 0)
+    k.fill_plan(tn_oval(c, r, 48), y + 0.006)
+    k.use(m.cream, 0)
+    k.fill_plan(tn_oval(c, r * 0.90, 48), y + 0.010)
+    let n: u64 = 16
+    for i in 0..n {
+        let a0 = f(i) / f(n) * TAU + 0.03
+        let a1 = f(i + 1) / f(n) * TAU - 0.03
+        k.use(if i % 2 == 0 { m.red } else { m.teal }, 0)
+        let q: Vec<V2> = []
+        for j in 0..4 { let a = mix(a0, a1, f(j) / 3.0); q.push(v2(c.x + cos(a) * r * 0.86, c.y + sin(a) * r * 0.86)) }
+        for j in 0..4 { let a = mix(a1, a0, f(j) / 3.0); q.push(v2(c.x + cos(a) * r * 0.66, c.y + sin(a) * r * 0.66)) }
+        k.fill_plan(q, y + 0.015)
+    }
+    k.use(m.mosaic, 0)
+    k.fill_plan(tn_oval(c, r * 0.60, 40), y + 0.016)
+}
+
+const TN_SPAN: f32 = 2.3
+const TN_UP0: f32 = 10.85
+const TN_UP1: f32 = 14.3
+const TN_HI_END: f32 = 14.3
+const TN_UP_W: f32 = 2.25
+
+fn tn_soffit_d(s: f32) -> f32 {
+    let u = (s - TN_X_HI) / TN_SPAN
+    if abs(u) < 1.0 { return 0.30 + 1.25 * (1.0 - sqrt(1.0 - u * u)) }
+    0.42
+}
+
+fn Kit.tn_upper_level(mut k: Kit, m: TnLooks) {
+    let s0 = TN_HI_IN
+    let s1 = TN_HI_END
+    let w: f32 = 1.0
+    k.tn_rails(1, s0, s1)
+    let a0 = TN_X_HI - TN_SPAN
+    let a1 = TN_X_HI + TN_SPAN
+    for sd in [-1.0f32, 1.0] {
+        k.use(m.teal, 0)
+        k.sheet(48, 1, { u, v => let s = mix(a0, a1, u); tn_on(1, s, sd * w, mix(-tn_soffit_d(s), 0.12, v)) })
+        k.tn_skirt(1, s0, a0, sd * w, -0.42, 0.12)
+        k.tn_skirt(1, a1, s1, sd * w, -0.42, 0.12)
+        k.use(m.cream, 0)
+        k.tn_strip(1, s0, s1, sd * 0.92, sd * (w + 0.05), 0.12)
+    }
+    k.use(m.stone, 0)
+    k.sheet(48, 1, { u, v => let s = mix(a0, a1, u); tn_on(1, s, mix(-w, w, v), -tn_soffit_d(s)) })
+    k.tn_strip(1, s0, a0, -w, w, -0.42)
+    k.tn_strip(1, a1, s1, -w, w, -0.42)
+    k.use(m.red, 0)
+    k.sheet(48, 1, { u, v => let s = mix(a0 + 0.02, a1 - 0.02, u); tn_on(1, s, w + 0.015, -tn_soffit_d(s) + 0.13 * v) })
+    k.use(m.cream, 0)
+    k.sheet(48, 1, { u, v => let s = mix(a0 + 0.06, a1 - 0.06, u); tn_on(1, s, w + 0.012, -tn_soffit_d(s) + 0.13 + 0.05 * v) })
+    k.tn_skirt(1, s0, s1, w + 0.012, 0.02, 0.08)
+    for sd in [-1.0f32, 1.0] {
+        let b = k.put(tn_frame(1, TN_X_HI + sd * (TN_SPAN - 0.36)))
+        k.use(m.cream, 0)
+        k.tn_disc(0.0, -0.36, w + 0.02, 0.19, 24)
+        k.use(m.red, 0)
+        k.tn_disc(0.0, -0.36, w + 0.03, 0.12, 24)
+        k.at = b
+    }
+    for sd in [-1.0f32, 1.0] { k.tn_bridge_pier(m, TN_X_HI + sd * (TN_SPAN + 0.22)) }
+    k.use(m.floor, 0)
+    k.tn_strip(1, TN_UP0, TN_UP1, 0.95, TN_UP_W, 0.28)
+    k.tn_platform_edge(m, 1, TN_UP0, TN_UP1, 1.0, 0.28, 0.3)
+    k.use(m.stone, 0)
+    k.tn_strip(1, TN_UP0, TN_UP1, 0.95, TN_UP_W, -0.2)
+    k.use(m.teal, 0)
+    k.tn_skirt(1, TN_UP0, TN_UP1, TN_UP_W, -0.2, 0.28)
+    k.tn_face(tn_on(1, TN_UP0, 0.95, -0.2), tn_on(1, TN_UP0, TN_UP_W, -0.2), tn_on(1, TN_UP0, TN_UP_W, 0.28), tn_on(1, TN_UP0, 0.95, 0.28))
+    k.use(m.red, 0)
+    k.tn_skirt(1, TN_UP0, TN_UP1, TN_UP_W + 0.012, 0.06, 0.16)
+    let p = tn_on(1, 11.65, TN_UP_W - 0.3, -0.2)
+    k.tn_column(m, p.x, p.z, TN_LOW_FL, p.y)
+    k.use(m.teal, 0)
+    for s in [TN_UP0 + 0.12, TN_UP0 + 0.5] {
+        k.tn_beam(tn_arc(tn_on(1, s, 0.98, -0.50), tn_on(1, s, 1.3, -0.42), tn_on(1, s, 1.7, -0.24), tn_on(1, s, TN_UP_W - 0.05, -0.22), 8), 0.16, 0.08, 0.10, 0.10, v3(1.0, 0.0, 0.0))
+    }
+    k.use(m.red, 0)
+    k.tube(tn_along(1, TN_HI_IN + 0.8, TN_UP0, 0.98, 0.36), [0.025], 6)
+    k.use(STEEL, TN_TEAL)
+    for i in 0..12 { let s = mix(TN_HI_IN + 0.8, TN_UP0, f(i) / 11.0); k.rod(tn_on(1, s, 0.98, 0.12), tn_on(1, s, 0.98, 0.36), 0.015, 5) }
+    let hb = k.put(tn_frame(1, TN_HI_END - 0.75).then(shift(0.0, 0.04, 0.0)))
+    k.tn_buffer(m)
+    k.at = hb
+    k.use(m.teal, 0)
+    k.tn_face(tn_on(1, s1, -w, -0.42), tn_on(1, s1, w, -0.42), tn_on(1, s1, w, 0.12), tn_on(1, s1, -w, 0.12))
+    k.tn_face(tn_on(1, TN_UP1, 0.95, -0.2), tn_on(1, TN_UP1, TN_UP_W, -0.2), tn_on(1, TN_UP1, TN_UP_W, 0.28), tn_on(1, TN_UP1, 0.95, 0.28))
+    let hp = tn_on(1, TN_HI_END - 0.3, 0.0, -0.42)
+    k.tn_column(m, hp.x, hp.z, TN_LOW_FL, hp.y)
+    k.tn_rail_run(m, 1, TN_UP0, TN_LAND - 0.62, TN_UP_W - 0.05, 0.28)
+    k.tn_rail_run(m, 1, TN_LAND + 0.62, TN_UP1, TN_UP_W - 0.05, 0.28)
+    k.use(m.red, 0)
+    k.rod(tn_on(1, TN_UP0 + 0.03, 1.2, 0.88), tn_on(1, TN_UP0 + 0.03, TN_UP_W - 0.05, 0.88), 0.028, 6)
+    k.use(STEEL, TN_TEAL)
+    for o in [1.2f32, 1.7] { k.rod(tn_on(1, TN_UP0 + 0.03, o, 0.28), tn_on(1, TN_UP0 + 0.03, o, 0.88), 0.016, 5) }
+}
+
+fn Kit.tn_bridge_pier(mut k: Kit, m: TnLooks, s: f32) {
+    let b = k.put(tn_frame(1, s))
+    let h = TN_HIGH - TN_LOW_FL
+    k.use(m.stone, 0)
+    k.box(-0.26, -h, -1.05, 0.26, -0.40, 1.05)
+    k.use(m.tile2, 0)
+    k.box(-0.32, -h, -1.12, 0.32, -h + 0.35, 1.12)
+    k.use(m.cream, 0)
+    k.box(-0.34, -1.66, -1.12, 0.34, -1.52, 1.12)
+    k.box(-0.32, -0.52, -1.10, 0.32, -0.40, 1.10)
+    k.use(m.red, 0)
+    k.tn_rect(-0.08, -h + 0.5, 0.08, -0.65, 1.056)
+    k.at = b
+}
+
+fn Kit.tn_column(mut k: Kit, m: TnLooks, x: f32, z: f32, y0: f32, y1: f32) {
+    let h = y1 - y0
+    k.use(m.teal, 0)
+    k.turned(x, y0, z, [v2(0.0, 0.0), v2(0.2, 0.0), v2(0.2, 0.18), v2(0.12, 0.3), v2(0.10, h - 0.35), v2(0.16, h - 0.15), v2(0.26, h), v2(0.0, h)], 16)
+    k.use(m.red, 0)
+    k.turned(x, y0 + h - 0.42, z, [v2(0.125, 0.0), v2(0.125, 0.08)], 16)
+}
+
+fn Kit.tn_rail_run(mut k: Kit, m: TnLooks, line: u64, s0: f32, s1: f32, o: f32, h: f32) {
+    k.use(m.red, 0)
+    k.tube(tn_along(line, s0, s1, o, h + 0.6), [0.028], 6)
+    k.use(STEEL, TN_TEAL)
+    k.tube(tn_along(line, s0, s1, o, h + 0.32), [0.012], 4)
+    let n = umax(((s1 - s0) / 0.6).to_u64(), 1)
+    for i in 0..n + 1 { let s = mix(s0, s1, f(i) / f(n)); k.rod(tn_on(line, s, o, h), tn_on(line, s, o, h + 0.6), 0.016, 5) }
+}
+
+fn Kit.tn_buffer(mut k: Kit, m: TnLooks) {
+    k.use(STEEL, CHARCOAL)
+    for sd in [-0.45f32, 0.45] {
+        k.strut(v3(0.0, 0.05, sd), v3(0.0, 0.62, sd), 0.08, 0.08)
+        k.strut(v3(0.5, 0.05, sd), v3(0.0, 0.6, sd), 0.07, 0.07)
+    }
+    for i in 0..6 {
+        k.use(ENAMEL, if i % 2 == 0 { TN_RED } else { TN_CREAM })
+        let z = -0.75 + 0.25 * f(i)
+        k.box(-0.10, 0.50, z, 0.04, 0.74, z + 0.25)
+    }
+    k.use(RUBBER, 0)
+    for sd in [-0.45f32, 0.45] { k.rod(v3(-0.10, 0.62, sd), v3(-0.24, 0.62, sd), 0.09, 12) }
+    k.use(m.red, 0)
+    k.box(-0.06, 0.74, -0.16, 0.0, 0.92, 0.16)
+}
+
+const TN_STAIR_N: u64 = 16
+const TN_LAND: f32 = 13.2
+const TN_STAIR_Z: f32 = -3.05
+const TN_STAIR_TOP: f32 = 5.25
+
+fn tn_sweep(t: f32) -> V3 { v3(mix(1.75, TN_STAIR_TOP, t), mix(TN_LOW_FL, TN_HIGH_FL, t), TN_STAIR_Z) }
+fn tn_sweep_side(t: f32) -> V3 { v3(0.0, 0.0, 1.0) }
+fn tn_sweep_w(t: f32) -> f32 { 0.55 }
+fn tn_sweep_at(t: f32, o: f32, h: f32) -> V3 { tn_sweep(t).go(tn_sweep_side(t), o * tn_sweep_w(t)).add(v3(0.0, h, 0.0)) }
+
+fn Kit.tn_sweep_stair(mut k: Kit, m: TnLooks) {
+    let lx = TN_STAIR_TOP + 1.25
+    let lz = TN_STAIR_Z + 0.55
+    k.use(m.floor, 0)
+    k.box(TN_STAIR_TOP, TN_HIGH_FL - 0.1, -3.8, lx, TN_HIGH_FL, lz)
+    k.use(m.teal, 0)
+    k.box(TN_STAIR_TOP, TN_HIGH_FL - 0.3, -3.8, lx, TN_HIGH_FL - 0.1, lz + 0.01)
+    k.use(m.red, 0)
+    k.box(TN_STAIR_TOP, TN_HIGH_FL - 0.2, lz + 0.01, lx, TN_HIGH_FL - 0.12, lz + 0.02)
+    k.tube([v3(TN_STAIR_TOP, TN_HIGH_FL + 0.85, lz), v3(lx, TN_HIGH_FL + 0.85, lz), v3(lx, TN_HIGH_FL + 0.85, -3.7)], [0.04], 8)
+    k.use(STEEL, TN_TEAL)
+    k.tube([v3(TN_STAIR_TOP, TN_HIGH_FL + 0.52, lz), v3(lx, TN_HIGH_FL + 0.52, lz), v3(lx, TN_HIGH_FL + 0.52, -3.7)], [0.012], 5)
+    for i in 1..6 { let x = mix(TN_STAIR_TOP, lx, f(i) / 5.0); k.rod(v3(x, TN_HIGH_FL, lz), v3(x, TN_HIGH_FL + 0.85, lz), 0.014, 5) }
+    for i in 1..5 { let z = mix(lz, -3.7, f(i) / 5.0); k.rod(v3(lx, TN_HIGH_FL, z), v3(lx, TN_HIGH_FL + 0.85, z), 0.014, 5) }
+    k.tn_column(m, lx - 0.2, lz - 0.2, TN_LOW_FL, TN_HIGH_FL - 0.3)
+    let n = TN_STAIR_N
+    let rise = (TN_HIGH_FL - TN_LOW_FL) / f(n)
+    for i in 0..n {
+        let t0 = f(i) / f(n)
+        let t1 = f(i + 1) / f(n)
+        let y = TN_LOW_FL + rise * f(i + 1)
+        let a = tn_sweep_at(t0, -1.0, 0.0)
+        let b = tn_sweep_at(t0, 1.0, 0.0)
+        let c = tn_sweep_at(t1, 1.0, 0.0)
+        let d = tn_sweep_at(t1, -1.0, 0.0)
+        k.use(m.stone, 0)
+        k.solid([v2(a.x, a.z), v2(b.x, b.z), v2(c.x, c.z), v2(d.x, d.z)], y - rise - 0.12, y)
+        k.use(m.teal, 0)
+        k.tn_face(v3(a.x, y - rise, a.z).lerp(v3(d.x, y - rise, d.z), -0.03), v3(b.x, y - rise, b.z).lerp(v3(c.x, y - rise, c.z), -0.03), v3(b.x, y - 0.03, b.z).lerp(v3(c.x, y - 0.03, c.z), -0.03), v3(a.x, y - 0.03, a.z).lerp(v3(d.x, y - 0.03, d.z), -0.03))
+    }
+    let seg: u64 = 32
+    k.use(m.stone, 0)
+    k.sheet(seg, 1, { u, v => let p = tn_sweep_at(u, v * 2.0 - 1.0, -0.16); v3(p.x, max(p.y, TN_LOW_FL), p.z) })
+    for sd in [-1.0f32, 1.0] {
+        k.use(m.teal, 0)
+        k.sheet(seg, 1, { u, v => let p = tn_sweep_at(u, sd * 1.02, mix(-0.22, 0.22, v)); v3(p.x, max(p.y, TN_LOW_FL), p.z) })
+        k.use(ENAMEL, TN_CREAM)
+        k.sheet(seg, 1, { u, v => tn_sweep_at(u, sd * 1.03, mix(0.10, 0.16, v)) })
+        k.use(m.red, 0)
+        k.tube([tn_sweep_at(f(i) / f(seg), sd, 0.85) for i in 0..seg + 1], [0.04], 8)
+        k.use(STEEL, TN_TEAL)
+        for i in 0..n + 1 {
+            let t = f(i) / f(n)
+            k.rod(tn_sweep_at(t, sd, 0.15), tn_sweep_at(t, sd, 0.85), 0.014, 5)
+        }
+        k.tube([tn_sweep_at(f(i) / f(seg), sd, 0.52) for i in 0..seg + 1], [0.012], 5)
+        let p = tn_sweep_at(0.0, sd, 0.0)
+        k.use(m.teal, 0)
+        k.turned(p.x, p.y, p.z, [v2(0.13, 0.0), v2(0.13, 0.12), v2(0.10, 0.16), v2(0.10, 0.86), v2(0.14, 0.90), v2(0.14, 0.96), v2(0.0, 0.96)], 14)
+        k.use(m.red, 0)
+        k.turned(p.x, p.y + 0.96, p.z, [v2(0.11, 0.0), v2(0.09, 0.06), v2(0.0, 0.10)], 14)
+    }
+}

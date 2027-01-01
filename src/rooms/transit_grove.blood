@@ -1,0 +1,140 @@
+namespace town
+
+const TN_MAPLES: [u32; 5] = [GINKGO, PERSIMMON, VERMILION, MAPLE, MADDER]
+
+fn tn_spot(sx: f32, z: f32) -> V3 { tn_g(tn_wx(sx, z), z) }
+fn tn_ledge(lx: f32, lz: f32) -> V3 {
+    let p = tn_gate_pt(lx, 0.0, lz)
+    v3(p.x, tn_crag_y(p.x, p.z) - 0.08, p.z)
+}
+
+fn tn_crag_front(lx: f32, ly: f32) -> V3 {
+    let z: f32 = 3.5
+    while z > -5.0 {
+        let p = tn_gate_pt(lx, ly, z)
+        if tn_crag_sdf(p) < 0.0 { return p }
+        z -= 0.06
+    }
+    tn_gate_pt(lx, ly, -0.5)
+}
+
+fn Kit.tn_vale_life(mut k: Kit, m: TnLooks) {
+    let d = dice(77)
+    let p = tn_ledge(-0.6, -2.2)
+    k.broadleaf(p.x, p.y, p.z, min(2.4, -1.3 - p.y), 2.1, TN_MAPLES, 0, 12)
+    p = tn_ledge(1.3, -2.6)
+    k.conifer(p.x, p.y, p.z, min(2.2, -1.2 - p.y), 0.6, 5)
+    p = tn_ledge(-3.4, -1.6)
+    k.conifer(p.x, p.y, p.z, 2.6, 0.7, 8)
+    for q in [v3(-2.6, 0.35, -0.6), v3(2.2, 0.4, -0.8), v3(-0.2, 0.35, -1.0), v3(-4.2, 0.4, -1.6), v3(1.4, 0.3, -1.2)] {
+        p = tn_ledge(q.x, q.z)
+        k.shrub(p.x, p.y - 0.05, p.z, q.y, GREENS, if q.x < 0.0 { VERMILION } else { 0 })
+    }
+    let lx: f32 = -3.9
+    while lx < 3.0 {
+        let crest_y = tn_crag_top(lx)
+        let w = tn_crag_front(lx, crest_y - 0.75)
+        let back = tn_gate_local(w)
+        p = tn_ledge(lx, back.z - 0.35)
+        let r = d.span(0.30, 0.46)
+        k.shrub(p.x, p.y - 0.12, p.z, r, if d.roll() < 0.3 { COOL_GREENS } else { GREENS }, if d.roll() < 0.35 { VERMILION } else { 0 })
+        lx += d.span(0.7, 1.2)
+    }
+    for i in 0..44 {
+        let x0 = d.span(-4.2, 3.4)
+        let y0 = d.span(0.5, tn_crag_top(x0) - 0.5)
+        if abs(x0) < 2.5 && y0 < 3.75 { continue }
+        let joint = i % 3 == 0
+        let len = if joint { d.span(0.4, 0.8) } else { d.span(0.6, 1.3) }
+        let run: Vec<V3> = []
+        for j in 0..6 {
+            let t = f(j) / 5.0 * len
+            let qx = if joint { x0 + 0.06 * sin(t * 9.0 + f(i)) } else { x0 + t }
+            let qy = if joint { y0 - t } else { y0 - 0.09 * t + 0.04 * sin(t * 5.0 + f(i)) }
+            if abs(qx) < 2.4 && qy < 3.7 { break }
+            let w = tn_crag_front(qx, qy)
+            run.push(w.lerp(TN_EYE, 0.004))
+        }
+        if run.len() > 2 { k.faint_mark(run, 1.8, 11, 0.85) }
+    }
+    for q in [v3(-1.7, 3.85, 0.40), v3(-1.1, 4.0, 0.30), v3(1.2, 4.0, 0.44), v3(1.8, 4.35, 0.36), v3(2.0, 3.75, 0.38), v3(2.75, 2.7, 0.44), v3(3.0, 2.2, 0.34), v3(3.2, 1.2, 0.42), v3(-2.9, 2.2, 0.40), v3(2.5, 0.45, 0.45)] {
+        let w = tn_crag_front(q.x, q.y)
+        k.foliage(w.add(v3(0.0, -0.05, 0.12)), v3(q.z * 1.25, q.z * 0.8, q.z * 0.8), GREENS, 0.2)
+        if q.x > 2.0 || q.x < -1.5 {
+            for i in 0..6 { k.bloom(w.add(v3(d.sway(q.z), d.sway(q.z * 0.5), q.z * 0.85)), v3(0.0, 0.3, 1.0).norm(), 0.11, if q.x > 2.0 { IVORY } else { VERMILION }, GINKGO, 5) }
+        }
+    }
+    for q in [v3(-1.5, 3.8, 1.0), v3(1.3, 3.9, 1.4), v3(1.9, 3.7, 1.0), v3(2.8, 2.6, 1.6), v3(-2.9, 2.1, 1.1)] {
+        let w = tn_crag_front(q.x, q.y)
+        k.spill(w.x - 0.35, w.x + 0.35, w.y, w.z + 0.4, q.z, 1.8, if q.x > 2.0 { IVORY } else { 0 })
+    }
+    let far: [V3; 9] = [v3(-5.4, 3.2, -11.0), v3(-6.5, 4.0, -13.5), v3(-5.2, 4.4, -15.0), v3(-6.3, 4.4, -17.0), v3(-5.8, 3.6, -19.5), v3(-6.6, 4.6, -21.0), v3(-4.6, 4.0, -18.0), v3(-5.6, 3.0, -13.0), v3(-6.2, 3.0, -22.0)]
+    for i in 0..far.len() {
+        let q = far[i]
+        p = tn_spot(q.x, q.z)
+        if abs(p.x - tn_brook_x(p.z)) < 1.6 { p = tn_g(tn_brook_x(p.z) + 1.9, p.z) }
+        p = tn_g(max(p.x, tn_wx(-6.3, p.z)), p.z)
+        if i % 3 == 0 { k.broadleaf(p.x, p.y, p.z, q.y, q.y * 0.75, if i == 3 { AUTUMN_GREENS } else { GREENS }, 0, 20 + i.to_u32()) }
+        else { k.conifer(p.x, p.y, p.z, q.y * 1.1, q.y * 0.26, 30 + i.to_u32()) }
+    }
+    p = tn_spot(-5.75, -7.6)
+    k.broadleaf(p.x, p.y, p.z, 3.0, 2.2, GREENS, 0, 4)
+
+    for i in 0..16 {
+        let z = -4.8 - f(i) * 0.7 - d.roll() * 0.4
+        let sd: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let x = tn_brook_x(z) + sd * (0.5 + 0.05 * -z) * 1.15
+        if i % 3 == 0 { k.use(ROCK, 0); k.stone(x, tn_ground(x, z) - 0.05, z, d.span(0.14, 0.28), 60 + i.to_u32()) }
+        else { k.reeds(x, tn_ground(x, z), z, 0.18, d.span(0.4, 0.7)) }
+    }
+    for i in 0..5 { let z = -5.5 - 1.8 * f(i); let x = tn_brook_x(z) + d.sway(0.3); k.glint(v3(x, tn_ground(x, z) + 0.16, z), 0.2, 2.0, 1) }
+    for i in 0..4 {
+        let x = tn_brook_x(-6.6) - 0.6 + 0.42 * f(i)
+        let z = -6.6 + 0.12 * sin(f(i) * 2.0)
+        k.use(m.rock4, 0)
+        k.turned(x, tn_ground(tn_brook_x(z), z) - 0.1, z, [v2(0.20, 0.0), v2(0.19, 0.30), v2(0.15, 0.33), v2(0.0, 0.33)], 10)
+    }
+    p = tn_g(tn_brook_x(-6.0) + 0.75, -6.0)
+    k.reeds(p.x, p.y, p.z, 0.25, 1.0)
+    k.use(ROCK, 0)
+    for q in [v3(-2.9, 0.35, 0.75), v3(-3.6, 0.45, 0.3), v3(-4.6, 0.5, -0.6), v3(2.6, 0.3, 0.9), v3(3.3, 0.4, 1.9)] {
+        let w = tn_gate_pt(q.x, 0.0, q.z)
+        k.use(m.rock3, 0)
+        k.stone(w.x, tn_ground(w.x, w.z) - 0.08, w.z, q.y, (q.y * 100.0).to_u32())
+    }
+    let flowers: [u32; 4] = [WISTERIA, IVORY, SAFFRON, CORALSTONE]
+    for i in 0..150 {
+        let x = d.span(-9.5, -2.3)
+        let z = d.span(-8.0, -0.15)
+        if tn_track_gap(x, z) < 1.45 || (abs(x - tn_brook_x(z)) < 1.1 && z < -3.8) { continue }
+        let y = tn_ground(x, z)
+        if tn_crag_sdf(v3(x, y + 0.3, z)) < 0.2 { continue }
+        if v2(x - TN_KID.x, z - TN_KID.z).len() < 0.5 { continue }
+        k.tuft(x, y, z, d.span(0.12, 0.26), 6)
+        if d.roll() < 0.5 {
+            let tip = v3(x + d.sway(0.05), y + d.span(0.18, 0.32), z)
+            k.mark([v3(x, y, z), tip], 1.3, 6)
+            k.bloom(tip, v3(d.sway(0.4), 0.8, 0.7).norm(), d.span(0.07, 0.12), d.pick(flowers), GINKGO, 6)
+        }
+    }
+    for q in [v3(-2.75, 0.32, -0.5), v3(-2.6, 0.26, -1.5), v3(-4.3, 0.22, -0.35)] { k.shrub(q.x, tn_ground(q.x, q.z), q.z, q.y, GREENS, VERMILION) }
+    k.tn_signal(m, tn_on(2, TN_GATE_S + 1.3, 1.45, -0.05))
+    p = tn_g(-4.75, -0.55)
+    k.sheep(p.x, p.y, p.z, 1.25, 0.95, true)
+    p = tn_g(-5.45, -0.40)
+    k.sheep(p.x, p.y, p.z, 1.0, 0.62, false)
+    p = tn_spot(-5.6, -9.6)
+    k.sheep(p.x, p.y, p.z, 0.8, 1.2, true)
+    p = tn_spot(-5.35, -9.0)
+    k.sheep(p.x, p.y, p.z, -1.0, 1.1, false)
+}
+
+fn Kit.tn_signal(mut k: Kit, m: TnLooks, p: V3) {
+    k.use(STEEL, CHARCOAL)
+    k.tn_post(p.x, p.y - 0.1, p.y + 1.9, p.z, 0.035)
+    k.prism(rounded2(p.x - 0.11, p.y + 1.7, p.x + 0.11, p.y + 2.15, 0.08), p.z, p.z + 0.1)
+    k.use(m.green_led, 0)
+    k.tn_disc(p.x, p.y + 1.82, p.z + 0.105, 0.06, 12)
+    k.use(m.dim, 0)
+    k.tn_disc(p.x, p.y + 2.02, p.z + 0.105, 0.06, 12)
+}

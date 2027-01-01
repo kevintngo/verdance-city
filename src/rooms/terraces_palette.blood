@@ -1,0 +1,193 @@
+namespace town
+
+const TR_DYE0: u32 = 160
+const TR_SAGE0: u32 = 160
+const TR_SAGE1: u32 = 161
+const TR_SAGE2: u32 = 162
+const TR_SAGE3: u32 = 163
+const TR_SAGE4: u32 = 164
+const TR_STRAW0: u32 = 165
+const TR_STRAW1: u32 = 166
+const TR_STRAW2: u32 = 167
+const TR_OLIVE0: u32 = 168
+const TR_OLIVE1: u32 = 169
+const TR_AGAVE1: u32 = 171
+const TR_AGAVE2: u32 = 172
+const TR_ROSE: u32 = 173
+const TR_BLUSH: u32 = 174
+const TR_SIENNA: u32 = 175
+const TR_OCHRE: u32 = 176
+const TR_UMBER: u32 = 177
+const TR_MAUVE: u32 = 178
+const TR_AQUA0: u32 = 180
+const TR_AQUA1: u32 = 181
+const TR_AQUA2: u32 = 182
+const TR_AQUA3: u32 = 183
+const TR_TRAV0: u32 = 184
+const TR_TRAV1: u32 = 185
+const TR_TRAV2: u32 = 186
+const TR_TRAV3: u32 = 187
+const TR_BERRY: u32 = 188
+const TR_BERRY2: u32 = 189
+const TR_TILE: u32 = 190
+const TR_WOOD: u32 = 191
+const TR_CREAM: u32 = 192
+const TR_SAND: u32 = 193
+const TR_DARK: u32 = 194
+const TR_RUST: u32 = 195
+const TR_GLOOM: u32 = 196
+const TR_EARTH0: u32 = 197
+const TR_CLIFF0: u32 = 207
+
+const TR_PIGMENTS: [u32; 37] = [
+    0xc9cba6, 0xa8b08a, 0x8a9774, 0x6c7d60, 0x4f6050,
+    0xe6cc94, 0xcfa868, 0xae8452, 0xa09c62, 0x7c7c4c,
+    0xa6bcae, 0x7d9d92, 0x5c7c74,
+    0xc9806f, 0xecbfae, 0x9a4c34, 0xd69a50, 0x6a382c, 0xa8707a, 0xc4644a,
+    0xc4f0ea, 0x96e2dc, 0x6ed0d2, 0x4cb8c4,
+    0xf7f0e4, 0xeedcc6, 0xe0c0a4, 0xc89a80,
+    0xc02a6e, 0x9a2460,
+    0x3d8c8a, 0x7e4230,
+    0xf0dcc4, 0xdcb48e, 0x4a2c2a, 0xb0583a, 0x7a5058,
+]
+
+const TR_COURSES: u64 = 10
+const TR_COURSE_H: [f32; 10] = [0.24, 0.11, 0.30, 0.15, 0.09, 0.26, 0.17, 0.12, 0.22, 0.14]
+const TR_COURSE_SUM: f32 = 1.80
+const TR_COURSE_C: [u32; 10] = [0xc4705e, 0xdc9440, 0xd48a78, 0xa8503c, 0xe4b09a, 0xbc665c, 0xd0863e, 0x94443a, 0xd8a08a, 0xb25e58]
+const TR_CLIFF_C: [u32; 10] = [0xa8605a, 0xbc7c5c, 0xb47468, 0x8e4c48, 0xc48e7c, 0x9c5a5c, 0xb07454, 0x7e4244, 0xb88274, 0x96545a]
+
+fn tr_pigments(mut paints: Vec<V3>) {
+    while paints.len() < TR_DYE0.to_u64() { paints.push(V3 {}) }
+    for c in TR_PIGMENTS { paints.push(hex(c)) }
+    for c in TR_COURSE_C { paints.push(hex(c)) }
+    for c in TR_CLIFF_C { paints.push(hex(c)) }
+}
+
+const TR_SAGES: [u32; 5] = [TR_SAGE0, TR_SAGE1, TR_SAGE2, TR_SAGE3, TR_SAGE4]
+const TR_OLIVES: [u32; 5] = [TR_STRAW0, TR_SAGE1, TR_OLIVE0, TR_OLIVE1, TR_SAGE4]
+const TR_DRY: [u32; 5] = [TR_STRAW0, TR_STRAW1, TR_STRAW1, TR_STRAW2, TR_STRAW2]
+const TR_SHADES: [u32; 5] = [TR_SAGE1, TR_SAGE2, TR_SAGE3, TR_SAGE4, TR_SAGE4]
+
+@derive(Copy)
+struct TrVert { p: V3, n: V3, g: V2, h: f32 }
+fn tr_vlerp(a: TrVert, b: TrVert, t: f32) -> TrVert { TrVert { p: a.p.lerp(b.p, t), n: a.n.lerp(b.n, t), g: a.g.lerp(b.g, t), h: mix(a.h, b.h, t) } }
+
+fn tr_clip(poly: [TrVert], at: f32, above: bool, byx: bool) -> Vec<TrVert> {
+    let out: Vec<TrVert> = []
+    let n = poly.len()
+    for i in 0..n {
+        let a = poly[i]
+        let b = poly[(i + 1) % n]
+        let da = (if byx { a.p.x } else { a.h }) - at
+        let db = (if byx { b.p.x } else { b.h }) - at
+        let ia = if above { da >= 0.0 } else { da < 0.0 }
+        let ib = if above { db >= 0.0 } else { db < 0.0 }
+        if ia { out.push(a) }
+        if ia != ib { out.push(tr_vlerp(a, b, da / (da - db))) }
+    }
+    out
+}
+
+fn tr_emit(mut out: Vec<Tri>, t: Tri, poly: [TrVert], dye: u32) {
+    if poly.len() < 3 { return }
+    let a = poly[0]
+    for i in 1..poly.len() - 1 {
+        let b = poly[i]
+        let c = poly[i + 1]
+        if b.p.sub(a.p).cross(c.p.sub(a.p)).len() < 0.0000005 { continue }
+        out.push(Tri { a: a.p, b: b.p, c: c.p, na: a.n, nb: b.n, nc: c.n, ua: a.g, ub: b.g, uc: c.g, dye, ..t })
+    }
+}
+
+fn tr_course_h(p: V3, s: f32, wave: f32) -> f32 {
+    let x = (p.x + p.z * 0.6) / s
+    (p.y + 40.0) / s - wave * (0.05 * sin(x * 0.9 + 1.0) + 0.025 * sin(x * 2.3 + p.y / s * 0.8) + 0.012 * x)
+}
+
+fn Kit.tr_stratify(mut k: Kit, from: u64, look: u32, s: f32, wave: f32, first: u32) {
+    let out: Vec<Tri> = Vec.with_capacity<Tri>(k.tris.len() + 20000)
+    for i in 0..from { out.push(k.tris[i]) }
+    let colw = 0.5 * s
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if t.look != look || t.dye != 0 { out.push(t); continue }
+        let nrm = t.b.sub(t.a).cross(t.c.sub(t.a)).norm()
+        if abs(nrm.y) > 0.93 { out.push(Tri { dye: first + 2, ..t }); continue }
+        let tri: Vec<TrVert> = [TrVert { p: t.a, n: t.na, g: t.ua, h: tr_course_h(t.a, s, wave) }, TrVert { p: t.b, n: t.nb, g: t.ub, h: tr_course_h(t.b, s, wave) }, TrVert { p: t.c, n: t.nc, g: t.uc, h: tr_course_h(t.c, s, wave) }]
+        let x0 = min(t.a.x, min(t.b.x, t.c.x))
+        let x1 = max(t.a.x, max(t.b.x, t.c.x))
+        let cut = std.f32.floor(x0 / colw + 1.0) * colw
+        let left = tri
+        loop {
+            let col: Vec<TrVert> = []
+            if cut < x1 - 0.01 && x1 - x0 > colw * 0.6 {
+                col = tr_clip(left, cut, false, true)
+                left = tr_clip(left, cut, true, true)
+                for q in 0..col.len() { col[q].h = tr_course_h(col[q].p, s, wave) }
+                for q in 0..left.len() { left[q].h = tr_course_h(left[q].p, s, wave) }
+                cut += colw
+                tr_courses_of(mut out, t, col, first)
+            } else {
+                tr_courses_of(mut out, t, left, first)
+                break
+            }
+        }
+    }
+    k.tris = out
+}
+
+fn tr_courses_of(mut out: Vec<Tri>, t: Tri, col: [TrVert], first: u32) {
+    if col.len() < 3 { return }
+    let lo: f32 = 1.0e9
+    let hi: f32 = -1.0e9
+    for q in col { lo = min(lo, q.h); hi = max(hi, q.h) }
+    let base = std.f32.floor(lo / TR_COURSE_SUM) * TR_COURSE_SUM
+    let idx: u64 = 0
+    let rest: Vec<TrVert> = [q for q in col]
+    let guard: u64 = 0
+    while rest.len() >= 3 && guard < 400 {
+        guard += 1
+        let top = base + TR_COURSE_H[idx]
+        if top > lo {
+            if top >= hi { tr_emit(mut out, t, rest, first + idx.to_u32()); return }
+            tr_emit(mut out, t, tr_clip(rest, top, false, false), first + idx.to_u32())
+            rest = tr_clip(rest, top, true, false)
+        }
+        base = top
+        idx = (idx + 1) % TR_COURSES
+    }
+}
+
+fn Kit.tr_dust(mut k: Kit, from: u64, inside: bool) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        let l = t.look
+        if l == CANOPY || l == CANOPY_SOFT || l == BLADE || l == LEAF || l == FROND || l == LEAF_STALK || l == HEART || l == TURF || l == LAWN {
+            let d: u32 = match t.dye {
+                SUNLEAF | CHARTREUSE | PISTACHIO => TR_STRAW0
+                LICHEN | TILE_SAGE | MEADOW => TR_SAGE0
+                SAGE | GROVE => TR_SAGE1
+                CLOVER | GREEN | OLIVE => TR_SAGE2
+                MOSS | JADE | EMERALD | MALACHITE => TR_SAGE3
+                FERN | DEEP_GREEN | TILE_GREEN | FOREST | SPRUCE => TR_SAGE4
+                0 => TR_SAGE2
+                _ => t.dye
+            }
+            k.tris[i].dye = d
+        } else if inside && (l == OAK || l == POSTS || l == BEAMS || l == BOARDS) {
+            if t.dye == 0 || t.dye == CEDAR || t.dye == NUT { k.tris[i].dye = TR_RUST }
+            if t.dye == ASHWOOD || t.dye == PINE { k.tris[i].dye = TR_SAND }
+        } else if l == OAK || l == POSTS || l == BEAMS || l == BOARDS || l == SLATS || l == WOOD || l == DECK {
+            let d: u32 = match t.dye {
+                0 | CEDAR | NUT => TR_WOOD
+                ASHWOOD | PINE => TR_OCHRE
+                WALNUT => TR_UMBER
+                _ => t.dye
+            }
+            k.tris[i].dye = d
+        } else if l == GLULAM || l == GLULAM_UP {
+            k.tris[i].dye = TR_SIENNA
+        }
+    }
+}

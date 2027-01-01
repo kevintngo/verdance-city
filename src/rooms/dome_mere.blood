@@ -1,0 +1,117 @@
+namespace town
+
+fn Kit.dm_dab(mut k: Kit, c: V3, half: f32, deep: f32) {
+    k.sheet(6, 1, { u, v => let a = u * 2.0 - 1.0; v3(c.x + a * half, c.y, min(c.z + (v - 0.5) * 2.0 * deep * sqrt(max(1.0 - a * a, 0.0)), -0.01)) })
+}
+fn Kit.dm_dab2(mut k: Kit, c: V3, half: f32, tall: f32) {
+    k.sheet(6, 1, { u, v => let a = u * 2.0 - 1.0; v3(c.x + a * half, c.y + (v - 0.5) * 2.0 * tall * sqrt(max(1.0 - a * a, 0.0)), c.z) })
+}
+
+fn dm_surface_tone(p: V3) -> f32 {
+    let dx = (p.x - DM_POOL.x) / 1.25
+    let dz = (p.z - DM_POOL.z) / 1.05
+    let r2 = dx * dx + dz * dz
+    let edge = sqrt(dm_sq2(p.x - DM_PIT_X) + dm_sq2(p.z / DM_DEEPER)) / 3.2
+    0.16 + 0.62 * std.f32.exp(-r2) + 0.22 * std.f32.exp(-r2 * 0.25) - 0.18 * step(0.7, 1.0, edge) + 0.06 * noise2(p.x * 1.2, p.z * 5.0, 21)
+}
+
+fn dm_bed_at(x: f32) -> f32 {
+    let q = abs(x - DM_PIT_X)
+    let base = through([v2(0.0, -8.22), v2(1.1, -8.18), v2(2.15, -8.02), v2(2.85, -7.65), v2(3.12, -7.05), v2(3.4, -6.8)], q)
+    base + 0.42 * std.f32.exp(-dm_sq2((x - DM_GAP_X + 0.2) / 0.75)) + 0.06 + 0.04 * noise2(x * 3.0, 1.0, 8)
+}
+
+fn dm_deep_tone(x: f32, y: f32) -> f32 {
+    let t = sat((DM_SEA - y) / 1.4)
+    let ax = DM_POOL.x + 0.1 + 0.3 * t
+    let near = std.f32.exp(-dm_sq2((x - ax) / 1.6))
+    let q = v2(x - 0.3 * t + 0.0, DM_SUN1.y - 0.05)
+    let ray = dm_beam_at(v2(q.x + (DM_SUN1.x - DM_POOL.x), q.y)) * (1.0 - t)
+    0.50 - 0.36 * t + 0.22 * near - 0.14 * step(1.8, 3.1, abs(x - DM_PIT_X)) + 0.22 * ray + 0.04 * noise2(x * 1.5, y * 6.0, 22)
+}
+
+fn Kit.dm_cenote_water(mut k: Kit, g: DmKarst, inner_r: [V2], inner_l: [V2]) {
+    let d = dice(606)
+    k.dm_grid(120, 70, g.wash, { u, v => v3(mix(-4.6, 3.4, u), DM_SEA, -4.4 * v - 0.004) }, { p, _, _, _ =>
+        if sqrt(dm_sq2(p.x - DM_PIT_X) + dm_sq2(p.z / DM_DEEPER)) > 4.0 { 0 } else { dm_tone(DM_R_WATER, dm_surface_tone(p)) }
+    })
+    k.look = g.wash
+    for i in 0..170 {
+        let a = d.span(0.02, PI - 0.02)
+        let r = 3.0 * sqrt(d.roll())
+        let p = v3(DM_PIT_X + cos(a) * r, DM_SEA + 0.004 + 0.00005 * f(i), -sin(a) * r * DM_DEEPER - 0.05)
+        let t = dm_surface_tone(p)
+        k.dye = dm_tone(DM_R_WATER, t + if i % 3 == 0 { -0.12 } else { 0.14 })
+        k.dm_dab(p, d.span(0.12, 0.45), d.span(0.02, 0.05))
+    }
+    for i in 0..40 {
+        let p = v3(DM_POOL.x + d.sway(1.1), DM_SEA + 0.016, DM_POOL.z + d.sway(1.0))
+        k.dye = dm_tone(DM_R_WATER, d.span(0.85, 1.0))
+        k.dm_dab(p, d.span(0.06, 0.25), d.span(0.015, 0.035))
+    }
+    for i in 0..12 { k.glint(v3(DM_POOL.x + d.sway(1.6), DM_SEA + 0.03, d.span(-2.6, -0.2)), d.span(0.12, 0.3), 2.2, 1) }
+
+    let xl = dm_x_at(inner_l, DM_SEA) - 0.1
+    let xr = dm_x_at(inner_r, DM_SEA) + 0.1
+    k.dm_grid(150, 40, g.wash, { u, v => v3(mix(xl, xr, u), mix(DM_SEA, DM_BED - 0.05, v), -0.02) }, { p, _, _, _ => dm_tone(DM_R_DEEP, dm_deep_tone(p.x, p.y)) })
+    k.use(g.wash, dm_tone(DM_R_WATER, 0.6))
+    k.flat([v3(xl, DM_SEA, 0.0), v3(xr, DM_SEA, 0.0), v3(xr, DM_SEA, -0.03), v3(xl, DM_SEA, -0.03)])
+
+    for b in dm_beams() {
+        if b.3 < 0.5 { continue }
+        let x = DM_SUN1.x + b.1 + 0.05
+        let l = 0.7 + 0.6 * b.3
+        for i in 0..3 {
+            let w = b.2 * (0.9 - 0.28 * f(i))
+            let ll = l * (1.0 - 0.22 * f(i))
+            let z = -0.016 + 0.002 * f(i)
+            k.dm_grid(1, 10, g.wash, { u, v => v3(x + 0.25 * ll * v + (u * 2.0 - 1.0) * w * (1.0 - 0.75 * v), DM_SEA - ll * v, z) },
+                { p, _, _, v => dm_tone(DM_R_DEEP, dm_deep_tone(p.x, p.y) + (0.10 + 0.08 * f(i)) * (1.0 - 0.6 * v)) })
+        }
+    }
+    k.look = g.wash
+    for i in 0..60 {
+        let x = d.span(xl + 0.4, xr - 0.4)
+        let y = DM_SEA - 0.05 - 0.9 * power(d.roll(), 1.6)
+        if y < dm_bed_at(x) + 0.1 { continue }
+        k.dye = dm_tone(DM_R_DEEP, dm_deep_tone(x, y) + 0.12)
+        k.dm_dab2(v3(x, y, -0.008), d.span(0.1, 0.35), d.span(0.008, 0.018))
+    }
+
+    k.dm_grid(120, 6, g.wash, { u, v => let x = mix(xl, xr, u); v3(x, mix(min(dm_bed_at(x), DM_SEA), DM_BED - 0.05, v), -0.004) },
+        { p, _, _, v => dm_tone(DM_R_BED, 0.55 - 0.35 * v + 0.3 * std.f32.exp(-dm_sq2((p.x - DM_POOL.x) / 1.5)) + 0.1 * noise2(p.x * 5.0, p.y * 5.0, 4)) })
+    for i in 0..34 {
+        let x = if i < 14 { DM_GAP_X - 0.2 + d.sway(0.9) } else { d.span(xl + 0.3, xr - 0.3) }
+        let s = d.span(0.06, 0.2)
+        let y = dm_bed_at(x) + s * 0.1
+        if y > DM_SEA - 0.15 { continue }
+        let lit = 0.35 + 0.35 * std.f32.exp(-dm_sq2((x - DM_POOL.x) / 1.6)) + d.sway(0.08)
+        k.use(g.soft, dm_tone(DM_R_BED, lit - 0.15))
+        let z = 0.004 + 0.0004 * f(i)
+        k.dm_face(blob2(x, y, s * 1.3, s * 0.8, 0.15, d.seed()), z)
+        k.use(g.wash, dm_tone(DM_R_BED, lit + 0.12))
+        k.dm_face(blob2(x - s * 0.2, y + s * 0.3, s * 0.85, s * 0.38, 0.15, d.seed()), z + 0.0002)
+    }
+    k.use(g.soft, dm_tone(DM_R_BED, 0.25))
+    let t0 = v3(0.3, dm_bed_at(0.3) + 0.02, 0.02)
+    let t1 = v3(1.5, dm_bed_at(1.5) + 0.22, 0.02)
+    k.flat([t0.add(v3(0.0, -0.07, 0.0)), t1.add(v3(0.0, -0.04, 0.0)), t1.add(v3(0.0, 0.04, 0.0)), t0.add(v3(0.0, 0.07, 0.0))])
+    let br = t0.lerp(t1, 0.6)
+    k.flat([br, br.add(v3(0.08, 0.0, 0.0)), br.add(v3(0.25, 0.25, 0.0))])
+    for x0 in [-3.3f32, -2.9, -2.5, 1.0, 1.7, 2.0, -0.5] {
+        let y0 = dm_bed_at(x0) - 0.03
+        for j in 0..6 {
+            let h = min(d.span(0.25, 0.65), DM_SEA - y0 - 0.15)
+            let x = x0 + d.sway(0.12)
+            let ph = d.roll() * TAU
+            k.use(g.soft, dm_tone(DM_R_WEED, d.span(0.3, 0.8)))
+            k.sheet(1, 8, { u, v => v3(x + 0.07 * sin(v * 5.0 + ph) * v + (u - 0.5) * 0.07 * sin(PI * (0.1 + 0.88 * v)), y0 + v * h, 0.024 + 0.001 * f(j)) })
+        }
+    }
+    for i in 0..14 {
+        let p = v3(d.span(-2.8, 1.6), d.span(-7.7, -7.0), 0.03)
+        let r = d.span(0.012, 0.03)
+        k.faint_mark([p.add(v3(cos(f(j) / 8.0 * TAU) * r, sin(f(j) / 8.0 * TAU) * r, 0.0)) for j in 0..9], 1.3, 1, 0.7)
+    }
+    k.faint_mark([v3(mix(xl + 0.12, xr - 0.12, f(i) / 40.0), DM_SEA + 0.006 * sin(f(i) * 1.3), 0.03) for i in 0..41], 2.6, 1, 0.85)
+}

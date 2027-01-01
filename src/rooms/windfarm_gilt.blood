@@ -1,0 +1,110 @@
+namespace town
+
+const WF_CHALK: u32 = 192
+const WF_CHALK2: u32 = 193
+const WF_CHALK3: u32 = 194
+const WF_OAKEN: u32 = 195
+const WF_OAKEN2: u32 = 196
+const WF_DOWNS: u32 = 197
+const WF_DOWNS2: u32 = 198
+const WF_WEIGHT: u32 = 199
+const WF_HONEYSKIN: u32 = 200
+const WF_CREAMSKIN: u32 = 201
+const WF_SAFFSKIN: u32 = 202
+const WF_RUSSETSKIN: u32 = 203
+const WF_WHEAT2: u32 = 204
+const WF_BRONZE: u32 = 205
+const WF_THATCH: u32 = 206
+const WF_OCHREWOOD: u32 = 207
+const WF_PLUMSKIN: u32 = 209
+const WF_CUT1: u32 = 210
+const WF_CUT2: u32 = 211
+const WF_CUT3: u32 = 212
+const WF_FRESH: u32 = 213
+const WF_FRESH2: u32 = 214
+const WF_SAWN: u32 = 215
+const WF_SAWN2: u32 = 216
+const WF_RECESS: u32 = 217
+const WF_DUST: u32 = 218
+const WF_MARL: u32 = 219
+const WF_ALLOY: u32 = 220
+const WF_FLANK: u32 = 221
+const WF_SEAM: u32 = 222
+
+fn wf_skin(c: u32) -> Look { Look { pale: 1.02, rough: 0.0, wash: hex(c), ember: v3(0.30, 0.52, 0.48), pitch: 7.0, ink: 7, tinted: true, line: 0.85, crease: 0.5, thin: 0.7, most: 0.45 } }
+
+fn Kit.wf_more_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.12, motley: 0.0, wash: hex(0xf8eed8), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.36 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.12, motley: 0.0, wash: hex(0xf0dfc0), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.36 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.12, motley: 0.0, wash: hex(0xe6cfaa), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.36 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.12, motley: 0.5, wash: hex(0xc98436), pitch: 6.5, ink: 7, edge: 7, line: 0.9, most: 0.66 })
+    let _ = k.stuff(Look { pale: 0.9, rough: 0.12, motley: 0.5, wash: hex(0x8e5230), pitch: 6.5, ink: 7, edge: 7, line: 0.9, most: 0.66 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: hex(0xc4b058), lined: false, ink: 7, edge: 7, line: 0.6, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.12, wash: hex(0xd8bc62), lined: false, ink: 7, edge: 7, line: 0.6, most: 0.5 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.25, motley: 0.4, wash: hex(0xa88a78), pitch: 7.0, ink: 7, most: 0.65 })
+    let _ = k.stuff(wf_skin(0xf2b84a))
+    let _ = k.stuff(wf_skin(0xfff0cc))
+    let _ = k.stuff(wf_skin(0xec9a22))
+    let _ = k.stuff(wf_skin(0xc0602e))
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.2, along: true, wash: hex(0xc9822a), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.45 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.05, wash: hex(0xc8923a), pitch: 6.0, ink: 7, line: 0.9, most: 0.6 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.3, along: true, wash: hex(0xc48a36), pitch: 5.0, ink: 7, most: 0.65, least: 0.28 })
+    let _ = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.15, bevel: 0.012, pale: 0.95, mixed: 0.14, motley: 0.6, rough: 0.06, wash: hex(0xc98a34), pitch: 7.5, ink: 7, tinted: true, most: 0.55, upright: true })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.25, wash: hex(0xd9c4a0), pitch: 8.0, ink: 7, most: 0.5 })
+    let _ = k.stuff(wf_skin(0x8a4a5a))
+    for c in [0x8a6444u32, 0xd2b48a, 0xead8b8] { let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.2, wash: hex(c), lined: false, ink: 7, edge: 7, line: 0.7, most: 0.3 }) }
+    let _ = k.stuff(Look { pale: 1.15, rough: 0.04, wash: hex(0xfff8e8), pitch: 9.0, ink: 16, edge: 7, line: 0.9, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.10, rough: 0.05, wash: hex(0xfbeacb), pitch: 9.0, ink: 16, edge: 7, line: 0.9, most: 0.30 })
+    let _ = k.stuff(Look { pale: 1.25, rough: 0.08, motley: 0.25, wash: hex(0xf6e6c8), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.20 })
+    let _ = k.stuff(Look { pale: 1.35, rough: 0.08, motley: 0.25, wash: hex(0xecd6b2), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.18 })
+    let _ = k.stuff(Look { pale: 1.2, rough: 0.10, motley: 0.2, wash: hex(0xc4a88e), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.30 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.15, wash: hex(0xeee2c8), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.4 })
+    let _ = k.stuff(Look { pale: 1.4, rough: 0.10, motley: 0.2, wash: hex(0xe2c49c), pitch: 9.0, ink: 16, edge: 7, line: 0.7, most: 0.18 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.02, wash: hex(0xd8d2c8), pitch: 7.0, ink: 11, line: 0.9, most: 0.55 })
+    let _ = k.stuff(Look { pale: 1.3, rough: 0.08, motley: 0.2, wash: hex(0xd2b898), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.26 })
+    let _ = k.stuff(Look { pale: 1.3, rough: 0.12, motley: 0.3, wash: hex(0xe8c48e), pitch: 9.0, ink: 16, edge: 7, line: 0.6, most: 0.2 })
+}
+
+fn wf_glaze(mut r: Room) {
+    for i in 1..r.paints.len() {
+        let d = i.to_u32()
+        if d == KHAKI || d == OATMEAL || (d >= FERN && d <= LICHEN) || (d >= FAIR && d <= SILVER) { continue }
+        let c = r.paints[i]
+        r.paints[i] = v3(min(c.x * 1.04 + 0.02, 1.0), c.y * 0.97 + 0.005, c.z * 0.80)
+    }
+}
+
+fn Kit.wf_harvest(mut k: Kit, from: u64) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if t.dye == 0 { continue }
+        let leafy = t.look == BLADE || t.look == CANOPY || t.look == CANOPY_SOFT || t.look == LEAF
+        let now = if leafy {
+            match t.dye {
+                CLOVER => LICHEN
+                FERN => MOSS
+                SPRUCE => LOAM
+                JADE => OLIVE
+                SAGE => SUNLEAF
+                GREEN => LICHEN
+                DEEP_GREEN => MOSS
+                _ => t.dye
+            }
+        } else {
+            match t.dye {
+                DENIM => MULBERRY
+                TEAL => SAFFRON
+                FOREST => SIENNA
+                SAGE => OCHRE
+                TERRACOTTA => PERSIMMON
+                WISTERIA => HEATHER
+                MORNING => BUTTER
+                HAZE => APRICOT
+                MEADOW => SAND
+                GROVE => OCHRE
+                _ => t.dye
+            }
+        }
+        k.tris[i].dye = now
+    }
+}

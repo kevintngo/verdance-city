@@ -1,0 +1,30 @@
+namespace town
+
+pub struct Room {
+    pub kit: Kit
+    pub looks: Vec<Look>
+    pub paints: Vec<V3>
+    pub day: Daylight
+    pub hand: Hand
+    pub tint: Tint
+    pub left: f32
+    pub right: f32
+    pub top: f32
+    pub bottom: f32
+    pub fronts: Vec<Front> = []
+    pub moves: Vec<Moving> = []
+    pub ghosts: Vec<Tri> = []
+    pub trim: f32 = 0.0
+}
+
+pub struct Moving {
+    pub name: str
+    pub frames: u32
+    pub hold: u32 = 1
+    pub at: V3
+    pub ppm: f32 = 180.0
+}
+
+pub fn Room.frame(r: Room, ppm: f32) -> Frame {
+    Frame.new(((r.left + r.right) * ppm + 0.5).to_u64(), ((r.top + r.bottom) * ppm + 0.5).to_u64(), ppm, r.left * ppm, r.top * ppm, r.fronts)
+}

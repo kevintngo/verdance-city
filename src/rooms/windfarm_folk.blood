@@ -1,0 +1,143 @@
+namespace town
+
+const WF_WHO_FARMER: u64 = 0
+const WF_WHO_CHILD: u64 = 1
+const WF_WHO_HERDER: u64 = 2
+const WF_WHO_WINDER: u64 = 3
+const WF_WHO_DROVER: u64 = 4
+const WF_WHO_HAYMAKER: u64 = 5
+const WF_WHO_CUTTER: u64 = 6
+const WF_WHO_RIGGER: u64 = 7
+const WF_WHO_TREADER: u64 = 8
+const WF_WHO_DRESSER: u64 = 9
+const WF_WHO_TECH: u64 = 10
+const WF_WHO_PRESSER: u64 = 11
+const WF_WHO_WELDER: u64 = 12
+
+fn wf_farmer() -> (Body, Wear) {
+    (Body { woman: true, tall: 1.50, girth: 1.02 }, Wear { skin: HONEY, hair: CHESTNUT, style: .Braid, garb: .Shirt, under: OATMEAL, vest: SIENNA, legs: SIENNA, long: 3.0, arms: 1, boots: true, shoes: UMBER, band: MADDER, hat: .Straw, hat_dye: SAND, collar: 5 })
+}
+fn wf_child() -> (Body, Wear) {
+    (Body { woman: true, tall: 1.04, grown: 0.32 }, Wear { skin: HONEY, hair: CHESTNUT, style: .Braids, garb: .Gown, main: PERSIMMON, band: CREAM, long: 3.0, flare: 0.08, hose: OATMEAL, collar: 5, shoes: BARNRED })
+}
+fn wf_herder() -> (Body, Wear) {
+    (Body { tall: 1.50, girth: 1.08 }, Wear { skin: BRONZE, hair: RAVEN, style: .Short, beard: .Full, garb: .Tunic, main: OCHRE, under: OATMEAL, legs: UMBER, long: 1.6, flare: 0.04, belt: UMBER, band: KHAKI, cape: MULBERRY, boots: true, shoes: UMBER, hat: .Cap, hat_dye: WALNUT })
+}
+
+fn wf_local(place: Xf, big: f32, p: V3) -> V3 {
+    let o = p.sub(place.o)
+    v3(o.dot(place.x), o.dot(place.y), o.dot(place.z)).mul(1.0 / big)
+}
+
+fn Kit.wf_posed(mut k: Kit, who: Who, p: Pose, place: Xf) -> Bones {
+    k.folk = true
+    let q = k.person(who, p, place)
+    k.folk = false
+    q
+}
+
+fn Kit.wf_family(mut k: Kit, t: f32, stage: Stage) {
+    let w = sin(t * TAU)
+    let w2 = sin(t * TAU * 2.0)
+    let look_up = between_(t, 0.15, 0.80, 0.15)
+    let joined = WF_FARMER.lerp(WF_CHILD, 0.56).add(v3(0.0, 0.60 + 0.01 * w2, 0.06 + 0.04 * w))
+
+    let fa = stage.folk[WF_WHO_FARMER]
+    let fb = fa.body.tall / TALL
+    let fp = wf_frame(WF_FARMER, WF_PAIR_TURN + 0.15)
+    let to = wf_local(fp, fb, joined).add(v3(-0.03, 0.04, 0.0))
+    let base = stand(t, 1.0)
+    let _ = k.wf_posed(fa, Pose {
+        chest: v3(0.10, 0.0, -0.05), head: v3(mix(0.55, 0.35, look_up), mix(0.16, -0.24, look_up), 0.04), face: if look_up > 0.5 { .Glad } else { .Talk },
+        ..base.arms(reach(to, v3(0.6, -0.2, -0.8), v3(0.4, -0.9, 0.1), v3(-0.8, -0.3, 0.0), 1), on_hip_right())
+    }, fp)
+
+    let ch = stage.folk[WF_WHO_CHILD]
+    let cb = ch.body.tall / TALL
+    let hop = 0.012 * max(w2, 0.0) * look_up
+    let cp = wf_frame(WF_CHILD.add(v3(0.0, hop, 0.0)), WF_PAIR_TURN)
+    let cto = wf_local(cp, cb, joined).add(v3(0.04, -0.02, 0.0))
+    let point = v3(mix(0.20, 0.30, look_up), mix(0.55, 0.98, look_up) + 0.015 * w2, mix(0.10, 0.16, look_up))
+    let _ = k.wf_posed(ch, Pose {
+        chest: v3(0.05, -0.06 * look_up, 0.04), head: v3(mix(-0.5, 0.3, look_up), mix(-0.18, -0.30, look_up), 0.0), face: if look_up > 0.5 { .Wow } else { .Glad },
+        ..stand(t, -1.0).arms(
+            reach(point, v3(0.8, -0.7, -0.2), v3(0.5, mix(-0.5, 0.9, look_up), 0.4), v3(-0.3, -0.5, 0.3), 2),
+            reach(cto, v3(0.6, -0.6, -0.6), v3(-0.6, 0.7, 0.1), v3(0.6, -0.3, 0.0), 1))
+    }, cp)
+}
+
+fn Kit.wf_shepherd(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[WF_WHO_HERDER]
+    let big = who.body.tall / TALL
+    let w = sin(t * TAU)
+    let at = wf_on(WF_HERDER.x, WF_HERDER.z)
+    let place = wf_frame(at, WF_HERDER_TURN)
+    let q = k.wf_posed(who, Pose {
+        chest: v3(0.0, 0.10 + 0.03 * w, 0.0), head: v3(-0.35 + 0.1 * w, 0.12, 0.0), face: .Glad,
+        ..stand(t, 1.0).arms(
+            arm_so(0.10, 0.62 + 0.03 * w, 0.27 + 0.02 * w, v3(-0.1, -0.3, 0.9), v3(0.0, 1.0, 0.2), 0),
+            arm_so(-0.22, 0.80, 0.14, v3(0.1, 0.1, 1.0), v3(1.0, 0.0, 0.0), 1))
+    }, place)
+    let b = k.put(place.then(scale(big, big, big)))
+    k.wf_crook(grip_at(q, 1), -0.02, 0.0)
+    let h = grip_at(q, 0)
+    k.use(BLADE, LICHEN)
+    for i in 0..4 { k.leaf(h, v3((f(i) - 1.5) * 0.3, 0.5, 1.0).norm(), v3(0.0, 1.0, 0.0), 0.12, 0.03) }
+    k.at = b
+}
+
+fn Kit.wf_winder(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[WF_WHO_WINDER]
+    let big = who.body.tall / TALL
+    let place = wf_frame(WF_OPERATOR, WF_OPERATOR_TURN)
+    let a = -t * TAU
+    let g = wf_local(place, big, wf_crank(t))
+    let push = 0.5 + 0.5 * cos(a)
+    let _ = k.wf_posed(who, Pose {
+        hips: v3(0.0, -0.02, 0.02 * push), chest: v3(0.0, 0.08 + 0.10 * push, 0.0), head: v3(0.35, -0.12, 0.0), face: .Calm,
+        foot_l: v3(0.08, ANKLE, 0.10), foot_r: v3(-0.08, ANKLE, -0.10),
+        ..stand(t, 1.0).arms(
+            arm_so(g.x + 0.04, g.y, g.z - 0.05, v3(-0.2, 0.0, 1.0), v3(-0.3, -1.0, 0.0), 1),
+            arm_so(g.x - 0.04, g.y, g.z - 0.05, v3(0.2, 0.0, 1.0), v3(0.3, -1.0, 0.0), 1))
+    }, place)
+}
+
+fn wf_cast(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(wf_farmer())
+    let _ = s.dress(wf_child())
+    let _ = s.dress(wf_herder())
+    let (wb, ww) = maker(1)
+    let _ = s.who(Body { tall: 1.48, ..wb }, ww)
+    let _ = s.who(Body { woman: true, tall: 1.46 }, Wear { skin: PEACH, hair: AUBURN, style: .Braid, garb: .Tunic, main: CREAM, under: CREAM, legs: WALNUT, long: 2.0, flare: 0.05, belt: UMBER, band: SAFFRON, cape: MADDER, boots: true, shoes: UMBER, hat: .Straw, hat_dye: SAND })
+    let (hb, hw) = grower(6)
+    let _ = s.who(Body { tall: 1.50, ..hb }, Wear { under: CREAM, vest: MULBERRY, legs: MULBERRY, band: MULBERRY, apron: 0, hat: .Straw, hat_dye: SAND, ..hw })
+    let _ = s.who(Body { tall: 1.50, girth: 1.12 }, Wear { skin: BRONZE, hair: RAVEN, style: .Short, beard: .Chin, garb: .Shirt, under: CREAM, vest: MADDER, legs: CHARCOAL, long: 3.0, arms: 1, boots: true, shoes: UMBER, band: MADDER, apron: KHAKI, hat: .Cap, hat_dye: SAFFRON, gloves: UMBER })
+    let (rb, rw) = maker(4)
+    let _ = s.who(Body { tall: 1.48, ..rb }, Wear { under: MADDER, legs: WALNUT, band: CREAM, hat: .Cap, hat_dye: SIENNA, gloves: UMBER, boots: true, ..rw })
+    let _ = s.who(Body { tall: 1.42, girth: 1.0 }, Wear { skin: PEACH, hair: AUBURN, style: .Tousled, garb: .Shirt, under: CERULEAN, legs: CHARCOAL, belt: UMBER, arms: 1, boots: true, shoes: UMBER, band: CREAM, collar: 5 })
+    let _ = s.who(Body { woman: true, tall: 1.48, girth: 1.05 }, Wear { skin: HONEY, hair: CHESTNUT, style: .Bun, garb: .Shirt, under: SAFFRON, vest: PRUSSIAN, legs: PRUSSIAN, long: 3.0, arms: 1, boots: true, shoes: UMBER, band: PRUSSIAN, apron: OATMEAL, hat: .Kerchief, hat_dye: MADDER, gloves: UMBER })
+    let _ = s.who(Body { woman: true, tall: 1.46 }, Wear { skin: EBONY, hair: RAVEN, style: .Short, garb: .Shirt, under: MULBERRY, legs: MULBERRY, belt: UMBER, collar: 5, band: CREAM, hat: .Cap, hat_dye: CREAM, gloves: CHARCOAL, boots: true, shoes: CHARCOAL })
+    let _ = s.who(Body { tall: 1.48 }, Wear { skin: FAIR, hair: CHESTNUT, style: .Swept, garb: .Shirt, under: OATMEAL, vest: FOREST, legs: CHARCOAL, long: 3.0, arms: 1, band: FOREST, gloves: CHARCOAL, shoes: CHARCOAL })
+    let _ = s.who(Body { woman: true, tall: 1.46 }, Wear { skin: PEACH, hair: RAVEN, style: .Tail, garb: .Shirt, under: MULBERRY, legs: CHARCOAL, apron: OATMEAL, long: 3.2, arms: 1, band: UMBER, glasses: true, gloves: OATMEAL })
+
+    s.person(wearing(vendor(3), PERSIMMON), wf_in(wf_before(WF_POT, WF_COOK_TURN, 0.33)), WF_COOK_TURN, Doing { act: .Stir, far: 0.78, side: -1.0 })
+    let a = wf_seat(0)
+    s.person(wearing(elder(2), MULBERRY), wf_in(a.0), a.1, Doing { act: .Eat, high: SEAT, far: DESK, dye: SAFFRON })
+    let b = wf_seat(1)
+    s.person(grower(5), wf_in(b.0), b.1, Doing { act: .Talk, high: SEAT })
+    let c = wf_seat(2)
+    s.person(wearing(citizen(7), SAFFRON), wf_in(c.0), c.1, Doing { act: .Eat, high: SEAT, far: DESK, dye: MADDER })
+
+    s.person(grower(7), WF_GARDENER, WF_GARDENER_TURN, Doing { act: .Plant, dye: MARIGOLD })
+    s.person(kid(4), WF_FEEDER, WF_FEEDER_TURN, Doing { act: .Feed, dye: OCHRE })
+    s.person(grower(8), wf_rester(), WF_RESTER_TURN, Doing { act: .Flute, high: SEAT, far: 1.0 })
+
+    let (kb, kw) = maker(10)
+    let keeper = s.who(Body { tall: 1.50, ..kb }, Wear { under: SAFFRON, legs: WALNUT, ..kw })
+    s.stay(keeper, WF_KEEPER_DECK, WF_KEEPER_TURN, Doing { act: .Press, far: 0.70, side: -1.0 }, 16, 3)
+    wf_drove(mut s)
+    wf_hoist(mut s)
+    wf_crane_work(mut s)
+
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.15, far: 0.0, dye: CHARCOAL, side: -1.0 }, wf_on(WF_HERDER.x - 0.35, WF_HERDER.z + 0.75), 0.9, 12, 3)
+}

@@ -1,0 +1,166 @@
+namespace town
+
+@derive(Copy, std.Eq)
+pub enum Brow { Level, Shallow, Round, Pointed, Circle }
+
+pub fn hole(x: f32, y: f32, w: f32, h: f32, brow: Brow) -> Vec<V2> {
+    let a = w * 0.5
+    match brow {
+        .Level => [v2(x + a, y), v2(x + a, y + h), v2(x - a, y + h), v2(x - a, y)]
+        .Shallow => {
+            let out: Vec<V2> = [v2(x + a, y)]
+            for i in 0..11 { let t = 1.0 - 0.2 * f(i); out.push(v2(x + a * t, y + h - a * 0.34 * t * t)) }
+            out.push(v2(x - a, y))
+            out
+        }
+        .Round => {
+            let out: Vec<V2> = [v2(x + a, y)]
+            for i in 0..17 { let t = f(i) / 16.0 * PI; out.push(v2(x + a * cos(t), y + h - a + a * sin(t))) }
+            out.push(v2(x - a, y))
+            out
+        }
+        .Pointed => opening(x, y, a, h - arch_rise(a, 1.2), 1.2, 7)
+        .Circle => [v2(x + a * cos(f(i) / 28.0 * TAU), y + h * 0.5 + h * 0.5 * sin(f(i) / 28.0 * TAU)) for i in 0..28]
+    }
+}
+
+fn brow_at(w: f32, h: f32, brow: Brow, dx: f32) -> f32 {
+    let a = w * 0.5
+    let t = min(abs(dx) / a, 1.0)
+    match brow {
+        .Level => h
+        .Shallow => h - a * 0.34 * t * t
+        .Round => h - a + a * sqrt(1.0 - t * t)
+        .Pointed => { let r = a * 1.2; let q = abs(dx) - a + r; h - arch_rise(a, 1.2) + sqrt(max(r * r - q * q, 0.0)) }
+        .Circle => h * 0.5 + h * 0.5 * sqrt(1.0 - t * t)
+    }
+}
+
+fn half_at(w: f32, h: f32, brow: Brow, dy: f32) -> f32 {
+    let y = if brow == Brow.Circle { h * 0.5 + abs(dy - h * 0.5) } else { dy }
+    if brow_at(w, h, brow, w * 0.4999) >= y { return w * 0.5 }
+    let lo: f32 = 0.0
+    let hi = w * 0.5
+    for i in 0..18 { let m = (lo + hi) * 0.5; if brow_at(w, h, brow, m) >= y { lo = m } else { hi = m } }
+    lo
+}
+
+pub fn Kit.wall(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, thick: f32, holes: [Vec<V2>]) {
+    k.plate([v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)], holes, z - thick, z)
+}
+
+fn Kit.ridge(mut k: Kit, l: f32, r: f32, low: f32, z: f32, n: u64, top: f32 -> f32) {
+    let _ = k.fresh()
+    for i in 0..n {
+        let u0 = f(i) / f(n)
+        let u1 = f(i + 1) / f(n)
+        let a = v3(mix(l, r, u0), low, z)
+        let b = v3(mix(l, r, u1), low, z)
+        let c = v3(b.x, top(u1), z)
+        let d = v3(a.x, top(u0), z)
+        k.flat3(a, b, c)
+        k.flat3(a, c, d)
+    }
+}
+fn Kit.spot2(mut k: Kit, x: f32, y: f32, z: f32, rx: f32, ry: f32) { k.flat([v3(x + rx * cos(f(i) / 14.0 * TAU), y + ry * sin(f(i) / 14.0 * TAU), z) for i in 0..14]) }
+
+pub fn Kit.curtain(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, stuff: u32, color: u32, tie: f32) {
+    let look = k.look
+    let dye = k.dye
+    let seed = k.dice.seed()
+    let wide = x1 - x0
+    let n = umax((abs(wide) / 0.085).to_u64(), 4)
+    let knot: f32 = 0.36
+    k.look = stuff
+    k.dye = color
+    let flip = wide < 0.0
+    k.sheet(n * 7, 26, { u0, v =>
+        let u = if flip { 1.0 - u0 } else { u0 }
+        let s = if v > knot { mix(1.0 - 0.66 * tie, 1.0, power((v - knot) / (1.0 - knot), 0.75)) } else { mix(1.0 - 0.66 * tie, 1.0 - 0.46 * tie, power((knot - v) / knot, 0.6)) }
+        let sag = tie * 0.10 * abs(wide) * u * step(knot - 0.05, knot + 0.25, v) * (1.0 - v)
+        v3(x0 + wide * s * u + 0.006 * sin(v * 9.0 + u * 20.0), mix(y0, y1, v) - sag, z + 0.055 * pleat(u * f(n), seed) * mix(1.0, 0.75, v))
+    })
+    if tie > 0.2 {
+        k.look = GILT
+        k.dye = 0
+        let y = mix(y0, y1, knot)
+        let e = x0 + wide * (1.0 - 0.66 * tie) * 1.04
+        k.tube(curve([v3(x0, y + 0.05, z + 0.01), v3(mix(x0, e, 0.4), y - 0.005, z + 0.085), v3(e, y + 0.02, z + 0.05)], 5), [0.011], 6)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.curtains(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, stuff: u32, color: u32, tie: f32) {
+    let w = (x1 - x0) * if tie > 0.2 { 0.47 } else { 0.24 }
+    k.curtain(x0, x0 + w, y0, y1, z + 0.03, stuff, color, tie)
+    k.curtain(x1, x1 - w, y0, y1, z + 0.03, stuff, color, tie)
+    let look = k.look
+    let dye = k.dye
+    k.look = GOLD
+    k.dye = 0
+    k.rod(v3(x0 - 0.08, y1 + 0.012, z + 0.06), v3(x1 + 0.08, y1 + 0.012, z + 0.06), 0.013, 6)
+    for x in [x0 - 0.10, x1 + 0.10] { k.ball(v3(x, y1 + 0.012, z + 0.06), v3(0.028, 0.028, 0.028), 9) }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.raised(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, h: f32, slope_: f32) {
+    let a = v3(x0, y0, z)
+    let b = v3(x1, y0, z)
+    let c = v3(x1, y1, z)
+    let d = v3(x0, y1, z)
+    let e = v3(x0 + slope_, y0 + slope_, z + h)
+    let g = v3(x1 - slope_, y0 + slope_, z + h)
+    let i = v3(x1 - slope_, y1 - slope_, z + h)
+    let j = v3(x0 + slope_, y1 - slope_, z + h)
+    k.flat([e, g, i, j])
+    k.flat([a, b, g, e])
+    k.flat([b, c, i, g])
+    k.flat([c, d, j, i])
+    k.flat([d, a, e, j])
+}
+
+pub fn Kit.joists(mut k: Kit, x0: f32, x1: f32, y: f32, deep: f32, n: u64, w: f32, h: f32, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = BEAMS
+    k.dye = color
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        k.box(x - w * 0.5, y - h, -deep, x + w * 0.5, y, -0.02)
+        k.box(x - w * 0.5 + 0.015, y - h - 0.012, -deep, x + w * 0.5 - 0.015, y - h, -0.05)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.shell(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, deep: f32, back: bool) {
+    k.box(x0 - 0.06, y0, -deep, x0, y1, -0.001)
+    k.box(x1, y0, -deep, x1 + 0.06, y1, -0.001)
+    if back { k.box(x0 - 0.06, y0, -deep - 0.06, x1 + 0.06, y1, -deep) }
+}
+
+pub fn Kit.ceiling(mut k: Kit, x0: f32, x1: f32, y: f32, deep: f32, stuff: u32, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = stuff
+    k.dye = color
+    k.box(x0 - 0.06, y, -deep - 0.06, x1 + 0.06, y + 0.06, -0.001)
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.as_room(move k: Kit, day: Daylight, left: f32, right: f32, top: f32, bottom: f32, move fronts: Vec<Front>) -> Room {
+    let looks = all_looks()
+    hothouse_looks(mut looks)
+    city_looks(mut looks)
+    let paints = dyes()
+    hothouse_paints(mut paints)
+    more_paints(mut paints)
+    for l in k.own { looks.push(l) }
+    let buried: Vec<[f32; 4]> = []
+    for g in fronts { if g.y1 < 0.0 && !g.open { buried.push([g.x0 - 0.3, g.y0 - 0.3, g.x1 + 0.3, 0.0]) } }
+    let light = Daylight { lamps: k.lamps.clone(), buried, ..day }
+    Room { looks, paints, day: light, hand: Hand { pitch: 0.92, cross: 11, lines: 0.86, gain: 1.25 }, tint: Tint { shade: v3(0.38, 0.40, 0.28), deep: v3(0.54, 0.55, 0.44), own: 1.30, rich: 0.86 }, left, right, top, bottom, fronts, kit: k }
+}

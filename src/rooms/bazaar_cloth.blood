@@ -1,0 +1,272 @@
+namespace town
+
+@derive(Copy)
+struct BzDye { kind: u64 = 0, one: u32 = MADDER, two: u32 = PERSIMMON, three: u32 = SAFFRON, hem: u32 = OATMEAL, look_: u32 = 0, ramp: u64 = 0, from: f32 = 0.0, to: f32 = 1.0 }
+
+const BZ_RAMP: u64 = 11
+
+fn bz_silk(c: V3) -> Look { Look { pale: 1.12, rough: 0.0, wash: c, pitch: 7.0, ink: 7, tinted: true, line: 0.8, crease: 0.6, thin: 0.8, most: 0.42 } }
+
+fn Kit.bz_ramps(mut k: Kit) -> u32 {
+    let stops: [u32; 15] = [
+        0xf0b020, 0xdc5a18, 0x9c1c28,
+        0xd8482e, 0xa02a3c, 0x5c1c40,
+        0x6c5cc0, 0x30308a, 0x161c50,
+        0xe8dcc0, 0x5a68b0, 0x1e2860,
+        0xe86a30, 0xa8345a, 0x52285a,
+    ]
+    let first: u32 = 0
+    for r in 0..5 { for i in 0..BZ_RAMP {
+        let t = f(i) / f(BZ_RAMP - 1) * 2.0
+        let c = if t < 1.0 { hex(stops[r * 3]).lerp(hex(stops[r * 3 + 1]), t) } else { hex(stops[r * 3 + 1]).lerp(hex(stops[r * 3 + 2]), t - 1.0) }
+        let ink: u32 = if r == 2 || r == 3 { 8 } else if r == 4 { 12 } else if r == 1 { 10 } else { 7 }
+        let id = k.stuff(Look { ink, tinted: false, pale: 1.04, ..bz_silk(c) })
+        if r == 0 && i == 0 { first = id }
+    } }
+    first
+}
+
+@derive(Copy)
+struct BzRibbon {
+    wide: f32 = 1.0
+    flare: f32 = 0.15
+    pinch: f32 = 0.0
+    folds: f32 = 4.0
+    deep: f32 = 0.08
+    twist: f32 = 0.0
+    tilt: f32 = 0.0
+    across: V3 = V3 { x: 1.0 }
+    seed: u32 = 1
+    fringe: bool = true
+    billow: f32 = 0.0
+    cup: f32 = 0.0
+    sheen: u64 = 0
+}
+
+fn bz_dyed(d: BzDye, silk: u32, u: f32, v: f32, long: f32, seed: u32) -> (u32, u32) {
+    let g = v * long
+    let edge = min(u, 1.0 - u)
+    let end = min(g, long - g)
+    let ph = f((seed % 7).to_u64())
+    let wob = 0.5 * sin(u * 7.0 + ph) + 0.3 * sin(u * 17.0 + ph * 2.0) + 0.2 * sin(u * 31.0)
+    match d.kind {
+        1 | 6 => {
+            let q = if d.kind == 6 { sat((v - 0.25) / 0.4 + wob * 0.1) } else { sat(mix(d.from, d.to, v) + wob * 0.035) }
+            (d.look_ + (d.ramp * BZ_RAMP + umin(bz_cell(q * f(BZ_RAMP)), BZ_RAMP - 1)).to_u32(), 0)
+        }
+        2 => {
+            let q = bz_frac((g + wob * 0.06) / 1.6)
+            (silk, if end < 0.12 { d.hem } else if q < 0.06 || (q > 0.12 && q < 0.16) { d.hem } else if q > 0.5 && q < 0.64 { d.two } else { d.one })
+        }
+        3 => {
+            let i = bz_cell(u * 12.0)
+            (silk, if end < 0.14 { d.hem } else if i == 1 || i == 10 { d.two } else if i == 5 || i == 6 { d.three } else { d.one })
+        }
+        4 => if edge < 0.08 || end < 0.16 { (silk, d.hem) } else { (d.look_, 0) }
+        5 => {
+            let q = bz_frac((g + abs(u - 0.5) * 0.9) / 1.1)
+            (silk, if edge < 0.07 { d.hem } else if q < 0.16 { d.two } else if q < 0.26 { d.three } else { d.one })
+        }
+        _ => (silk, if end < 0.12 || (end > 0.22 && end < 0.3) { d.hem } else if edge < 0.08 { d.two } else { d.one })
+    }
+}
+
+struct BzStrip { mid: Vec<V3>, side: Vec<V3>, out: Vec<V3>, half: Vec<f32>, long: f32 }
+
+@derive(Copy)
+struct BzKnot { p: V3, face: V3 = V3 { z: 1.0 }, w: f32 = 1.0 }
+
+fn bz_knot(p: V3, face: V3, w: f32) -> BzKnot { BzKnot { p, face: face.norm(), w } }
+
+fn bz_even(path: [V3], n: u64) -> (Vec<V3>, f32) {
+    let raw = curve(path, 10)
+    let marks: Vec<f32> = [0.0]
+    for i in 1..raw.len() { marks.push(marks[i - 1] + raw[i].sub(raw[i - 1]).len()) }
+    let long = marks[marks.len() - 1]
+    let mid: Vec<V3> = []
+    let j: u64 = 1
+    for i in 0..n + 1 {
+        let g = long * f(i) / f(n)
+        while j + 1 < raw.len() && marks[j] < g { j += 1 }
+        let t = sat((g - marks[j - 1]) / max(marks[j] - marks[j - 1], 0.0001))
+        mid.push(raw[j - 1].lerp(raw[j], t))
+    }
+    (mid, long)
+}
+
+fn bz_way(mid: [V3], i: u64) -> V3 { mid[umin(i + 1, mid.len() - 1)].sub(mid[if i > 0 { i - 1 } else { 0 }]).norm() }
+
+fn bz_strip(path: [V3], r: BzRibbon, n: u64) -> BzStrip {
+    let e = bz_even(path, n)
+    let mid = e.0
+    let side: Vec<V3> = []
+    let out: Vec<V3> = []
+    let half: Vec<f32> = []
+    for i in 0..n + 1 {
+        let v = f(i) / f(n)
+        let way = bz_way(mid, i)
+        let s0 = r.across.go(way, -r.across.dot(way)).norm()
+        let o0 = way.cross(s0).norm()
+        let a = r.tilt + r.twist * v
+        side.push(s0.mul(cos(a)).go(o0, sin(a)))
+        out.push(o0.mul(cos(a)).go(s0, -sin(a)))
+        let gather = 1.0 - r.pinch * sin(PI * v)
+        half.push(r.wide * 0.5 * (1.0 + r.flare * v) * gather)
+    }
+    BzStrip { mid, side, out, half, long: e.1 }
+}
+
+fn bz_shaped(knots: [BzKnot], r: BzRibbon, n: u64) -> BzStrip {
+    let fine: u64 = 10
+    let raw = curve([q.p for q in knots], fine)
+    let marks: Vec<f32> = [0.0]
+    for i in 1..raw.len() { marks.push(marks[i - 1] + raw[i].sub(raw[i - 1]).len()) }
+    let long = marks[marks.len() - 1]
+    let mid: Vec<V3> = []
+    let faces: Vec<V3> = []
+    let half: Vec<f32> = []
+    let j: u64 = 1
+    for i in 0..n + 1 {
+        let g = long * f(i) / f(n)
+        while j + 1 < raw.len() && marks[j] < g { j += 1 }
+        let t = sat((g - marks[j - 1]) / max(marks[j] - marks[j - 1], 0.0001))
+        mid.push(raw[j - 1].lerp(raw[j], t))
+        let c = f(j - 1) + t
+        let q = umin(bz_cell(c / f(fine)), knots.len() - 2)
+        let s = sat(c / f(fine) - f(q))
+        faces.push(knots[q].face.lerp(knots[q + 1].face, s).norm())
+        half.push(0.5 * mix(knots[q].w, knots[q + 1].w, s))
+    }
+    let side: Vec<V3> = []
+    let out: Vec<V3> = []
+    let last = v3(1.0, 0.0, 0.0)
+    for i in 0..n + 1 {
+        let way = bz_way(mid, i)
+        let s0 = way.cross(faces[i])
+        if s0.len() < 0.15 { s0 = last.go(way, -last.dot(way)) }
+        s0 = s0.norm()
+        if i > 0 && s0.dot(last) < 0.0 { s0 = s0.mul(-1.0) }
+        last = s0
+        let o0 = s0.cross(way).norm()
+        if o0.dot(faces[i]) < 0.0 { o0 = o0.mul(-1.0) }
+        let a = r.tilt + r.twist * f(i) / f(n)
+        side.push(s0.mul(cos(a)).go(o0, sin(a)))
+        out.push(o0.mul(cos(a)).go(s0, -sin(a)))
+    }
+    BzStrip { mid, side, out, half, long }
+}
+
+fn BzStrip.at(s: BzStrip, r: BzRibbon, u: f32, v: f32) -> V3 {
+    let n = s.mid.len() - 1
+    let q = sat(v) * f(n)
+    let i = umin(q.to_u64(), n - 1)
+    let t = q - f(i)
+    let c = s.mid[i].lerp(s.mid[i + 1], t)
+    let sd = s.side[i].lerp(s.side[i + 1], t)
+    let o = s.out[i].lerp(s.out[i + 1], t)
+    let h = mix(s.half[i], s.half[i + 1], t)
+    let g = v * s.long
+    let grow = 0.25 + 0.75 * step(0.0, 1.2, g)
+    let fold = (pleat(u * r.folds + 0.5 * sin(g * 0.7 + u * 2.0), r.seed) - 0.45) * r.deep * 2.0 * grow
+    let e = u * 2.0 - 1.0
+    let ph = f((r.seed % 11).to_u64())
+    let ripple = r.deep * 0.7 * sin(g * 2.3 + u * 3.0 + ph) * grow + r.billow * sin(g * 1.3 + ph + e * 0.8) * grow * (0.5 + abs(e))
+    c.go(sd, e * h).go(o, fold + ripple + r.cup * (1.0 - e * e) * sin(PI * v))
+}
+
+fn bz_ink(c: u32) -> u32 { if c == INDIGO || c == GLOAM || c == PRUSSIAN { 8 } else if c == MULBERRY || c == AUBERGINE || c == PLUM { 12 } else if c == MADDER { 10 } else { 7 } }
+
+fn bz_steps(long: f32, d: BzDye) -> u64 { umax((long / if d.kind == 0 || d.kind == 3 || d.kind == 4 { 0.16 } else { 0.08 }).to_u64(), 8) }
+
+fn Kit.bz_ribbon(mut k: Kit, silk: u32, path: [V3], r: BzRibbon, d: BzDye) {
+    let guess: f32 = 0.0
+    for i in 1..path.len() { guess += path[i].sub(path[i - 1]).len() }
+    k.bz_lay(silk, bz_strip(path, r, bz_steps(guess, d)), r, d)
+}
+
+fn Kit.bz_drape(mut k: Kit, silk: u32, knots: [BzKnot], r: BzRibbon, d: BzDye) {
+    let guess: f32 = 0.0
+    for i in 1..knots.len() { guess += knots[i].p.sub(knots[i - 1].p).len() }
+    k.bz_lay(silk, bz_shaped(knots, r, bz_steps(guess, d)), r, d)
+}
+
+fn Kit.bz_lay(mut k: Kit, silk: u32, s: BzStrip, r: BzRibbon, d: BzDye) {
+    let n = s.mid.len() - 1
+    let long = s.long
+    let wide = s.half[n / 2] * 2.0
+    k.skin(24, n, { u, v => bz_dyed(d, silk, u, v, long, r.seed) }, { u, v => v2(u * wide, v * long) }, { u, v => s.at(r, u, v) })
+    let lift_ = v3(0.0, 0.01, 0.035)
+    let ink = bz_ink(d.one)
+    for q in 0..3 {
+        let u = 0.2 + 0.3 * f(q) + 0.08 * bz_rand(q, r.seed)
+        let v0 = 0.08 + 0.3 * bz_rand(q + 9, r.seed)
+        let v1 = min(v0 + 0.35 + 0.2 * bz_rand(q + 5, r.seed), 0.97)
+        k.touch([s.at(r, u, mix(v0, v1, f(i) / 12.0)).add(lift_) for i in 0..13], 1.5, ink, 1, 0.55)
+    }
+    for q in 0..r.sheen {
+        let u = 0.12 + 0.76 * bz_rand(q + 30, r.seed)
+        let v0 = 0.05 + 0.8 * bz_rand(q + 60, r.seed)
+        let v1 = min(v0 + (0.7 + 1.1 * bz_rand(q + 90, r.seed)) / long, 0.98)
+        k.touch([s.at(r, u, mix(v0, v1, f(i) / 8.0)).add(lift_) for i in 0..9], 3.4, 1, 1, 0.5)
+    }
+    if r.fringe {
+        let way = s.mid[n].sub(s.mid[n - 1]).norm()
+        let count = umax((s.half[n] * 2.0 / 0.07).to_u64(), 4)
+        for i in 0..count {
+            let p = s.at(r, (f(i) + 0.5) / f(count), 1.0)
+            k.faint_mark([p, p.go(way, 0.1 + 0.04 * f(i % 2)).add(v3(0.0, -0.03, 0.01))], 1.6, ink, 0.9)
+        }
+    }
+}
+
+fn bz_fall_path(top: V3, long: f32, drift: V3, wave: f32, tail: f32, seed: u32) -> Vec<V3> {
+    let ph = bz_rand(1, seed) * TAU
+    let out: Vec<V3> = [top.add(v3(0.0, -tail, -0.12)), top.add(v3(0.0, -0.05, -0.11)), top.add(v3(0.0, 0.1, 0.0)), top.add(v3(0.0, -0.02, 0.14))]
+    let n = umax((long / 0.9).to_u64(), 4)
+    for i in 1..n + 1 {
+        let t = f(i) / f(n)
+        let w = wave * min(t * 2.5, 1.0)
+        let g = t * long
+        out.push(top.add(v3(drift.x * power(t, 1.5) + w * sin(g * 0.9 + ph), -long * t, 0.18 + 0.15 * sin(min(g / 1.5, 1.0) * PI) + drift.z * t + w * 0.5 * cos(g * 0.8 + ph))))
+    }
+    out
+}
+
+fn bz_pour(a: V3, b: V3, w0: f32, w1: f32, throw_: f32, lean: f32) -> Vec<BzKnot> {
+    let face = v3(0.0, 0.0, 1.0)
+    let d = b.sub(a)
+    let out: Vec<BzKnot> = [bz_knot(a.add(v3(0.0, -0.12, -0.3)), face, w0 * 0.9), bz_knot(a.add(v3(0.0, 0.1, -0.08)), face, w0)]
+    for t in [0.04f32, 0.14, 0.3, 0.5, 0.7, 0.88, 1.0] {
+        let fwd = 0.12 + throw_ * sin(PI * power(t, 0.55)) * (1.0 - 0.3 * t)
+        let x = d.x * (t * t * (3.0 - 2.0 * t)) + lean * sin(PI * t)
+        out.push(bz_knot(a.add(v3(x, d.y * t, d.z * t + fwd * (1.0 - t * t))), face, mix(w0, w1, power(t, 0.7))))
+    }
+    out
+}
+
+fn Kit.bz_drips(mut k: Kit, a: V3, b: V3, n: u64, long: f32, c: u32) {
+    k.use(PAINTED, c)
+    for i in 0..n {
+        let p = a.lerp(b, (f(i) + 0.5) / f(n)).add(v3(0.0, -long * bz_rand(i, 77) - 0.08, 0.0))
+        k.ball(p, v3(0.022, 0.045, 0.022), 6)
+    }
+}
+
+fn Kit.bz_skein(mut k: Kit, p: V3, long: f32, r: f32, c: u32) {
+    k.use(WOOL, c)
+    for s in [-1.0f32, 1.0] {
+        let line = [p.add(v3(s * r * 0.9 * cos(f(i) / 8.0 * 5.0) * (1.0 - 0.4 * sin(f(i) / 8.0 * PI)), -long * f(i) / 8.0, s * r * 0.8 * sin(f(i) / 8.0 * 5.0 + 1.2))) for i in 0..9]
+        k.tube(line, [r * 0.8, r, r, r * 0.9, r * 0.8, r * 0.9, r, r, r * 0.7], 7)
+    }
+    k.ball(p.add(v3(0.0, -long, 0.0)), v3(r * 1.3, r * 0.9, r * 1.1), 8)
+    k.ball(p, v3(r * 1.1, r * 0.8, r * 1.3), 8)
+}
+
+fn Kit.bz_skein_row(mut k: Kit, a: V3, b: V3, n: u64, long: f32, seed: u64) {
+    k.use(OAK, WALNUT)
+    k.rod(a, b, 0.025, 6)
+    for i in 0..n {
+        let p = a.lerp(b, (f(i) + 0.5) / f(n))
+        k.bz_skein(p, long * (0.8 + 0.35 * bz_rand(i, 40 + seed.to_u32())), 0.035, BZ_CLOTHS[(i + seed) % 8])
+    }
+}

@@ -1,0 +1,123 @@
+namespace town
+
+const TN_LIFT_R: f32 = 0.82
+const TN_LIFT_TOP: f32 = 6.1
+
+fn Kit.tn_lift_shaft(mut k: Kit, m: TnLooks) {
+    let x = TN_MAST_X
+    let z = TN_MAST_Z
+    let r = TN_LIFT_R
+    k.use(m.stone, 0)
+    k.turned(x, 0.0, z, [v2(r + 0.14, 0.0), v2(r + 0.14, 0.08), v2(r + 0.08, 0.12), v2(0.0, 0.12)], 32)
+    k.skin(16, 12, { u, v => (if ((u * 8.0).to_u64() + (v * 6.0).to_u64()) % 2 == 0 { m.glass } else { m.glass2 }, 0) }, { u, v => v2(u * 2.5, v * 6.0) }, { u, v =>
+        let a = PI + u * PI
+        v3(x + cos(a) * r, mix(0.12, TN_LIFT_TOP, v), z + sin(a) * r)
+    })
+    k.use(STEEL, TN_TEAL)
+    for i in 0..12 {
+        let a = f(i) / 12.0 * TAU
+        if sin(a) > 0.3 { continue }
+        k.rod(v3(x + cos(a) * r, 0.1, z + sin(a) * r), v3(x + cos(a) * r, TN_LIFT_TOP, z + sin(a) * r), if abs(sin(a)) < 0.1 { 0.05 } else { 0.025 }, 8)
+    }
+    for y in [2.35f32, TN_DECK - 0.14, TN_DECK + 2.2, TN_LIFT_TOP] { k.tn_hoop(v3(x, y, z), r, 0.035, 36) }
+    for y in [1.2f32, 4.6] { k.tube([v3(x + cos(PI + f(i) / 16.0 * PI) * r, y, z + sin(PI + f(i) / 16.0 * PI) * r) for i in 0..17], [0.018], 5) }
+    k.use(STEEL, CHARCOAL)
+    for s in [-1.0f32, 1.0] { k.box(x + s * 0.72 - 0.03, 0.12, z - 0.25, x + s * 0.72 + 0.03, TN_LIFT_TOP, z - 0.17) }
+    for i in 0..5 { k.tn_glints(x - 0.62 + 0.75 * f(i % 2), 0.5 + 1.1 * f(i), z + r * 0.9, 0.36) }
+    k.use(m.lam, 0)
+    k.turned(x, TN_LIFT_TOP - 0.05, z, [v2(0.0, 0.0), v2(r + 0.05, 0.0), v2(r + 0.16, 0.08), v2(r + 0.16, 0.22), v2(r, 0.30), v2(0.0, 0.30)], 32)
+    k.use(ENAMEL, TN_TEAL)
+    k.turned(x, TN_LIFT_TOP + 0.06, z, [v2(r + 0.17, 0.0), v2(r + 0.17, 0.07)], 32)
+}
+
+fn Kit.tn_lift_car(mut k: Kit) {
+    let r: f32 = 0.66
+    k.use(OAK, ASHWOOD)
+    k.turned(0.0, -0.12, 0.0, [v2(0.0, 0.0), v2(r, 0.0), v2(r, 0.12), v2(0.0, 0.12)], 28)
+    k.use(ENAMEL, TN_RED)
+    k.turned(0.0, -0.16, 0.0, [v2(0.3, -0.06), v2(r + 0.02, 0.0), v2(r + 0.02, 0.10)], 28)
+    k.turned(0.0, 1.86, 0.0, [v2(0.0, 0.0), v2(r + 0.02, 0.0), v2(r + 0.02, 0.10), v2(0.4, 0.2), v2(0.0, 0.22)], 28)
+    k.use(ENAMEL, TN_CREAM)
+    k.turned(0.0, 1.80, 0.0, [v2(0.0, 0.0), v2(0.5, 0.03), v2(0.5, 0.06)], 20)
+    k.use(SLATS, CELADON)
+    k.sheet(12, 1, { u, v => let a = PI * 1.1 + u * PI * 0.8; v3(cos(a) * (r - 0.03), v * 1.86, sin(a) * (r - 0.03)) })
+    k.use(STEEL, TN_TEAL)
+    for a in [0.30f32, 2.84, 3.5, 5.9] { k.rod(v3(cos(a) * r, 0.0, sin(a) * r), v3(cos(a) * r, 1.86, sin(a) * r), 0.022, 6) }
+    k.use(COPPER, 0)
+    k.tube([v3(cos(PI + f(i) / 16.0 * PI) * (r - 0.08), 0.72, sin(PI + f(i) / 16.0 * PI) * (r - 0.08)) for i in 0..17], [0.018], 6)
+    k.use(ENAMEL, TN_TEAL)
+    k.sheet(16, 1, { u, v => let a = u * PI; v3(cos(a) * r, v * 0.10, sin(a) * r) })
+    k.faint_mark([v3(-0.45, 1.25, 0.5), v3(-0.28, 1.6, 0.6)], 2.2, 1, 0.7)
+}
+
+fn tn_pylon_w(y: f32) -> f32 { through([v2(6.3, 0.70), v2(7.4, 0.56), v2(9.5, 0.50), v2(11.8, 0.52), v2(13.0, 0.66), v2(13.7, 0.95)], y) }
+fn tn_pylon_leg(i: u64, y: f32) -> V3 {
+    let w = tn_pylon_w(y)
+    let sx: f32 = if i == 0 || i == 3 { -1.0 } else { 1.0 }
+    let sz: f32 = if i < 2 { 1.0 } else { -1.0 }
+    v3(TN_MAST_X + sx * w, y, TN_MAST_Z - 0.1 + sz * min(w, 0.75) * 0.85)
+}
+
+const TN_CAGE_LO: f32 = 7.75
+const TN_CAGE_HI: f32 = 11.65
+const TN_CAGE_Z: f32 = -1.1
+
+fn Kit.tn_pylon(mut k: Kit, m: TnLooks) {
+    let x = TN_MAST_X
+    let z = TN_CAGE_Z
+    let y0 = TN_LIFT_TOP + 0.2
+    let y1 = TN_MR_DECK - 0.15
+    for i in 0..4 {
+        k.use(m.lam, 0)
+        let n: u64 = 28
+        k.tn_loft([tn_pylon_leg(i, mix(y0, y1, f(j) / f(n))) for j in 0..n + 1], [mix(0.20, 0.15, f(j) / f(n)) for j in 0..n + 1], [mix(0.20, 0.15, f(j) / f(n)) for j in 0..n + 1], v3(0.0, 0.0, 1.0))
+        k.use(STEEL, CHARCOAL)
+        let p = tn_pylon_leg(i, y0)
+        k.block(p.x, y0, p.z, 0.30, 0.16, 0.30)
+    }
+    k.use(m.glass, 0)
+    k.sheet(1, 12, { u, v => let y = mix(y0, y1, v); let w = min(tn_pylon_w(y), 0.75); v3(x + (u * 2.0 - 1.0) * w, y, z - w * 0.85) })
+    k.use(STEEL, CHARCOAL)
+    for s in [-0.40f32, 0.40] { k.box(x + s - 0.025, y0, z - 0.12, x + s + 0.025, y1, z - 0.06) }
+    for s in [-0.08f32, 0.08] { k.mark([v3(x + s, y0, z - 0.3), v3(x + s, y1, z - 0.3)], 1.3, 0) }
+    let levels: [f32; 8] = [6.5f32, 7.3, 8.5, 9.7, 10.9, 12.0, 12.9, 13.55]
+    for j in 0..levels.len() {
+        let y = levels[j]
+        for i in 0..4 {
+            let a = tn_pylon_leg(i, y)
+            let b = tn_pylon_leg((i + 1) % 4, y)
+            if i == 0 && j > 1 && j < 7 { continue }
+            k.use(m.teal, 0)
+            k.strut(a, b, 0.09, 0.09)
+            if j + 1 < levels.len() && i == 2 {
+                k.use(STEEL, TN_TEAL)
+                k.strut(a, tn_pylon_leg(3, levels[j + 1]), 0.04, 0.04)
+                k.strut(b, tn_pylon_leg(2, levels[j + 1]), 0.04, 0.04)
+            }
+        }
+    }
+    k.use(STEEL, TN_TEAL)
+    for y in [9.1f32, 12.9] {
+        let a = tn_pylon_leg(0, y)
+        let b = tn_pylon_leg(1, y)
+        k.tube([a.lerp(b, f(i) / 10.0).add(v3(0.0, 0.22 * sin(PI * f(i) / 10.0), 0.0)) for i in 0..11], [0.025], 6)
+    }
+}
+
+fn Kit.tn_cage(mut k: Kit) {
+    let a: f32 = 0.36
+    let d: f32 = 0.30
+    k.use(ENAMEL, TN_RED)
+    k.box(-a, -0.12, -d, a, 0.0, d)
+    k.prism([v2(-a - 0.02, 1.62), v2(a + 0.02, 1.62), v2(a + 0.02, 1.72), v2(a - 0.12, 1.80), v2(-a + 0.12, 1.80), v2(-a - 0.02, 1.72)], -d, d)
+    k.use(SLATS, CELADON)
+    k.box(-a, 0.0, -d, a, 1.62, -d + 0.03)
+    k.use(STEEL, TN_TEAL)
+    for s in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] { k.rod(v3(s * a, 0.0, q * d), v3(s * a, 1.62, q * d), 0.02, 6) } }
+    k.use(ENAMEL, TN_TEAL)
+    k.box(-a, 0.0, d - 0.02, a, 0.42, d + 0.01)
+    k.use(ENAMEL, TN_CREAM)
+    k.tn_rect(-a, 0.30, a, 0.36, d + 0.015)
+    k.use(STEEL, CHARCOAL)
+    k.box(-0.12, 1.80, -0.08, 0.12, 1.88, 0.08)
+}

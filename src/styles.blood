@@ -1,0 +1,118 @@
+namespace town
+
+struct Style { name: str, label: str, glsl: str, charts: str = "", paper: u32, ink: u32, way: [f32; 2] = [0.0, 0.0] }
+struct Mood { name: str, label: str, low: [f32; 4] = [0.0, 0.0, 0.0, 1.0], high: [f32; 4] = [1.0, 0.0, 0.0, 1.0], leaf: f32 = 0.0 }
+struct Slider { name: str, label: str, least: i64, most: i64, start: i64 }
+
+fn styles() -> Vec<Style> {
+    [
+        Style { name: "drawn", label: "Ink and watercolor", glsl: plain_glsl(), paper: 0xf6efdf, ink: 0x26352c }
+        Style { name: "sunset", label: "Sunset", glsl: sunset_glsl(), charts: "'dusk', 'fill'", paper: 0xf8e2cd, ink: 0x4a2230, way: [0.92, 0.40] }
+        Style { name: "print", label: "Screen print", glsl: print_glsl(), charts: "'dusk', 'fill'", paper: 0xf7f2e6, ink: 0x1d3a5c, way: [0.0, 1.0] }
+        Style { name: "snow", label: "Snow", glsl: snow_glsl(), charts: "'air', 'fill'", paper: 0xeef1fa, ink: 0x2b3150, way: [-0.25, -0.97] }
+    ]
+}
+
+fn moods() -> Vec<Mood> {
+    [
+        Mood { name: "drawn", label: "As painted" }
+        Mood { name: "golden", label: "Golden hour", low: [0.02, 0.012, 0.010, 1.04], high: [0.98, 0.012, 0.040, 1.05] }
+        Mood { name: "autumn", label: "Autumn", low: [0.01, 0.010, 0.006, 1.03], high: [0.99, 0.006, 0.020, 1.06], leaf: 1.0 }
+        Mood { name: "faded", label: "Faded", low: [0.17, 0.004, 0.014, 0.86], high: [0.955, 0.004, 0.030, 0.62] }
+        Mood { name: "gray", label: "Black and white", low: [0.0, 0.0, 0.0, 1.08], high: [1.0, 0.0, 0.0, 0.0] }
+    ]
+}
+
+fn sliders() -> Vec<Slider> {
+    [
+        Slider { name: "strength", label: "Strength of the style", least: 0, most: 100, start: 100 }
+        Slider { name: "weather", label: "Light and weather", least: 0, most: 200, start: 100 }
+        Slider { name: "pens", label: "Ink lines", least: 0, most: 200, start: 100 }
+        Slider { name: "warmth", label: "Warmth", least: -100, most: 100, start: 0 }
+        Slider { name: "brightness", label: "Brightness", least: -100, most: 100, start: 0 }
+        Slider { name: "contrast", label: "Contrast", least: 50, most: 150, start: 100 }
+        Slider { name: "color", label: "Color", least: 0, most: 200, start: 100 }
+    ]
+}
+const SAMPLE: [u32; 5] = [0xe6dcc4, 0xb8604a, 0xd09a3e, 0x5f8a4c, 0x3d6a8a]
+
+fn gamma(x: f32) -> f32 {
+    let y = sat(x)
+    if y <= 0.0031308 { y * 12.92 } else { 1.055 * std.f32.pow(y, 0.41666667) - 0.055 }
+}
+
+fn seen_as(l: V3) -> V3 {
+    let a = l.x + 0.39633778 * l.y + 0.21580376 * l.z
+    let b = l.x - 0.10556135 * l.y - 0.06385417 * l.z
+    let c = l.x - 0.08948418 * l.y - 1.29148555 * l.z
+    let q = v3(a * a * a, b * b * b, c * c * c)
+    v3(gamma(q.dot(v3(4.07674166, -3.30771159, 0.23096993))), gamma(q.dot(v3(-1.26843800, 2.60975740, -0.34131940))), gamma(q.dot(v3(-0.00419609, -0.70341861, 1.70761470))))
+}
+
+fn in_mood(c: u32, m: Mood) -> str {
+    let l = lab_of(c)
+    if m.leaf > 0.0 && l.y < -0.03 && l.z > 0.02 { l = v3(l.x + 0.02, 0.095, 0.105) }
+    let t = step(0.15, 0.95, l.x)
+    let x = m.low[0] + (m.high[0] - m.low[0]) * l.x
+    let q = seen_as(v3(0.62 + (x - 0.62) * m.low[3], l.y * m.high[3] + mix(m.low[1], m.high[1], t), l.z * m.high[3] + mix(m.low[2], m.high[2], t)))
+    "rgb(${(q.x * 255.0 + 0.5).to_u32()} ${(q.y * 255.0 + 0.5).to_u32()} ${(q.z * 255.0 + 0.5).to_u32()})"
+}
+
+fn six(c: u32) -> str {
+    let digits = "0123456789abcdef"
+    let out = "#"
+    for i in 0..6u32 { let n = ((c >> (20 - i * 4)) & 15).to_u64(); out.push(digits[n..n + 1]) }
+    out
+}
+fn shine_of(c: u32) -> f32 { let q = hex(c); 0.2126 * unbent(q.x) + 0.7152 * unbent(q.y) + 0.0722 * unbent(q.z) }
+
+fn contrast(a: u32, b: u32) -> f32 {
+    let x = shine_of(a)
+    let y = shine_of(b)
+    (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+pub enum Unfit { HardToRead(str) }
+
+pub fn check_styles() fails { Unfit } {
+    for s in styles() { if contrast(s.paper, s.ink) < 7.0 { fail Unfit.HardToRead(s.label.clone()) } }
+}
+
+fn panel() -> str {
+    let out = "<fieldset class=\"styles\"><legend>Style</legend>"
+    let all = styles()
+    for i in 0..all.len() {
+        let on = if i == 0 { " checked" } else { "" }
+        out.push("<label><input type=\"radio\" name=\"style\" value=\"${all[i].name}\"$on><i></i><span>${all[i].label}</span></label>")
+    }
+    out.push("</fieldset><fieldset class=\"moods\"><legend>Color</legend>")
+    for m in moods() {
+        let on = if m.name == "drawn" { " checked" } else { "" }
+        out.push("<label><input type=\"radio\" name=\"mood\" value=\"${m.name}\"$on><span>${m.label}</span><i>")
+        for c in SAMPLE { out.push("<b style=\"background: ${in_mood(c, m)}\"></b>") }
+        out.push("</i></label>")
+    }
+    out.push("</fieldset><details class=\"adjust\"><summary>Adjust</summary>")
+    for s in sliders() {
+        out.push("<label><span>${s.label}</span><b aria-hidden=\"true\">${s.start}</b><input type=\"range\" name=\"${s.name}\" min=\"${s.least}\" max=\"${s.most}\" value=\"${s.start}\" step=\"5\"></label>")
+    }
+    out.push("</details><details><summary>Move and zoom</summary><div>")
+    for way in ["Left", "Up", "Right", "Closer", "Down", "Farther"] { out.push("<button type=\"button\" name=\"way\" value=\"$way\">$way</button>") }
+    out.push("</div><label><input type=\"checkbox\" name=\"moving\" checked><span>Let the city move</span></label></details>")
+    out.push("<p><button type=\"reset\">Reset</button><button type=\"button\" name=\"close\">Close</button></p>")
+    out
+}
+fn four(q: [f32; 4]) -> str { "[${deci(q[0])}, ${deci(q[1])}, ${deci(q[2])}, ${deci(q[3])}]" }
+
+pub fn styles_js() -> str {
+    let out = "glass.styles({\n"
+    for q in [("whole", whole_glsl()), ("part", part_glsl()), ("tooth", tooth_glsl()), ("fair", fair_glsl()), ("calm", calm_glsl()), ("hang", hang_glsl())] {
+        out.push("  ${q.0}: ${std.json.encode(q.1)},\n")
+    }
+    out.push("  ridge: '${std.enc.base64_str(ridge_heights(), .Standard)}',\n")
+    out.push("  styles: {\n")
+    for s in styles() { out.push("    ${s.name}: { label: '${s.label}', charts: [${s.charts}], paper: '${six(s.paper)}', ink: '${six(s.ink)}', glsl: ${std.json.encode(style_glsl(s.glsl, s.way))} },\n") }
+    out.push("  },\n  moods: {\n")
+    for m in moods() { out.push("    ${m.name}: { low: ${four(m.low)}, high: ${four(m.high)}, leaf: ${deci(m.leaf)} },\n") }
+    out.push("  },\n  panel: ${std.json.encode(panel())}\n})\n")
+    out
+}

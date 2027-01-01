@@ -1,0 +1,204 @@
+namespace town
+
+@derive(Copy)
+struct TrLooks {
+    earth: u32
+    cliff: u32
+    cob: u32
+    blush: u32
+    adobe: u32
+    glass: u32
+    glass2: u32
+    shade: u32
+    dim: u32
+    moss: u32
+    stone: u32
+    clay: u32
+    rug: u32
+    quilt: u32
+    deck: u32
+    rock: u32
+    water: u32
+    fall: u32
+    inner: u32
+    inner2: u32
+    sky: u32
+    far: u32
+    tile: u32
+    zellige: u32
+    pave: u32
+    weave: u32
+    weave2: u32
+    reed: u32
+    cell: u32
+    trav: u32
+    hollow: u32
+    wood: u32
+}
+
+fn Kit.tr_matte(mut k: Kit, c: u32, most: f32, rough: f32) -> u32 { k.stuff(Look { pale: 0.96, rough, wash: hex(c), pitch: 8.5, ink: 7, edge: 7, line: 0.85, most }) }
+fn Kit.tr_print(mut k: Kit, lay: Lay, w: f32, h: f32, c: u32, one: u32, two: u32, three: u32) -> u32 {
+    k.stuff(Look { lay, w, h, bevel: 0.0, rough: 0.0, pale: 0.95, mixed: 0.05, wash: hex(c), pair: one, net: two, spot: three, pitch: 8.5, ink: 7, most: 0.3, thin: 0.5 })
+}
+
+fn tr_looks(mut k: Kit) -> TrLooks {
+    TrLooks {
+        earth: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.07, bevel: 0.004, pale: 0.95, rough: 0.10, motley: 0.12, wash: hex(0xc97e6e), pitch: 8.0, ink: 7, edge: 7, most: 0.40, level: true, span: 20.0 }),
+        cliff: k.stuff(Look { lay: .Strata, w: 1.0, h: 0.22, bevel: 0.01, pale: 0.95, rough: 0.22, motley: 0.2, wash: hex(0xb87064), pitch: 9.0, ink: 7, edge: 7, most: 0.42, level: true, span: 20.0 }),
+        cob: k.stuff(Look { pale: 0.96, rough: 0.06, wash: hex(0xd48e74), pitch: 9.0, ink: 7, edge: 7, line: 0.85, most: 0.24 }),
+        blush: k.tr_matte(0xf0c2ae, 0.22, 0.05),
+        adobe: k.tr_matte(0xb85a42, 0.32, 0.08),
+        glass: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.95, wash: hex(0x6f8a90), lined: false, ink: 8, edge: 8, line: 0.4 }),
+        glass2: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.97, wash: hex(0xa9b8b4), lined: false, ink: 8, edge: 8, line: 0.3 }),
+        shade: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.92, wash: hex(0x8c7a78), lined: false, ink: 7, edge: 7, line: 0.4 }),
+        dim: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: hex(0x4c3a3c), lined: false, ink: 7, edge: 7, line: 0.3 }),
+        moss: k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.2, wash: hex(0xd6a07e), lined: false, ink: 7, edge: 7, line: 0.6, most: 0.5 }),
+        stone: k.stuff(Look { lay: .Cobble, w: 0.30, h: 0.17, pale: 0.9, bevel: 0.03, mixed: 0.15, motley: 0.5, rough: 0.12, wash: hex(0xb98a7c), pitch: 8.0, ink: 7, most: 0.5 }),
+        clay: k.stuff(Look { pale: 0.95, rough: 0.04, wash: hex(0xc0674a), pitch: 6.5, ink: 7, line: 0.8, most: 0.45 }),
+        rug: k.tr_print(.Bands, 1.0, 0.8, 0xa8323a, TR_OCHRE, TR_CREAM, TR_TILE),
+        quilt: k.tr_print(.Harlequin, 0.12, 0.12, 0xf0dcc4, TR_ROSE, TR_TILE, TR_OCHRE),
+        deck: k.stuff(Look { lay: .Tiles, w: 0.28, h: 0.28, bevel: 0.012, pale: 0.95, mixed: 0.12, motley: 0.5, rough: 0.03, wash: hex(0xc67a5e), pair: TR_ROSE, pitch: 8.0, ink: 7, most: 0.4 }),
+        rock: k.stuff(Look { pale: 0.94, rough: 0.2, wash: hex(0xc08a78), pitch: 10.0, ink: 7, edge: 7, line: 0.75, most: 0.3 }),
+        water: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: hex(0x8fdcd8), lined: false, ink: 9, edge: 9, line: 0.3 }),
+        fall: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.98, wash: hex(0xc4eee8), lined: false, ink: 9, edge: 9, line: 0.3 }),
+        inner: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.92, wash: hex(0xa88e80), lined: false, ink: 7, edge: 7, line: 0.3 }),
+        inner2: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.85, wash: v3(0.40, 0.30, 0.26), lined: false, ink: 7, edge: 7, line: 0.4 }),
+        sky: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.95, wash: hex(0x8fa6ac), lined: false, ink: 8, edge: 8, line: 0.2 }),
+        far: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: hex(0x7a6a6c), lined: false, ink: 7, edge: 7, line: 0.2 }),
+        tile: k.stuff(Look { lay: .Scale, w: 0.20, h: 0.18, pale: 0.92, bevel: 0.015, mixed: 0.15, motley: 0.6, rough: 0.03, wash: hex(0xa84a32), pitch: 7.5, ink: 7, most: 0.55 }),
+        zellige: k.stuff(Look { lay: .Octagons, w: 0.13, h: 0.13, bevel: 0.006, pale: 0.97, mixed: 0.08, motley: 0.3, rough: 0.0, wash: hex(0x3d8c8a), pair: TR_CREAM, net: TR_OCHRE, spot: TR_OCHRE, pitch: 8.5, ink: 9, most: 0.4 }),
+        pave: k.stuff(Look { lay: .Flags, w: 0.55, h: 0.42, pale: 0.95, bevel: 0.02, mixed: 0.12, motley: 0.5, rough: 0.05, wash: hex(0xd09a7c), pitch: 9.0, ink: 7, most: 0.35 }),
+        weave: k.tr_print(.Bands, 1.0, 0.55, 0xa8322c, TR_CREAM, TR_UMBER, SAFFRON),
+        weave2: k.tr_print(.Bands, 1.0, 0.45, 0xd8902e, TR_SIENNA, TR_TILE, TR_CREAM),
+        reed: k.stuff(Look { lay: .Gingham, w: 0.07, h: 0.07, bevel: 0.004, pale: 0.95, mixed: 0.1, rough: 0.0, wash: hex(0xd8b070), pair: TR_STRAW2, net: TR_WOOD, spot: TR_WOOD, pitch: 6.0, ink: 7, most: 0.45, thin: 0.4 }),
+        cell: k.stuff(Look { lay: .Cells, w: 0.12, h: 0.12, bevel: 0.006, rough: 0.0, pale: 1.0, mixed: 0.08, motley: 0.2, wash: hex(0x1c3a5c), pair: PEACOCK, net: CERULEAN, spot: BRASS, pitch: 8.0, ink: 8, edge: 7, line: 0.8, most: 0.3, span: 40.0 }),
+        trav: k.stuff(Look { pale: 0.98, rough: 0.14, wash: hex(0xf3e8d8), pitch: 9.0, ink: 16, edge: 7, line: 0.8, most: 0.22 }),
+        hollow: k.stuff(Look { pale: 0.95, rough: 0.2, wash: hex(0x9a6a6c), pitch: 10.0, ink: 7, edge: 7, line: 0.6, most: 0.35 }),
+        wood: k.stuff(Look { pale: 0.85, rough: 0.1, motley: 0.3, wash: hex(0x7a4030), pitch: 7.0, ink: 7, most: 0.6 }),
+    }
+}
+
+fn Kit.tr_at(mut k: Kit, x: f32, y: f32, z: f32, turn: f32) -> Xf { k.put(stand_at(x, y, z, turn)) }
+fn Kit.tr_sized(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32) -> Xf { k.put(stand_at(x, y, z, turn).then(scale(s, s, s))) }
+
+fn tr_ahead(p: V3, turn: f32, ahead: f32, side: f32) -> V3 { p.add(v3(sin(turn) * ahead + cos(turn) * side, 0.0, cos(turn) * ahead - sin(turn) * side)) }
+
+fn Kit.tr_box(mut k: Kit, look: u32, dye: u32, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32) {
+    k.use(look, dye)
+    k.box(min(x0, x1), min(y0, y1), min(z0, z1), max(x0, x1), max(y0, y1), max(z0, z1))
+}
+fn Kit.tr_post(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, w: f32, dye: u32) { k.tr_box(POSTS, dye, x - w * 0.5, y0, z - w * 0.5, x + w * 0.5, y1, z + w * 0.5) }
+fn Kit.tr_quad(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) { k.flat([v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z)]) }
+
+fn Kit.tr_disc(mut k: Kit, x: f32, y: f32, z: f32, r: f32, thick: f32) { k.prism(ring2(x, y, r, 24), z - thick, z) }
+
+fn tr_mouth(b: TrBay, grow: f32) -> Vec<V2> {
+    let c = (b.x0 + b.x1) * 0.5
+    let a = (b.x1 - b.x0) * 0.5 + grow
+    let r = b.round + grow
+    let spring = b.y1 - b.round
+    let e = 2.0 / b.rise
+    let out: Vec<V2> = [v2(c + a, b.y0)]
+    let n: u64 = 40
+    for i in 0..n + 1 {
+        let q = f(i) / f(n) * PI
+        let cs = cos(q)
+        let sn = sin(q)
+        let sx = power(abs(cs), e) * if cs < 0.0 { -1.0 } else { 1.0 }
+        out.push(v2(c + a * sx, spring + r * power(abs(sn), e)))
+    }
+    out.push(v2(c - a, b.y0))
+    out
+}
+
+fn tr_vault(b: TrBay, x: f32) -> f32 {
+    let a = (b.x1 - b.x0) * 0.5
+    let t = min(abs(x - (b.x0 + b.x1) * 0.5) / a, 1.0)
+    b.y1 - b.round + b.round * power(1.0 - power(t, b.rise), 1.0 / b.rise)
+}
+
+fn tr_band(line: [V2], lo: f32, hi: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for p in line { out.push(v2(p.x, p.y + lo)) }
+    for i in 0..line.len() { let p = line[line.len() - 1 - i]; out.push(v2(p.x, p.y + hi)) }
+    out
+}
+
+fn tr_line(x0: f32, x1: f32, n: u64, h: f32 -> f32) -> Vec<V2> { [v2(mix(x0, x1, f(i) / f(n)), h(mix(x0, x1, f(i) / f(n)))) for i in 0..n + 1] }
+
+fn Kit.tr_under(mut k: Kit, line: [V2], lift: f32, low: f32, z0: f32, z1: f32) {
+    let out: Vec<V2> = [v2(line[0].x, low), v2(line[line.len() - 1].x, low)]
+    for i in 0..line.len() { let p = line[line.len() - 1 - i]; out.push(v2(p.x, max(p.y + lift, low + 0.01))) }
+    k.prism(out, z0, z1)
+}
+
+fn Kit.tr_turf_roof(mut k: Kit, m: TrLooks, line: [V2], zf: f32, zb: f32, deck: f32) {
+    if deck > 0.0 {
+        k.use(m.wood, 0)
+        k.prism(tr_band(line, -TR_ROOF, -TR_ROOF + deck * 0.7), zb, zf - 0.06)
+    }
+    k.use(m.earth, 0)
+    k.prism(tr_band(line, -TR_ROOF + deck * 0.7, -0.14), zb, zf - 0.08)
+    k.use(m.blush, 0)
+    k.prism(tr_band(line, -0.15, -0.02), zb, zf)
+    k.use(m.pave, 0)
+    k.prism(tr_band(line, -0.03, 0.0), zb, zf - 0.03)
+}
+
+fn Kit.tr_room(mut k: Kit, b: TrBay, s: Shell, wins: [Win], ribs: u64) {
+    let deep = b.deep
+    k.use(s.wall, s.wall_dye)
+    k.shell(b.x0, b.x1, b.y0, b.y1, deep, false)
+    let holes: Vec<Vec<V2>> = [hole(q.x, q.y, q.w, q.h, q.brow) for q in wins]
+    k.wall(b.x0 - 0.06, b.y0 - 0.05, b.x1 + 0.06, b.y1 + 0.05, -deep, 0.16, holes)
+    for q in wins { let seed = k.dice.seed(); k.casement(q, -deep, s.frame, seed) }
+    k.tr_box(s.floor, s.floor_dye, b.x0 - 0.06, b.y0 - 0.10, -deep - 0.1, b.x1 + 0.06, b.y0 + 0.012, -0.002)
+    k.ceiling(b.x0, b.x1, b.y1, deep, s.ceil, s.ceil_dye)
+    let line = tr_mouth(b, 0.0)
+    k.use(BEAMS, TR_SIENNA)
+    for i in 0..ribs {
+        let z = mix(-0.7, -deep + 0.1, f(i) / f(umax(ribs, 2) - 1))
+        k.sweep(lift(line, z), [v2(-0.02, -0.05), v2(0.06, -0.05), v2(0.07, 0.0), v2(0.06, 0.05), v2(-0.02, 0.05)], v3(0.0, 0.0, 1.0), false)
+    }
+    k.use(s.ceil, s.ceil_dye)
+    let n = line.len()
+    let pts: Vec<V2> = [line[i] for i in 1..n - 1]
+    let c = pts.len() - 1
+    k.sheet(c, 2, { u, v => let p = pts[umin((u * f(c) + 0.5).to_u64(), c)]; v3(p.x, p.y + 0.01, mix(-0.25, -deep, v)) })
+    let count = umax(((b.x1 - b.x0) / 3.5 + 0.5).to_u64(), 1)
+    for i in 0..count { k.lamp(v3(mix(b.x0, b.x1, (f(i) + 0.5) / f(count)), mix(b.y0, b.y1, 0.62), 0.6), s.fill * 2.2, 0.5, deep + 3.5, v3(1.0, 0.92, 0.82)) }
+    k.use(OAK, CEDAR)
+    k.box(b.x0, b.y0, -deep, b.x1, b.y0 + 0.10, -deep + 0.02)
+    k.box(b.x0, b.y0, -deep, b.x0 + 0.02, b.y0 + 0.10, -0.3)
+    k.box(b.x1 - 0.02, b.y0, -deep, b.x1, b.y0 + 0.10, -0.3)
+}
+
+fn Kit.tr_dado(mut k: Kit, b: TrBay, h: f32, look: u32, dye: u32) {
+    let z = -b.deep
+    k.tr_box(look, dye, b.x0, b.y0, z, b.x1, b.y0 + h, z + 0.025)
+    k.box(b.x0, b.y0, z, b.x0 + 0.025, b.y0 + h, -0.3)
+    k.box(b.x1 - 0.025, b.y0, z, b.x1, b.y0 + h, -0.3)
+    k.tr_box(BEAMS, WALNUT, b.x0, b.y0 + h, z, b.x1, b.y0 + h + 0.04, z + 0.05)
+    k.box(b.x0, b.y0 + h, z, b.x0 + 0.05, b.y0 + h + 0.04, -0.3)
+    k.box(b.x1 - 0.05, b.y0 + h, z, b.x1, b.y0 + h + 0.04, -0.3)
+}
+
+@derive(Copy)
+struct TrSpot { x: f32, y: f32, z: f32, turn: f32 = 0.0 }
+fn tr_spot(x: f32, y: f32, z: f32, turn: f32) -> TrSpot { TrSpot { x, y, z, turn } }
+fn TrSpot.at(s: TrSpot) -> V3 { v3(s.x, s.y, s.z) }
+fn TrSpot.ahead(s: TrSpot, d: f32, side: f32) -> V3 { tr_ahead(s.at(), s.turn, d, side) }
+fn Kit.tr_on(mut k: Kit, s: TrSpot) -> Xf { k.put(stand_at(s.x, s.y, s.z, s.turn)) }
+
+fn TrBay.local(b: TrBay) -> TrBay { TrBay { x0: 0.0, x1: b.x1 - b.x0, y0: 0.0, y1: b.y1 - b.y0, ..b } }
+fn Kit.tr_enter(mut k: Kit, b: TrBay) -> Xf { k.put(shift(b.x0, b.y0, 0.0)) }
+fn TrBay.out(b: TrBay, s: TrSpot) -> TrSpot { TrSpot { x: s.x + b.x0, y: s.y + b.y0, ..s } }
+fn TrBay.world(b: TrBay, x: f32, y: f32, z: f32) -> V3 { v3(b.x0 + x, b.y0 + y, z) }
+
+fn Kit.tr_side(mut k: Kit, b: TrBay, left: bool, z: f32) -> Xf {
+    if left { k.put(shift(0.0, 0.0, z).then(turn_y(PI * 0.5))) } else { k.put(shift(b.x1, 0.0, z).then(turn_y(-PI * 0.5))) }
+}
+
+fn Kit.tr_plaster(mut k: Kit, c: V3) -> u32 { k.stuff(Look { pale: 0.97, rough: 0.04, wash: c, pitch: 9.0, ink: 16, most: 0.13 }) }
+
+fn Kit.tr_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }

@@ -1,0 +1,132 @@
+namespace town
+
+pub const CITY_BOTTOM: f32 = 9.2
+pub const WARM_MOOD: V3 = V3 { x: 0.55, y: 0.70, z: 1.05 }
+pub const OPEN_MOOD: V3 = V3 { x: 0.80, y: 0.84, z: 0.92 }
+
+pub fn city_kit(name: str, seed: u32) -> Kit {
+    let k = Kit.new(seed)
+    k.east = stands(name)
+    k
+}
+
+pub fn city_day() -> Daylight { Daylight { sun: v3(-0.50, 0.44, 0.75).norm(), sunlight: v3(2.55, 2.32, 1.98), skylight: v3(0.56, 0.57, 0.58) } }
+
+pub fn city_room(move k: Kit, name: str, top: f32, move fronts: Vec<Front>) -> Room {
+    let half = half_of(name)
+    k.as_room(city_day(), half, half, top, CITY_BOTTOM, fronts)
+}
+
+pub fn room_front(x0: f32, y0: f32, x1: f32, y1: f32, mood: V3) -> Front {
+    Front { x0, y0, x1, y1, eye: v3((x0 + x1) * 0.5, y0 + min((y1 - y0) * 0.72, 3.2), max(8.0, (x1 - x0) * 0.95)), mood }
+}
+
+pub fn open_front(high: f32, far: f32, mood: V3) -> Front { Front { x0: -16.0, y0: 0.0, x1: 16.0, y1: 30.0, eye: v3(0.0, high, far), mood, half: 4.6 } }
+
+pub fn seen_at(eye: V3, p: V3) -> V2 { let t = eye.z / (eye.z - p.z); v2(eye.x + (p.x - eye.x) * t, eye.y + (p.y - eye.y) * t) }
+pub fn placed_at(eye: V3, x: f32, y: f32, z: f32) -> V3 { let t = eye.z / (eye.z - z); v3(eye.x + (x - eye.x) / t, eye.y + (y - eye.y) / t, z) }
+
+pub fn Kit.use(mut k: Kit, look: u32, dye: u32) { k.look = look; k.dye = dye }
+pub fn stand_at(x: f32, y: f32, z: f32, turn: f32) -> Xf { shift(x, y, z).then(turn_y(turn)) }
+pub fn rect2(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<V2> { [v2(x1, y0), v2(x1, y1), v2(x0, y1), v2(x0, y0)] }
+pub fn rounded2(x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    let cs: [V2; 4] = [v2(x1 - r, y0 + r), v2(x1 - r, y1 - r), v2(x0 + r, y1 - r), v2(x0 + r, y0 + r)]
+    for c in 0..4 { for i in 0..7 { let a = (f(c) - 1.0 + f(i) / 6.0) * PI * 0.5; out.push(v2(cs[c].x + cos(a) * r, cs[c].y + sin(a) * r)) } }
+    out
+}
+
+fn Kit.street_top(mut k: Kit, a: f32, b: f32, walk: u32, walk_dye: u32) {
+    k.use(walk, walk_dye)
+    k.box(a, -0.12, 0.0, b, 0.0, 1.00)
+    k.use(CEMENT_PLAIN, 0)
+    k.box(a, -0.12, 1.00, b, 0.004, 1.12)
+    k.box(a, -0.12, 2.62, b, 0.004, 2.74)
+    k.use(TURF, 0)
+    k.box(a, -0.12, 1.12, b, -0.004, 2.62)
+    k.use(STEEL, 0)
+    for z in [1.48f32, 2.26] { k.box(a, -0.02, z - 0.035, b, 0.012, z + 0.035) }
+    k.use(PAVERS, 0)
+    k.box(a, -0.12, 2.74, b, 0.0, 3.20)
+}
+
+fn Kit.street_tufts(mut k: Kit, x0: f32, x1: f32, mut d: Dice) {
+    k.use(BLADE, CLOVER)
+    for i in 0..((x1 - x0) * 13.0).to_u64() {
+        let x = d.span(x0, x1)
+        let z = d.span(1.16, 2.58)
+        if abs(z - 1.48) < 0.06 || abs(z - 2.26) < 0.06 { continue }
+        k.dye = d.pick([CLOVER, FERN, LICHEN, CLOVER])
+        for q in 0..3 { let dir = v3(d.sway(0.6), 1.0, d.sway(0.3)).norm(); k.leaf(v3(x + d.sway(0.04), -0.01, z), dir, v3(0.0, 0.3, 1.0).norm(), d.span(0.05, 0.10), 0.025) }
+    }
+}
+
+fn half_at_east(east: f32) -> f32 {
+    for p in plots() { if abs(stands(p.0) - east) < 0.01 { return p.1 } }
+    6.0
+}
+
+pub const DECK_UNDER: f32 = -0.5
+pub const UNDER_SEAM: f32 = -7.6
+
+pub fn under_front(eye_y: f32, far: f32, mood: V3) -> Front {
+    Front { x0: -16.0, y0: -CITY_BOTTOM - 1.0, x1: 16.0, y1: -0.02, eye: v3(0.0, eye_y, far), mood, half: 4.6, open: true }
+}
+
+pub fn Kit.city_deck(mut k: Kit, walk: u32, walk_dye: u32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let half = half_at_east(k.east)
+    let d = dice(seed * 31 + 7)
+    let first = k.tris.len()
+    let a = -half - 2.2
+    let b = half + 0.5
+    k.street_top(a, b, walk, walk_dye)
+    k.use(CEMENT, KHAKI)
+    k.box(a, -0.30, 0.0, b, -0.12, 3.24)
+    k.use(STONE, OATMEAL)
+    k.box(a, DECK_UNDER, 0.2, b, -0.30, 3.10)
+    for i in first..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { ua: v2(t.ua.x + k.east, t.ua.y), ub: v2(t.ub.x + k.east, t.ub.y), uc: v2(t.uc.x + k.east, t.uc.y), ..t } }
+    k.street_tufts(-half, half, mut d)
+    k.use(CARVED, KHAKI)
+    let gx = std.f32.floor((a + k.east) / 1.5) * 1.5 - k.east
+    while gx < b { k.taper(gx, DECK_UNDER - 0.16, 3.0, 0.16, 0.2, 0.16, 0.30, 0.36); gx += 1.5 }
+    k.use(look, dye)
+}
+
+pub fn seam_blend(x: f32, half: f32, y: f32) -> f32 { mix(UNDER_SEAM, y, step(0.0, 2.2, half - abs(x))) }
+
+pub fn under_edge(wx: f32) -> f32 { -CITY_BOTTOM + 0.55 + 0.16 * noise2(wx * 0.9, 3.0, 77) + 0.08 * noise2(wx * 3.1, 9.0, 78) + 0.03 * noise2(wx * 9.0, 1.0, 79) }
+
+pub fn Kit.under_floor(mut k: Kit, deep: f32, rise: f32, turf: u32, turf_dye: u32, cut: u32, cut_dye: u32, top: f32 -> f32) {
+    let look = k.look
+    let dye = k.dye
+    let half = half_at_east(k.east)
+    let east = k.east
+    let wide = half + deep * 0.8 + 1.0
+    k.use(turf, turf_dye)
+    let first = k.tris.len()
+    k.sheet(90, 16, { u, v => let x = mix(-wide, wide, u); v3(x, seam_blend(x, half, top(x)) + rise * v * v + 0.06 * noise2((x + east) * 0.8, v * 3.0, 12) * v, -deep * v) })
+    k.use(cut, cut_dye)
+    k.sheet(90, 1, { u, v => let x = mix(-half - 0.5, half + 0.5, u); v3(x, mix(under_edge(x + east), seam_blend(x, half, top(x)), v), 0.0) })
+    for i in first..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { ua: v2(t.ua.x + east, t.ua.y), ub: v2(t.ub.x + east, t.ub.y), uc: v2(t.uc.x + east, t.uc.y), ..t } }
+    k.use(look, dye)
+}
+
+pub fn blob2(cx: f32, cy: f32, rx: f32, ry: f32, rough: f32, seed: u32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for i in 0..48 {
+        let a = f(i) / 48.0 * TAU
+        let w = 1.0 + rough * (noise2(cos(a) * 1.3 + 5.0, sin(a) * 1.3, seed) + 0.4 * noise2(cos(a) * 3.1, sin(a) * 3.1 + 3.0, seed + 1))
+        out.push(v2(cx + cos(a) * rx * w, cy + sin(a) * ry * w))
+    }
+    out
+}
+
+pub fn Kit.redye(mut k: Kit, from: u64, was: u32, now: u32) {
+    for i in from..k.tris.len() { if k.tris[i].dye == was { k.tris[i].dye = now } }
+}
+
+pub fn Room.graded(mut r: Room, shade: V3, rich: f32, own: f32) {
+    r.tint = Tint { shade: r.tint.shade.per(shade), deep: r.tint.deep.per(shade), rich: r.tint.rich * rich, own: r.tint.own * own, ..r.tint }
+}

@@ -1,0 +1,265 @@
+namespace town
+
+pub const FILM_W: u64 = 1920
+pub const FILM_H: u64 = 1080
+pub const FILM_RATE: u64 = 60
+const FILM_HOLD: u64 = 5
+const FILM_LONG: f32 = 92.0
+const FILM_TAPS: u64 = 12
+const FILM_EDGE: f32 = 12.0
+
+struct Take { bars: f32, name: str, a: V3, b: V3, from: u64 = 0, melt: f32 = 0.0, grow: f32 = 0.0, ease: f32 = 0.5 }
+
+fn take(bars: f32, name: str, a: V3, b: V3) -> Take { Take { bars, name: name.clone(), a, b } }
+
+struct Reel {
+    shot: u64 = 9999
+    plate: View = View { x: 0.0, y: 0.0, w: 0, h: 0, zoom: 1.0 }
+    sheets: Vec<Vec<u8>> = []
+    tick: u64 = 999999
+    laid: Vec<u8> = []
+    part: View = View { x: 0.0, y: 0.0, w: 0, h: 0, zoom: 1.0 }
+    ox: f32 = 0.0
+    oy: f32 = 0.0
+}
+
+pub struct Film {
+    leaves: Leaves
+    takes: Vec<Take>
+    cuts: Vec<u64>
+    reels: Vec<Reel>
+    light: Vec<f32>
+    dark: Vec<u8>
+    grade: Vec<f32>
+}
+
+fn film_frame(s: f32) -> u64 { (s * f(FILM_RATE) + 0.5).to_u64() }
+
+pub fn open_film(folder: str) -> Film needs { std.sys.Fs } fails { std.sys.IoError } {
+    let takes = film_takes()
+    let cuts: Vec<u64> = [0]
+    let bars: f32 = 0.0
+    for i in 0..takes.len() {
+        bars += takes[i].bars
+        cuts.push(film_frame(if i + 1 == takes.len() { FILM_LONG } else { town.music.time_of(bars + 1.0).to_f32() }))
+    }
+    Film {
+        leaves: open_leaves(folder)?, takes, cuts, reels: [Reel {}, Reel {}]
+        light: [from_screen(f(i) / 255.0) for i in 0..256]
+        dark: [(to_screen(f(i) / 8191.0) * 255.0 + 0.5).to_u8() for i in 0..8192]
+        grade: [sat(0.80 + (f(i) / 255.0 - 0.80) * 1.07) for i in 0..256]
+    }
+}
+
+pub fn Film.len(t: Film) -> u64 { t.cuts[t.cuts.len() - 1] }
+pub fn Film.count(t: Film) -> u64 { t.takes.len() }
+pub fn Film.cut(t: Film, k: u64) -> u64 { t.cuts[k] }
+
+fn Film.lead(t: Film, k: u64) -> u64 { if k == 0 { 0 } else { film_frame(t.takes[k].melt) / 2 } }
+fn Film.tail(t: Film, k: u64) -> u64 { if k + 1 < t.takes.len() { film_frame(t.takes[k + 1].melt) / 2 } else { 0 } }
+fn Film.begins(t: Film, k: u64) -> u64 { t.cuts[k] - t.lead(k) }
+fn Film.ends(t: Film, k: u64) -> u64 { t.cuts[k + 1] + t.tail(k) }
+
+fn Take.seen(s: Take, u: f32) -> V3 {
+    let q = sat(u)
+    let e = mix(q, q * q * (3.0 - 2.0 * q), s.ease)
+    let w = s.a.z * std.f32.exp(std.f32.ln(s.b.z / s.a.z) * e)
+    let along = if abs(s.b.z - s.a.z) > 0.01 { (w - s.a.z) / (s.b.z - s.a.z) } else { e }
+    let mid = if s.name == "town" { 0.0 } else { stands(s.name) }
+    v3((mid + mix(s.a.x, s.b.x, along)) * DOTS, -mix(s.a.y, s.b.y, along) * DOTS, w * DOTS)
+}
+
+fn film_box(c: V3) -> [f32; 4] {
+    let h = c.z * f(FILM_H) / f(FILM_W)
+    [c.x - c.z * 0.5, c.y - h * 0.5, c.x + c.z * 0.5, c.y + h * 0.5]
+}
+
+fn film_union(a: [f32; 4], b: [f32; 4]) -> [f32; 4] { [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])] }
+
+fn Take.reach(s: Take) -> [f32; 4] { film_union(film_box(s.seen(0.0)), film_box(s.seen(1.0))) }
+
+fn Film.progress(t: Film, k: u64, i: f32) -> f32 { (i - f(t.begins(k))) / f(t.ends(k) - t.begins(k)) }
+
+fn Film.prepare(mut t: Film, k: u64) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let r = k % 2
+    if t.reels[r].shot == k { return }
+    let s = t.takes[k]
+    let box_ = s.reach()
+    let other = if k + 1 < t.takes.len() { film_union(box_, t.takes[k + 1].reach()) } else { box_ }
+    if k > 0 && t.lead(k) > 0 { other = film_union(other, t.takes[k - 1].reach()) }
+    t.leaves.need(other[0], other[2])?
+    let tight = min(s.a.z, s.b.z) * DOTS
+    let loose = max(s.a.z, s.b.z) * DOTS
+    let zoom = f(FILM_W) / tight * if s.grow > 0.0 { 1.0 } else { clamp_(2.2 * tight / loose, 1.2, 1.5) }
+    let pad = FILM_EDGE / zoom
+    let plate = View { x: box_[0] - pad, y: box_[1] - pad, w: ((box_[2] - box_[0]) * zoom + 2.0 * FILM_EDGE).to_u64() + 1, h: ((box_[3] - box_[1]) * zoom + 2.0 * FILM_EDGE).to_u64() + 1, zoom }
+    t.reels[r] = Reel { shot: k, plate }
+    t.settle(1.0, 1.0, 1.0)
+    if s.grow <= 0.0 { t.reels[r].sheets = [t.leaves.sheet(plate, b.to_u32()) for b in 0..3] }
+}
+
+fn Film.settle(mut t: Film, inked: f32, grown: f32, peopled: f32) {
+    for i in 0..t.leaves.list.len() {
+        t.leaves.list[i].inked = inked
+        t.leaves.list[i].grown = grown
+        t.leaves.list[i].peopled = peopled
+    }
+}
+
+fn Film.lay(mut t: Film, k: u64, tick: u64) needs { std.tasks.Tasks } {
+    let r = k % 2
+    if t.reels[r].tick == tick { return }
+    let s = t.takes[k]
+    let plate = t.reels[r].plate
+    let i0 = f(t.begins(k) + tick * FILM_HOLD)
+    let box_ = film_union(film_box(s.seen(t.progress(k, i0))), film_box(s.seen(t.progress(k, i0 + f(FILM_HOLD)))))
+    let x0 = max((box_[0] - plate.x) * plate.zoom - FILM_EDGE, 0.0).to_u64()
+    let y0 = max((box_[1] - plate.y) * plate.zoom - FILM_EDGE, 0.0).to_u64()
+    let w = umin(((box_[2] - plate.x) * plate.zoom + FILM_EDGE).to_u64(), plate.w) - x0
+    let h = umin(((box_[3] - plate.y) * plate.zoom + FILM_EDGE).to_u64(), plate.h) - y0
+    let part = View { x: plate.x + f(x0) / plate.zoom, y: plate.y + f(y0) / plate.zoom, w, h, zoom: plate.zoom }
+    let own = tick / 2 % 3
+    let laid = Vec.filled<u8>(w * h * 3, 0)
+    let secs = f(tick * FILM_HOLD) / f(FILM_RATE)
+    if s.grow > 0.0 {
+        let g = sat(secs / s.grow)
+        let inked = if g < 0.45 { mix(0.20, 0.50, g / 0.45) } else { mix(0.50, 1.0, (g - 0.45) / 0.55) }
+        let grown = if g < 0.28 { 0.0 } else { mix(0.42, 0.96, power(sat((g - 0.28) / 0.72), 1.3)) }
+        t.settle(inked, grown, sat((secs - s.grow * 0.80) / 2.0))
+        if g < 1.0 { laid = t.leaves.sheet(part, own.to_u32()) }
+        else if t.reels[r].sheets.len() == 0 { t.reels[r].sheets = [t.leaves.sheet(plate, b.to_u32()) for b in 0..3] }
+    } else { t.settle(1.0, 1.0, 1.0) }
+    if t.reels[r].sheets.len() > 0 { film_crop(t.reels[r].sheets[own], plate.w, x0, y0, w, mut laid) }
+    let near = f(FILM_W) / s.seen(0.5).z
+    t.leaves.people(mut laid, part, near, s.from + tick)
+    t.reels[r].laid = laid
+    t.reels[r].part = part
+    t.reels[r].ox = f(x0)
+    t.reels[r].oy = f(y0)
+    t.reels[r].tick = tick
+}
+
+fn film_crop(whole: [u8], wide: u64, x0: u64, y0: u64, w: u64, mut out: Vec<u8>) needs { std.tasks.Tasks } {
+    std.tasks.par_for_chunks_mut(mut out, w * 3, { y, mut row =>
+        let q = ((y + y0) * wide + x0) * 3
+        for x in 0..w * 3 { row[x] = whole[q + x] }
+    })
+}
+
+fn film_kernel(x: f32) -> f32 {
+    let a = abs(x)
+    if a < 1.0 { return (7.0 * a * a * a - 12.0 * a * a + 5.333333) / 6.0 }
+    if a < 2.0 { return (-2.333333 * a * a * a + 12.0 * a * a - 20.0 * a + 10.666667) / 6.0 }
+    0.0
+}
+
+struct Taps { first: Vec<u64>, weight: Vec<f32> }
+
+fn film_taps(n: u64, start: f32, scale_: f32, size: u64) -> Taps {
+    let spread_ = clamp_(scale_, 1.0, 2.6)
+    let first = Vec.filled<u64>(n, 0)
+    let weight = Vec.filled<f32>(n * FILM_TAPS, 0.0)
+    for i in 0..n {
+        let c = start + (f(i) + 0.5) * scale_ - 0.5
+        let lo = clamp_(std.f32.floor(c) - 5.0, 0.0, f(size - FILM_TAPS))
+        first[i] = lo.to_u64()
+        let sum: f32 = 0.0
+        for j in 0..FILM_TAPS { let w = film_kernel((lo + f(j) - c) / spread_); weight[i * FILM_TAPS + j] = w; sum += w }
+        for j in 0..FILM_TAPS { weight[i * FILM_TAPS + j] = weight[i * FILM_TAPS + j] / sum }
+    }
+    Taps { first, weight }
+}
+
+fn Film.expose(t: Film, k: u64, i: u64) -> Vec<u8> needs { std.tasks.Tasks } {
+    let r = t.reels[k % 2]
+    let c = t.takes[k].seen(t.progress(k, f(i)))
+    let box_ = film_box(c)
+    let scale_ = c.z * r.plate.zoom / f(FILM_W)
+    let across = film_taps(FILM_W, (box_[0] - r.plate.x) * r.plate.zoom - r.ox, scale_, r.part.w)
+    let down = film_taps(FILM_H, (box_[1] - r.plate.y) * r.plate.zoom - r.oy, scale_, r.part.h)
+    let top = down.first[0]
+    let rows = down.first[FILM_H - 1] + FILM_TAPS - top
+    let wide = r.part.w
+    let light = t.light
+    let mid = Vec.filled<f32>(rows * FILM_W * 3, 0.0)
+    std.tasks.par_for_chunks_mut(mut mid, FILM_W * 3, { y, mut row =>
+        let base = (y + top) * wide
+        for x in 0..FILM_W {
+            let s0: f32 = 0.0
+            let s1: f32 = 0.0
+            let s2: f32 = 0.0
+            let q = (base + across.first[x]) * 3
+            for j in 0..FILM_TAPS {
+                let w = across.weight[x * FILM_TAPS + j]
+                if w == 0.0 { continue }
+                let at = q + j * 3
+                s0 += light[r.laid[at].to_u64()] * w
+                s1 += light[r.laid[at + 1].to_u64()] * w
+                s2 += light[r.laid[at + 2].to_u64()] * w
+            }
+            row[x * 3] = s0
+            row[x * 3 + 1] = s1
+            row[x * 3 + 2] = s2
+        }
+    })
+    let out = Vec.filled<u8>(FILM_W * FILM_H * 3, 0)
+    let dark = t.dark
+    let grade = t.grade
+    std.tasks.par_for_chunks_mut(mut out, FILM_W * 3, { y, mut row =>
+        let acc = Vec.filled<f32>(FILM_W * 3, 0.0)
+        for j in 0..FILM_TAPS {
+            let w = down.weight[y * FILM_TAPS + j]
+            if w == 0.0 { continue }
+            let q = (down.first[y] - top + j) * FILM_W * 3
+            for x in 0..FILM_W * 3 { acc[x] += mid[q + x] * w }
+        }
+        let vy = (f(y) / f(FILM_H) - 0.5) * 1.1
+        for x in 0..FILM_W {
+            let vx = f(x) / f(FILM_W) - 0.5
+            let fall = 1.0 - 0.10 * step(0.25, 0.75, sqrt(vx * vx + vy * vy))
+            let a = grade[dark[(sat(acc[x * 3]) * 8191.0).to_u64()].to_u64()]
+            let b = grade[dark[(sat(acc[x * 3 + 1]) * 8191.0).to_u64()].to_u64()]
+            let d = grade[dark[(sat(acc[x * 3 + 2]) * 8191.0).to_u64()].to_u64()]
+            let gray = 0.2126 * a + 0.7152 * b + 0.0722 * d
+            row[x * 3] = (sat(mix(gray, a, 1.08) * fall) * 255.0 + 0.5).to_u8()
+            row[x * 3 + 1] = (sat(mix(gray, b, 1.08) * fall) * 255.0 + 0.5).to_u8()
+            row[x * 3 + 2] = (sat(mix(gray, d, 1.08) * fall) * 255.0 + 0.5).to_u8()
+        }
+    })
+    out
+}
+
+fn Film.frame_of(mut t: Film, k: u64, i: u64) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    t.prepare(k)?
+    t.lay(k, (i - t.begins(k)) / FILM_HOLD)
+    t.expose(k, i)
+}
+
+fn film_blend(mut a: Vec<u8>, b: [u8], k: f32) needs { std.tasks.Tasks } {
+    let n = FILM_W * 3
+    std.tasks.par_for_chunks_mut(mut a, n, { y, mut row =>
+        for x in 0..n { row[x] = (mix(row[x].to_f32(), b[y * n + x].to_f32(), k) + 0.5).to_u8() }
+    })
+}
+
+pub fn Film.show(mut t: Film, i: u64) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let k: u64 = 0
+    while k + 2 < t.cuts.len() && i >= t.cuts[k + 1] { k += 1 }
+    let out = t.frame_of(k, i)?
+    let lead = t.lead(k)
+    let tail = t.tail(k)
+    if lead > 0 && i < t.cuts[k] + lead {
+        let before = t.frame_of(k - 1, i)?
+        film_blend(mut out, before, 1.0 - step(0.0, 1.0, f(i + lead - t.cuts[k]) / f(lead * 2)))
+    } else if tail > 0 && i + tail >= t.cuts[k + 1] {
+        let after = t.frame_of(k + 1, i)?
+        film_blend(mut out, after, step(0.0, 1.0, f(i + tail - t.cuts[k + 1]) / f(tail * 2)))
+    }
+    let left = f(t.len() - i) / f(FILM_RATE)
+    if left < 2.5 {
+        let paper = Vec.filled<u8>(out.len(), 0)
+        std.tasks.par_for_chunks_mut(mut paper, FILM_W * 3, { _, mut row => for x in 0..FILM_W { row[x * 3] = 239; row[x * 3 + 1] = 230; row[x * 3 + 2] = 211 } })
+        film_blend(mut out, paper, 1.0 - step(0.0, 2.5, left))
+    }
+    out
+}

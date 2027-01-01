@@ -1,0 +1,729 @@
+namespace town
+
+@derive(Copy, Eq)
+pub enum Lay {
+    Whole
+    Ashlar
+    Flags
+    Cobble
+    Plank
+    Slate
+    Glazed
+    Soil
+    Strata
+    Water
+    Lead
+    Scale
+    Tiles
+    Rings
+    Stripes
+    Damask
+    Sprigs
+    Harlequin
+    Gingham
+    Herring
+    Hexes
+    Octagons
+    Flowered
+    Stars
+    Bands
+    Subway
+    Cells
+}
+
+@derive(Copy)
+pub struct Look {
+    pub lay: Lay = Lay.Whole
+    pub w: f32 = 1.0
+    pub h: f32 = 0.5
+    pub bevel: f32 = 0.05
+    pub rough: f32 = 0.15
+    pub pale: f32 = 0.7
+    pub mixed: f32 = 0.15
+    pub motley: f32 = 0.0
+    pub pitch: f32 = 11.0
+    pub wash: V3 = V3 { x: 0.90, y: 0.84, z: 0.74 }
+    pub glow: f32 = 0.0
+    pub shine: f32 = 0.0
+    pub along: bool = false
+    pub lined: bool = true
+    pub ink: u32 = 11
+    pub edge: u32 = 0
+    pub line: f32 = 1.0
+    pub jewels: bool = false
+    pub clear: bool = false
+    pub pair: u32 = 20
+    pub net: u32 = 32
+    pub spot: u32 = 33
+    pub span: f32 = 6.0
+    pub crease: f32 = 0.0
+    pub most: f32 = 1.0
+    pub least: f32 = 0.0
+    pub thin: f32 = 0.0
+    pub level: bool = false
+    pub ember: V3 = V3 {}
+    pub tinted: bool = false
+    pub upright: bool = false
+    pub daylit: bool = false
+}
+pub const STONE: u32 = 0
+pub const CARVED: u32 = 2
+pub const WOOD: u32 = 6
+pub const IRON: u32 = 7
+pub const EARTH: u32 = 8
+pub const MARBLE: u32 = 9
+pub const WATER: u32 = 14
+pub const LEAF: u32 = 15
+pub const BARK: u32 = 17
+pub const GOLD: u32 = 18
+pub const ROCK: u32 = 19
+pub const LAWN: u32 = 20
+pub const VOID: u32 = 21
+pub const PETAL: u32 = 26
+pub const PLASTER: u32 = 28
+pub const HEART: u32 = 29
+pub const FOAM: u32 = 30
+pub const PAGE: u32 = 34
+pub const PANE: u32 = 35
+pub const FUR: u32 = 37
+pub const SHADE: u32 = 38
+pub const GILT: u32 = 46
+pub const DOWN: u32 = 47
+pub const DECK: u32 = 50
+pub const SAIL: u32 = 51
+pub const CASK: u32 = 54
+pub const PAINTED: u32 = 55
+pub const FABRIC: u32 = 58
+pub const LEATHER: u32 = 59
+pub const FLESH: u32 = 60
+pub const LOCKS: u32 = 61
+pub const STRAW: u32 = 62
+pub const AIR: u32 = 63
+pub const OAK: u32 = 64
+pub const BOARDS: u32 = 65
+pub const POSTS: u32 = 66
+pub const BEAMS: u32 = 67
+pub const COPPER: u32 = 68
+pub const CHINA: u32 = 69
+pub const CRUST: u32 = 70
+pub const WICKER: u32 = 71
+pub const BOTTLE: u32 = 72
+pub const FLAGS: u32 = 74
+pub const RUBBLE: u32 = 75
+pub const WOOL: u32 = 76
+pub const SHINGLE: u32 = 77
+pub const WALL: u32 = 78
+
+pub fn all_looks() -> Vec<Look> {
+    [
+        Look { lay: .Ashlar, w: 1.05, h: 0.5, pale: 0.78, bevel: 0.035, motley: 0.9, wash: v3(0.93, 0.84, 0.68) },
+        Look { lay: .Ashlar, w: 1.2, h: 0.55, pale: 0.6, motley: 0.7, wash: v3(0.74, 0.70, 0.68) },
+        Look { pale: 0.84, rough: 0.08, wash: v3(0.95, 0.88, 0.75) },
+        Look { lay: .Flags, w: 1.4, h: 1.05, pale: 0.95, bevel: 0.035, pitch: 10.0, motley: 1.0, wash: v3(0.88, 0.80, 0.68) },
+        Look { lay: .Cobble, w: 0.62, h: 0.62, pale: 0.72, bevel: 0.14, motley: 1.0, wash: v3(0.82, 0.76, 0.68) },
+        Look { lay: .Slate, w: 0.42, h: 0.5, pale: 0.66, pitch: 9.0, motley: 0.8, wash: v3(0.30, 0.62, 0.55), ink: 9 },
+        Look { lay: .Plank, w: 4.0, h: 0.34, pale: 0.62, bevel: 0.02, motley: 0.7, wash: v3(0.68, 0.42, 0.22), pitch: 9.0, ink: 7 },
+        Look { pale: 0.24, rough: 0.05, wash: v3(0.42, 0.44, 0.52), pitch: 9.0, ink: 8 },
+        Look { lay: .Soil, pale: 0.6, rough: 0.5, along: true, wash: v3(0.66, 0.48, 0.32), ink: 7 },
+        Look { pale: 0.92, rough: 0.03, wash: v3(0.97, 0.93, 0.86), pitch: 10.0, crease: 1.0 },
+        Look { pale: 0.98, rough: 0.03, wash: v3(0.98, 0.92, 0.74), pitch: 9.0, ink: 7 },
+        Look { pale: 1.0, glow: 6.0, wash: v3(1.0, 0.80, 0.34), edge: 7, line: 0.7 },
+        Look { lay: .Lead, w: 0.3, h: 0.42, bevel: 0.0, pale: 0.8, glow: 1.0, clear: true, wash: v3(0.86, 0.12, 0.09) },
+        Look { lay: .Lead, w: 0.3, h: 0.42, bevel: 0.0, pale: 0.9, glow: 1.8, clear: true, wash: v3(1.0, 0.72, 0.24) },
+        Look { lay: .Water, pale: 0.62, rough: 0.05, shine: 0.45, wash: v3(0.14, 0.62, 0.64), pitch: 13.0, ink: 9, edge: 9, line: 0.8 },
+        Look { pale: 0.85, rough: 0.0, wash: v3(0.34, 0.52, 0.18), lined: false, ink: 6, edge: 6, line: 0.42 },
+        Look { pale: 0.7, rough: 0.05, wash: v3(0.74, 0.12, 0.10), pitch: 9.0, ink: 10 },
+        Look { pale: 0.62, rough: 0.7, along: true, wash: v3(0.66, 0.50, 0.38), pitch: 8.5, ink: 7 },
+        Look { pale: 0.85, rough: 0.04, wash: v3(0.98, 0.70, 0.20), pitch: 8.0, ink: 7, edge: 7 },
+        Look { pale: 0.7, rough: 0.6, motley: 0.8, wash: v3(0.76, 0.68, 0.62) },
+        Look { lay: .Soil, pale: 0.80, rough: 0.2, wash: v3(0.55, 0.70, 0.28), lined: false, ink: 6, edge: 6, line: 0.8 },
+        Look { pale: 0.05, rough: 0.0, wash: v3(0.22, 0.17, 0.28), ink: 8 },
+        Look { lay: .Scale, w: 0.4, h: 0.36, pale: 0.68, motley: 0.8, wash: v3(0.30, 0.62, 0.55), pitch: 10.0, ink: 9 },
+        Look { pale: 0.10, rough: 0.02, wash: v3(0.35, 0.37, 0.48), pitch: 7.0, ink: 8 },
+        Look { pale: 0.95, glow: 3.0, wash: v3(1.0, 0.76, 0.26), edge: 7 },
+        Look { lay: .Lead, w: 0.36, h: 0.5, bevel: 0.0, glow: 1.2, clear: true, jewels: true, wash: v3(0.4, 0.5, 0.9) },
+        Look { pale: 0.95, rough: 0.0, wash: v3(0.93, 0.42, 0.48), lined: false, ink: 10, edge: 10, line: 0.42 },
+        Look { pale: 0.95, rough: 0.0, along: true, wash: v3(0.62, 0.88, 0.90), pitch: 10.0, ink: 9, edge: 9, line: 0.6 },
+        Look { pale: 0.86, rough: 0.06, wash: v3(0.96, 0.90, 0.78) },
+        Look { pale: 0.20, rough: 0.0, wash: v3(0.16, 0.40, 0.20), lined: false, ink: 6, edge: 6, line: 0.4 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.93, 0.985, 0.99), lined: false, ink: 9, edge: 9, line: 0.42 },
+        Look { pale: 0.82, rough: 0.25, bevel: 0.035, motley: 1.0, wash: v3(0.88, 0.80, 0.68) },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.97, 0.97), pitch: 7.0, ink: 8, line: 0.7 },
+        Look { pale: 0.86, rough: 0.0, wash: v3(0.70, 0.20, 0.14), lined: false, ink: 7, line: 0.55 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.96, 0.90), lined: false, ink: 7, edge: 7, line: 0.6 },
+        Look { pale: 0.9, rough: 0.0, glow: 1.2, clear: true, wash: v3(0.4, 0.5, 0.9) },
+        Look { lay: .Tiles, w: 1.5, h: 1.5, bevel: 0.03, pale: 0.94, rough: 0.02, wash: v3(0.96, 0.92, 0.84), ink: 9 },
+        Look { pale: 0.8, rough: 0.05, along: true, wash: v3(0.90, 0.52, 0.22), pitch: 6.5, ink: 7, edge: 7, line: 0.8 },
+        Look { pale: 0.9, rough: 0.0, glow: 1.2, wash: v3(0.95, 0.8, 0.5), ink: 7, edge: 7, line: 0.8 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.93, 0.86), pitch: 5.5, line: 0.8, crease: 0.45 },
+        Look { lay: .Rings, w: 1.45, h: 0.94, pale: 0.96, bevel: 0.035, pitch: 10.5, motley: 0.35, wash: v3(0.93, 0.61, 0.46), pair: 39, ink: 7 },
+        Look { lay: .Slate, w: 0.42, h: 0.42, pale: 0.80, pitch: 9.0, motley: 0.7, wash: v3(0.88, 0.47, 0.30), ink: 7 },
+        Look { pale: 0.95, rough: 0.0, wash: v3(0.985, 0.955, 0.90), pitch: 7.2, line: 0.9, crease: 1.0 },
+        Look { pale: 0.66, rough: 0.0, wash: v3(0.17, 0.32, 0.68), pitch: 7.2, line: 0.75, crease: 0.55, ink: 8, most: 0.80 },
+        Look { pale: 0.83, rough: 0.0, wash: v3(0.985, 0.965, 0.93), pitch: 6.0, line: 0.95, least: 0.27 },
+        Look { pale: 0.92, rough: 0.0, wash: v3(0.98, 0.75, 0.40), pitch: 4.8, line: 0.7, crease: 0.7, ink: 7, most: 0.75 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(1.0, 0.75, 0.24), pitch: 6.4, line: 0.8, ink: 7, edge: 7, most: 0.40 },
+        Look { pale: 0.88, rough: 0.0, wash: v3(0.985, 0.965, 0.93), pitch: 6.0, line: 0.62, least: 0.18 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.25, wash: v3(1.0, 0.82, 0.36), edge: 7, line: 0.6 },
+        Look { lay: .Plank, w: 4.6, h: 0.25, pale: 0.72, bevel: 0.022, motley: 0.5, wash: v3(0.52, 0.30, 0.17), pitch: 8.0, ink: 7 },
+        Look { lay: .Plank, w: 3.4, h: 0.22, pale: 0.94, bevel: 0.015, motley: 0.5, wash: v3(0.93, 0.76, 0.52), pitch: 9.0, ink: 7 },
+        Look { pale: 0.97, rough: 0.0, wash: v3(0.985, 0.95, 0.87), pitch: 6.8, line: 0.85, crease: 0.5, ink: 7, thin: 0.75 },
+        Look { pale: 0.95, rough: 0.0, along: true, wash: v3(0.20, 0.58, 0.46), pitch: 13.0, ink: 9, edge: 9, line: 0.8, most: 0.34, level: true },
+        Look { lay: .Ashlar, w: 0.52, h: 0.19, pale: 0.78, bevel: 0.018, motley: 0.8, wash: v3(0.80, 0.42, 0.30), pitch: 9.0, ink: 7, most: 0.36 },
+        Look { pale: 0.80, rough: 0.05, along: true, wash: v3(0.78, 0.54, 0.32), pitch: 7.5, ink: 7, line: 0.8 },
+        Look { pale: 1.0, rough: 0.03, wash: v3(0.95, 0.90, 0.80), pitch: 9.0, ink: 7, line: 0.9, most: 0.36 },
+        Look { lay: .Glazed, w: 0.25, h: 0.21, pale: 0.88, pitch: 9.0, motley: 0.55, wash: v3(0.44, 0.25, 0.40), ink: 12, most: 0.50, pair: 21, net: 32, spot: 33 },
+        Look { lay: .Glazed, w: 0.25, h: 0.21, pale: 0.88, pitch: 9.0, motley: 0.55, wash: v3(0.80, 0.42, 0.24), ink: 7, most: 0.50, pair: 32, net: 31, spot: 33 },
+        Look { pale: 0.95, rough: 0.0, wash: v3(0.95, 0.90, 0.80), pitch: 7.0, line: 0.80, crease: 0.55, tinted: true, most: 0.80 },
+        Look { pale: 0.80, rough: 0.0, wash: v3(0.42, 0.26, 0.16), pitch: 6.0, line: 0.80, crease: 0.3, ink: 7, most: 0.80 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.80, 0.66), pitch: 5.0, line: 0.80, crease: 0.0, ink: 7, edge: 7, most: 0.05, lined: false },
+        Look { pale: 0.90, rough: 0.0, wash: v3(0.44, 0.27, 0.15), pitch: 4.6, line: 0.70, crease: 0.7, ink: 7, most: 0.78 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.96, 0.80, 0.46), pitch: 4.6, line: 0.75, ink: 7, edge: 7, most: 0.5 },
+        Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.80, 0.91, 0.96), lined: false, ink: 21, edge: 21, line: 0.45 },
+        Look { lay: .Plank, w: 2.6, h: 0.17, pale: 0.80, bevel: 0.008, mixed: 0.12, motley: 0.45, wash: v3(0.76, 0.51, 0.30), pitch: 7.0, ink: 7, line: 0.85, most: 0.64, level: true },
+        Look { lay: .Plank, w: 2.0, h: 0.15, pale: 0.88, bevel: 0.007, mixed: 0.16, motley: 0.8, wash: v3(0.86, 0.62, 0.38), pitch: 7.5, ink: 7, most: 0.56 },
+        Look { pale: 0.74, rough: 0.10, motley: 0.35, wash: v3(0.60, 0.39, 0.24), pitch: 7.0, ink: 7, most: 0.66 },
+        Look { pale: 0.74, rough: 0.10, motley: 0.35, wash: v3(0.60, 0.39, 0.24), pitch: 7.0, ink: 7, most: 0.66, level: true },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.90, 0.45, 0.22), pitch: 6.0, ink: 7, line: 0.8, most: 0.34 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.98, 0.965, 0.93), pitch: 6.0, ink: 8, line: 0.72, most: 0.34 },
+        Look { pale: 1.0, rough: 0.06, wash: v3(0.90, 0.60, 0.30), pitch: 5.5, ink: 7, edge: 7, line: 0.85, most: 0.42 },
+        Look { lay: .Subway, w: 0.062, h: 0.030, bevel: 0.007, pale: 0.92, mixed: 0.25, motley: 0.5, rough: 0.0, wash: v3(0.88, 0.66, 0.40), pitch: 5.0, ink: 7, line: 0.8, most: 0.66 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.84, 0.94, 0.91), pitch: 6.0, ink: 9, edge: 9, line: 0.7, most: 0.22, lined: false },
+        Look { pale: 1.0, rough: 0.0, glow: 2.2, wash: v3(1.0, 0.52, 0.18), edge: 7, line: 0.6 },
+        Look { lay: .Flags, w: 0.62, h: 0.46, pale: 0.92, bevel: 0.020, mixed: 0.16, motley: 1.0, wash: v3(0.86, 0.79, 0.69), pitch: 9.0 },
+        Look { lay: .Cobble, w: 0.30, h: 0.22, pale: 0.82, bevel: 0.035, mixed: 0.18, motley: 1.0, wash: v3(0.84, 0.78, 0.70), pitch: 8.5 },
+        Look { pale: 0.98, rough: 0.10, along: true, wash: v3(0.95, 0.90, 0.80), pitch: 5.0, line: 0.8, crease: 0.35, tinted: true, most: 0.55 },
+        Look { lay: .Slate, w: 0.20, h: 0.19, pale: 0.88, bevel: 0.012, mixed: 0.18, motley: 0.75, wash: v3(0.88, 0.47, 0.30), pitch: 7.5, ink: 7, most: 0.80 },
+        Look { pale: 1.0, rough: 0.0, wash: v3(0.975, 0.935, 0.86), pitch: 7.5, ink: 16, line: 0.9, tinted: true, most: 0.17 },
+        Look { lay: .Ashlar, w: 0.34, h: 0.46, pale: 1.0, bevel: 0.022, mixed: 0.14, motley: 1.0, rough: 0.03, wash: v3(0.88, 0.82, 0.73), pitch: 7.5, ink: 7, most: 0.30 },
+        Look { lay: .Strata, w: 1.0, h: 0.50, bevel: 0.010, pale: 0.88, rough: 0.10, motley: 0.35, wash: v3(0.80, 0.62, 0.44), pitch: 9.0, ink: 7, most: 0.30, level: true },
+    ]
+}
+pub const RUBY: u32 = 1
+pub const COBALT: u32 = 2
+pub const AMBER: u32 = 3
+pub const EMERALD: u32 = 4
+pub const VIOLET: u32 = 5
+pub const SKYBLUE: u32 = 6
+pub const ROSE: u32 = 7
+pub const CREAM: u32 = 8
+pub const CRIMSON: u32 = 9
+pub const SCARLET: u32 = 10
+pub const ORANGE: u32 = 11
+pub const YELLOW: u32 = 12
+pub const GREEN: u32 = 13
+pub const DEEP_GREEN: u32 = 14
+pub const SAGE: u32 = 15
+pub const LILAC: u32 = 16
+pub const WISTERIA: u32 = 17
+pub const WINE: u32 = 18
+pub const TEAL: u32 = 19
+pub const VERDIGRIS: u32 = 20
+pub const RUST: u32 = 21
+pub const UMBER: u32 = 22
+pub const OCHRE: u32 = 23
+pub const NAVY: u32 = 24
+pub const WHITE: u32 = 25
+pub const BLUSH: u32 = 26
+pub const OLIVE: u32 = 27
+pub const CLAY: u32 = 28
+pub const DUSK: u32 = 29
+pub const GRAPHITE: u32 = 30
+pub const PLUM: u32 = 31
+pub const MUSTARD: u32 = 32
+pub const IVORY: u32 = 33
+pub const JADE: u32 = 34
+pub const CORAL: u32 = 35
+pub const PINK: u32 = 36
+pub const ULTRAMARINE: u32 = 37
+pub const TERRACOTTA: u32 = 38
+pub const SAND: u32 = 39
+pub const LAPIS: u32 = 40
+pub const LEMON: u32 = 41
+pub const LAVENDER: u32 = 42
+pub const SALMON: u32 = 43
+pub const SURF: u32 = 44
+pub const SEA: u32 = 45
+pub const FATHOM: u32 = 46
+pub const ABYSS: u32 = 47
+pub const PETROL: u32 = 48
+pub const FAIR: u32 = 49
+pub const PEACH: u32 = 50
+pub const HONEY: u32 = 51
+pub const BRONZE: u32 = 52
+pub const EBONY: u32 = 53
+pub const RAVEN: u32 = 54
+pub const CHESTNUT: u32 = 55
+pub const AUBURN: u32 = 56
+pub const BLOND: u32 = 57
+pub const SILVER: u32 = 58
+pub const MORNING: u32 = 59
+pub const CLOUD: u32 = 60
+pub const HAZE: u32 = 61
+pub const MEADOW: u32 = 62
+pub const GROVE: u32 = 63
+pub const FAR_TILE: u32 = 64
+pub const FAR_WALL: u32 = 65
+pub const MINT: u32 = 66
+pub const BUTTER: u32 = 67
+pub const APRICOT: u32 = 68
+pub const DUCK: u32 = 69
+pub const MAUVE: u32 = 70
+pub const MOSS: u32 = 71
+pub const BRICKRED: u32 = 72
+pub const WALNUT: u32 = 73
+pub const NUT: u32 = 74
+pub const PINE: u32 = 75
+pub const MIDNIGHT: u32 = 76
+pub const CHERRY: u32 = 77
+
+pub fn dyes() -> Vec<V3> {
+    let all = town_dyes()
+    city_paints(mut all)
+    all
+}
+
+fn town_dyes() -> Vec<V3> {
+    [
+        v3(1.0, 1.0, 1.0),
+        v3(0.80, 0.06, 0.08), v3(0.10, 0.24, 0.78), v3(1.0, 0.66, 0.14), v3(0.10, 0.52, 0.32), v3(0.44, 0.22, 0.70),
+        v3(0.44, 0.74, 0.96), v3(0.95, 0.42, 0.50), v3(0.98, 0.94, 0.84), v3(0.72, 0.07, 0.07), v3(0.90, 0.18, 0.08),
+        v3(0.98, 0.44, 0.10), v3(1.0, 0.78, 0.22), v3(0.38, 0.58, 0.18), v3(0.16, 0.40, 0.20), v3(0.60, 0.72, 0.50),
+        v3(0.76, 0.60, 0.95), v3(0.55, 0.40, 0.88), v3(0.46, 0.07, 0.18), v3(0.08, 0.46, 0.48), v3(0.32, 0.66, 0.58),
+        v3(0.70, 0.30, 0.13), v3(0.44, 0.25, 0.13), v3(0.88, 0.64, 0.30), v3(0.09, 0.13, 0.40), v3(1.0, 1.0, 1.0),
+        v3(1.0, 0.76, 0.74), v3(0.58, 0.64, 0.38), v3(0.87, 0.56, 0.42), v3(0.44, 0.56, 0.80), v3(0.50, 0.48, 0.58),
+        v3(0.46, 0.24, 0.40), v3(0.90, 0.66, 0.20), v3(0.99, 0.95, 0.86), v3(0.20, 0.55, 0.42), v3(0.96, 0.48, 0.36),
+        v3(0.96, 0.70, 0.64), v3(0.14, 0.28, 0.66), v3(0.82, 0.45, 0.31), v3(0.97, 0.86, 0.68), v3(0.17, 0.32, 0.68),
+        v3(1.0, 0.86, 0.28), v3(0.66, 0.58, 0.90), v3(0.97, 0.76, 0.64),
+        v3(0.64, 0.88, 0.74), v3(0.38, 0.74, 0.60), v3(0.20, 0.56, 0.48), v3(0.10, 0.38, 0.38), v3(0.14, 0.42, 0.46),
+        v3(1.0, 0.86, 0.76), v3(0.98, 0.76, 0.60), v3(0.86, 0.60, 0.42), v3(0.66, 0.41, 0.26), v3(0.42, 0.25, 0.17),
+        v3(0.19, 0.15, 0.17), v3(0.44, 0.26, 0.14), v3(0.68, 0.30, 0.13), v3(0.96, 0.74, 0.38), v3(0.84, 0.84, 0.86),
+        v3(0.78, 0.90, 0.97), v3(0.99, 0.99, 1.0), v3(0.74, 0.84, 0.88), v3(0.78, 0.86, 0.64), v3(0.60, 0.75, 0.54), v3(0.95, 0.74, 0.60), v3(0.98, 0.93, 0.82),
+        v3(0.74, 0.90, 0.80), v3(1.0, 0.92, 0.66), v3(1.0, 0.80, 0.58), v3(0.62, 0.80, 0.82), v3(0.80, 0.68, 0.82), v3(0.46, 0.54, 0.30), v3(0.76, 0.34, 0.26),
+        v3(0.46, 0.29, 0.19), v3(0.70, 0.47, 0.29), v3(0.93, 0.76, 0.50), v3(0.16, 0.18, 0.36), v3(0.60, 0.24, 0.18),
+    ]
+}
+
+pub fn ink_of(lk: Look, dye: u32) -> u32 {
+    if (lk.lined && !lk.tinted) || dye == 0 { return lk.ink }
+    match dye {
+        CRIMSON | SCARLET | RUBY | WINE | ROSE | BLUSH | CORAL | PINK => 10
+        ORANGE | YELLOW | AMBER | RUST | OCHRE | UMBER | CREAM | CLAY | MUSTARD | IVORY | TERRACOTTA | SAND | LEMON | SALMON => 7
+        FAIR | PEACH | HONEY | BRONZE | EBONY | RAVEN | CHESTNUT | AUBURN | BLOND | SILVER | BUTTER | APRICOT | BRICKRED | WALNUT | NUT | PINE | CHERRY | FAR_WALL => 7
+        SURF | SEA | FATHOM | ABYSS | PETROL => 9
+        LILAC | WISTERIA | VIOLET | PLUM | LAVENDER | MAUVE => 12
+        MORNING | CLOUD | HAZE | MEADOW | GROVE | FAR_TILE => 21
+        WHITE | SKYBLUE | COBALT | NAVY | MIDNIGHT | DUCK | DUSK | GRAPHITE | ULTRAMARINE | LAPIS => 8
+        CEDAR | ASHWOOD | BARNRED | KHAKI | MARIGOLD | OATMEAL | LOAM => 7
+        CHARCOAL | SLATEBLUE | DENIM | INDIGO | SOLARBLUE => 8
+        CONCRETE => 11
+        GLOWTEAL => 9
+        GROWPINK => 12
+        SAFFRON | PERSIMMON | GINKGO | SANDSTONE | SIENNA | BRASS | CHALK | BLUSHSTONE => 7
+        MADDER | MAPLE | VERMILION | CORALSTONE | ROSEQUARTZ | MULBERRY => 10
+        AUBERGINE | WISTERIA_DEEP | HEATHER | GLOAM => 12
+        CERULEAN | PRUSSIAN | BASALT | GLACIER | ABYSSAL => 8
+        TURQUOISE | PEACOCK | LAGOON | CELADON => 9
+        _ => 6
+    }
+}
+
+fn Lay.printed(l: Lay) -> bool {
+    match l { .Stripes | .Damask | .Sprigs | .Harlequin | .Gingham | .Hexes | .Octagons | .Flowered | .Stars | .Bands | .Cells => true, _ => false }
+}
+
+pub fn color_of(lk: Look, paints: [V3], dye: u32, piece: u32) -> V3 {
+    if dye > 0 { return paints[dye.to_u64()] }
+    if lk.lay == Lay.Tiles && lk.span > 25.0 {
+        let r = unit(hash(piece + 13))
+        return lk.wash.lerp(v3(0.86, 0.92, 0.92), r * 0.55).lerp(v3(0.50, 0.68, 0.60), unit(hash(piece + 29)) * 0.35)
+    }
+    if lk.lay == Lay.Strata && lk.span > 35.0 {
+        let all: [V3; 7] = [v3(0.60, 0.44, 0.30), v3(0.68, 0.52, 0.36), v3(0.54, 0.40, 0.30), v3(0.70, 0.58, 0.42), v3(0.62, 0.42, 0.30), v3(0.58, 0.50, 0.40), v3(0.72, 0.56, 0.38)]
+        return all[(piece % 7).to_u64()]
+    }
+    if lk.lay == Lay.Strata && lk.span > 15.0 {
+        let all: [V3; 5] = [v3(0.80, 0.60, 0.42), v3(0.74, 0.52, 0.36), v3(0.84, 0.68, 0.50), v3(0.70, 0.50, 0.38), v3(0.78, 0.62, 0.46)]
+        return all[(piece % 5).to_u64()]
+    }
+    if lk.lay == Lay.Tiles && piece & 1 == 1 { return paints[lk.pair.to_u64()] }
+    if lk.lay == Lay.Glazed || lk.lay.printed() {
+        let q = piece & 3
+        return if q == 0 { lk.wash } else { paints[(if q == 1 { lk.pair } else if q == 2 { lk.net } else { lk.spot }).to_u64()] }
+    }
+    if lk.lay == Lay.Strata { return paints[[HONEY, CLAY, SAND, SALMON, TERRACOTTA, OCHRE, CLAY][(piece % 7).to_u64()].to_u64()].mul(0.90) }
+    if lk.lay == Lay.Rings {
+        let r = unit(hash(piece + 77)) * 0.34
+        return lk.wash.lerp(paints[lk.pair.to_u64()], if piece & 1 == 0 { 1.0 - r } else { r })
+    }
+    if lk.jewels {
+        let q = hash(piece + 5)
+        let r = unit(q)
+        let pick: u32 = if r < 0.34 { COBALT } else if r < 0.52 { RUBY } else if r < 0.68 { AMBER } else if r < 0.80 { SKYBLUE } else if r < 0.90 { EMERALD } else { VIOLET }
+        return paints[pick.to_u64()]
+    }
+    lk.wash
+}
+
+@derive(Copy)
+pub struct Piece {
+    pub id: u32
+    pub seam: f32
+    pub du: f32
+    pub dv: f32
+}
+
+@derive(Copy)
+struct Slot { id: u32, lo: f32, hi: f32 }
+
+@overflow(wrap)
+fn slot(x: f32, w: f32, seed: u32, loose: f32) -> Slot {
+    let q = x / w
+    let i = std.f32.floor(q)
+    let c = cell(i)
+    let a = i + sway(hash2(c, seed)) * loose
+    if q < a {
+        let z = i - 1.0 + sway(hash2(c - 1, seed)) * loose
+        return Slot { id: c - 1, lo: (q - z) * w, hi: (a - q) * w }
+    }
+    let b = i + 1.0 + sway(hash2(c + 1, seed)) * loose
+    if q >= b {
+        let z = i + 2.0 + sway(hash2(c + 2, seed)) * loose
+        return Slot { id: c + 1, lo: (q - b) * w, hi: (z - q) * w }
+    }
+    Slot { id: c, lo: (q - a) * w, hi: (b - q) * w }
+}
+
+@inline fn nearest(id: u32, l: f32, r: f32, b: f32, t: f32) -> Piece {
+    let s = min(min(l, r), min(b, t))
+    let cx = min(l, r)
+    let cy = min(b, t)
+    let k: f32 = 0.05
+    if cx < k && cy < k {
+        let dx = k - cx
+        let dy = k - cy
+        let d = sqrt(dx * dx + dy * dy)
+        let sx: f32 = if l < r { -1.0 } else { 1.0 }
+        let sy: f32 = if b < t { -1.0 } else { 1.0 }
+        return Piece { id, seam: max(k - d, 0.0), du: sx * dx / max(d, 0.0001), dv: sy * dy / max(d, 0.0001) }
+    }
+    if s == l { return Piece { id, seam: s, du: -1.0, dv: 0.0 } }
+    if s == r { return Piece { id, seam: s, du: 1.0, dv: 0.0 } }
+    if s == b { return Piece { id, seam: s, du: 0.0, dv: -1.0 } }
+    Piece { id, seam: s, du: 0.0, dv: 1.0 }
+}
+@inline fn tagged(id: u32, color: u32) -> u32 { ((id | 8) & 0xfffffffc) | color }
+
+@derive(Copy)
+struct Motif { x: f32, y: f32, id: u32 }
+
+fn brickwise(u: f32, v: f32, w: f32, h: f32) -> Motif {
+    let ax = u / w - std.f32.floor(u / w + 0.5)
+    let ay = v / h - std.f32.floor(v / h + 0.5)
+    let bx = u / w - std.f32.floor(u / w) - 0.5
+    let by = v / h - std.f32.floor(v / h) - 0.5
+    if abs(ax) + abs(ay) < 0.5 { return Motif { x: ax, y: ay, id: hash3(cell(u / w - ax + 0.5), cell(v / h - ay + 0.5), 61) } }
+    Motif { x: bx, y: by, id: hash3(cell(u / w - bx), cell(v / h - by), 62) }
+}
+
+pub fn piece_at(lk: Look, g: V2, seed: u32) -> Piece {
+    if lk.upright { let p = piece_at(Look { upright: false, ..lk }, v2(g.y, g.x), seed); return Piece { du: p.dv, dv: p.du, ..p } }
+    let u = g.x
+    let v = g.y
+    match lk.lay {
+        .Whole => Piece { id: 0, seam: 9.0, du: 0.0, dv: 0.0 }
+        .Ashlar => {
+            let wu = u + noise2(u * 1.3, v * 1.3, 11) * 0.03
+            let wv = v + noise2(u * 1.1 + 7.0, v * 1.1, 12) * 0.028
+            let row = slot(wv, lk.h, 5, 0.12)
+            let col = slot(wu + unit(hash2(row.id, seed)) * 7.0, lk.w, hash2(row.id, seed + 1), 0.27)
+            nearest(hash3(row.id, col.id, seed), col.lo, col.hi, row.lo, row.hi)
+        }
+        .Flags => {
+            let wu = u + noise2(u * 0.9, v * 0.9, 21) * 0.09
+            let wv = v + noise2(u * 0.8 + 3.0, v * 0.8, 22) * 0.09
+            let row = slot(wv, lk.h, 9, 0.2)
+            let col = slot(wu + unit(hash2(row.id, 77)) * 5.0, lk.w, hash2(row.id, 78), 0.3)
+            nearest(hash3(row.id, col.id, 79), col.lo, col.hi, row.lo, row.hi)
+        }
+        .Cobble => {
+            let c = cells2(u / lk.w, v / lk.h, seed, 0.36)
+            let l = max(c.near, 0.0001)
+            Piece { id: c.id, seam: c.edge * lk.w, du: -c.dx / l, dv: -c.dy / l }
+        }
+        .Plank => {
+            let row = slot(v, lk.h, seed + 3, 0.05)
+            let col = slot(u + unit(hash2(row.id, seed)) * 9.0, lk.w, hash2(row.id, seed + 4), 0.2)
+            nearest(hash3(row.id, col.id, seed), col.lo, col.hi, row.lo, row.hi)
+        }
+        .Slate => {
+            let wv = v + noise2(u * 1.4, v * 1.4, 31) * 0.035
+            let row = slot(wv, lk.h, 6, 0.06)
+            let col = slot(u + unit(hash2(row.id, 5)) * 3.0, lk.w, hash2(row.id, seed + 1), 0.16)
+            let id = hash3(row.id, col.id, seed)
+            nearest(id, col.lo, col.hi, row.lo, 9.0)
+        }
+        .Lead => {
+            let a = u / lk.w + v / lk.h
+            let b = u / lk.w - v / lk.h
+            let ia = std.f32.floor(a)
+            let ib = std.f32.floor(b)
+            let fa = a - ia
+            let fb = b - ib
+            let k = 1.0 / sqrt(1.0 / (lk.w * lk.w) + 1.0 / (lk.h * lk.h))
+            Piece { id: hash3(cell(ia), cell(ib), seed), seam: min(min(fa, 1.0 - fa), min(fb, 1.0 - fb)) * k, du: 0.0, dv: 0.0 }
+        }
+        .Scale => {
+            let row = std.f32.floor(v / lk.h)
+            let fv = v / lk.h - row
+            let shift_: f32 = if cell(row) & 1 == 0 { 0.0 } else { 0.5 }
+            let q = u / lk.w + shift_
+            let col = std.f32.floor(q)
+            let fu = q - col - 0.5
+            let drop = 0.42 * (1.0 - sqrt(max(1.0 - fu * fu * 4.0, 0.0)))
+            if fv < drop {
+                let q2 = u / lk.w + 0.5 - shift_
+                let c2 = std.f32.floor(q2)
+                return Piece { id: hash3(cell(row - 1.0), cell(c2), seed), seam: (drop - fv) * lk.h, du: 0.0, dv: 1.0 }
+            }
+            Piece { id: hash3(cell(row), cell(col), seed), seam: min((fv - drop) * lk.h, (0.5 - abs(fu)) * lk.w), du: 0.0, dv: -1.0 }
+        }
+        .Glazed => {
+            let row = std.f32.floor(v / lk.h)
+            let fv = v / lk.h - row
+            let odd: f32 = if cell(row) & 1 == 0 { 0.0 } else { 0.5 }
+            let q = u / lk.w + odd
+            let col = std.f32.floor(q)
+            let fu = q - col - 0.5
+            let drop = 0.40 * (1.0 - sqrt(max(1.0 - fu * fu * 4.0, 0.0)))
+            let r = row
+            let c = 2.0 * col + 1.0 - 2.0 * odd
+            let seam = min((fv - drop) * lk.h, (0.5 - abs(fu)) * lk.w)
+            let dv: f32 = -1.0
+            if fv < drop {
+                r = row - 1.0
+                c = 2.0 * std.f32.floor(u / lk.w + 0.5 - odd) + 2.0 * odd
+                seam = (drop - fv) * lk.h
+                dv = 1.0
+            }
+            let a = (c + r - 1.0) * 0.5
+            let b = (c - r + 1.0) * 0.5
+            let ma = a - std.f32.floor(a / lk.span) * lk.span
+            let mb = b - std.f32.floor(b / lk.span) * lk.span
+            let mid = lk.span * 0.5
+            let far = max(abs(ma - mid), abs(mb - mid))
+            let which: u32 = if ma < 0.5 || mb < 0.5 { 2 } else if far < 0.6 { 3 } else if far < 1.6 { 1 } else { 0 }
+            Piece { id: hash3(cell(r), cell(c), seed) & 0xfffffffc | which, seam, du: 0.0, dv }
+        }
+        .Tiles => {
+            let iu = std.f32.floor(u / lk.w)
+            let iv = std.f32.floor(v / lk.h)
+            let fu = u - iu * lk.w
+            let fv = v - iv * lk.h
+            let odd = (cell(iu) ^ cell(iv)) & 1
+            nearest(hash3(cell(iu), cell(iv), seed) & 0xfffffffe | odd, fu, lk.w - fu, fv, lk.h - fv)
+        }
+        .Rings => {
+            let wu = u + noise2(u * 0.9, v * 0.9, 21) * 0.05
+            let wv = v + noise2(u * 0.8 + 3.0, v * 0.8, 22) * 0.05
+            let r = sqrt(wu * wu + wv * wv)
+            let row = std.f32.floor(r / lk.h)
+            let far = (row + 0.5) * lk.h
+            let n = std.f32.floor(TAU * far / lk.w) + 1.0
+            let a = (std.f32.atan2(wv, wu) / TAU + 0.5 + unit(hash(cell(row) + 3)) / n) * n
+            let col = std.f32.floor(a)
+            let w = TAU * r / n
+            let q = nearest((hash3(cell(row), cell(col - n * std.f32.floor(col / n)), 71) & 0xfffffffe) | (cell(row) & 1), (a - col) * w, (col + 1.0 - a) * w, r - row * lk.h, (row + 1.0) * lk.h - r)
+            let ox = wu / max(r, 0.001)
+            let oy = wv / max(r, 0.001)
+            Piece { du: q.dv * ox - q.du * oy, dv: q.dv * oy + q.du * ox, ..q }
+        }
+        .Stripes => {
+            let i = std.f32.floor(u / lk.w)
+            let q = u / lk.w - i
+            let ends: [f32; 5] = [0.0, 0.52, 0.60, 0.92, 1.0]
+            let kinds: [u32; 4] = [0, 2, 1, 2]
+            let n: u64 = if q < 0.52 { 0 } else if q < 0.60 { 1 } else if q < 0.92 { 2 } else { 3 }
+            Piece { id: tagged(hash3(cell(i), n.to_u32(), seed), kinds[n]), seam: min(q - ends[n], ends[n + 1] - q) * lk.w, du: 0.0, dv: 0.0 }
+        }
+        .Damask => {
+            let c = brickwise(u, v, lk.w, lk.h)
+            let y = c.y * 2.0
+            let x = c.x * 2.0
+            let body = 0.76 * power(max(cos(y * 1.5708), 0.0), 0.72)
+            let d = (body - abs(x)) * lk.w * 0.5
+            let r = sqrt(x * x + y * y * 1.7)
+            let a = std.f32.atan2(x, y * 1.3)
+            let bloom_ = 0.40 * (0.70 + 0.30 * cos(a * 6.0))
+            let bud = min(sqrt(x * x * 5.0 + (abs(y) - 0.66) * (abs(y) - 0.66) * 3.4), 9.0)
+            if r < 0.115 { return Piece { id: tagged(c.id, 3), seam: (0.115 - r) * lk.w * 0.5, du: 0.0, dv: 0.0 } }
+            if r < bloom_ { return Piece { id: tagged(c.id, 2), seam: min(bloom_ - r, r - 0.115) * lk.w * 0.5, du: 0.0, dv: 0.0 } }
+            if bud < 0.20 { return Piece { id: tagged(c.id + if y > 0.0 { 101 } else { 211 }, 2), seam: (0.20 - bud) * lk.w * 0.4, du: 0.0, dv: 0.0 } }
+            if d > 0.0 { return Piece { id: tagged(c.id, 1), seam: min(d, min((r - bloom_) * lk.w * 0.5, (bud - 0.20) * lk.w * 0.4)), du: 0.0, dv: 0.0 } }
+            Piece { id: 4, seam: -d, du: 0.0, dv: 0.0 }
+        }
+        .Sprigs => {
+            let c = brickwise(u, v, lk.w, lk.h)
+            let lean = sway(hash(c.id + 3)) * 0.35
+            let x0 = c.x * lk.w
+            let y0 = c.y * lk.h
+            let x = x0 * cos(lean) - y0 * sin(lean)
+            let y = x0 * sin(lean) + y0 * cos(lean) - lk.h * 0.08
+            let m = min(lk.w, lk.h)
+            let r = sqrt(x * x + y * y)
+            let a = std.f32.atan2(x, y)
+            let edge = m * 0.215 * (0.74 + 0.26 * cos(a * 5.0))
+            if r < m * 0.066 { return Piece { id: tagged(c.id, 3), seam: m * 0.066 - r, du: 0.0, dv: 0.0 } }
+            if r < edge { return Piece { id: tagged(c.id, 1), seam: min(edge - r, r - m * 0.066), du: 0.0, dv: 0.0 } }
+            let ly = y + m * 0.30
+            let side: f32 = if x > 0.0 { 1.0 } else { -1.0 }
+            let along_ = abs(x) * 0.80 + ly * 0.60
+            let across = abs(x) * -0.60 + ly * 0.80
+            let leaf_ = m * 0.060 * sqrt(max(1.0 - power(abs(along_ / (m * 0.115) - 1.0), 2.0), 0.0)) - abs(across)
+            if leaf_ > 0.0 { return Piece { id: tagged(c.id + if side > 0.0 { 77 } else { 78 }, 2), seam: leaf_, du: 0.0, dv: 0.0 } }
+            if abs(x) < m * 0.013 && y < 0.0 && y > m * -0.42 { return Piece { id: tagged(c.id + 79, 2), seam: 0.002, du: 0.0, dv: 0.0 } }
+            Piece { id: 4, seam: min(r - edge, -leaf_), du: 0.0, dv: 0.0 }
+        }
+        .Harlequin => {
+            let a = u / lk.w + v / lk.h
+            let b = u / lk.w - v / lk.h
+            let ia = std.f32.floor(a)
+            let ib = std.f32.floor(b)
+            let fa = a - ia
+            let fb = b - ib
+            let k = 1.0 / sqrt(1.0 / (lk.w * lk.w) + 1.0 / (lk.h * lk.h))
+            let ea = min(fa, 1.0 - fa)
+            let eb = min(fb, 1.0 - fb)
+            if lk.span > 9.0 && ea + eb < 0.16 { return Piece { id: tagged(hash3(cell(a + 0.5), cell(b + 0.5), seed), 2), seam: (0.16 - ea - eb) * k, du: 0.0, dv: 0.0 } }
+            Piece { id: tagged(hash3(cell(ia), cell(ib), seed), (cell(ia) ^ cell(ib)) & 1), seam: min(ea, eb) * k, du: 0.0, dv: 0.0 }
+        }
+        .Gingham => {
+            let iu = std.f32.floor(u / lk.w)
+            let iv = std.f32.floor(v / lk.h)
+            let fu = u - iu * lk.w
+            let fv = v - iv * lk.h
+            let n = (cell(iu) & 1) + (cell(iv) & 1)
+            Piece { id: tagged(hash3(cell(iu), cell(iv), seed), n), seam: min(min(fu, lk.w - fu), min(fv, lk.h - fv)), du: 0.0, dv: 0.0 }
+        }
+        .Herring => {
+            let w = lk.w
+            let long: f32 = 4.0
+            let x = (u + v) * 0.7071 / w
+            let y = (v - u) * 0.7071 / w
+            let ix = std.f32.floor(x)
+            let iy = std.f32.floor(y)
+            let q = ix - iy
+            let turn = q - std.f32.floor(q / (2.0 * long)) * 2.0 * long
+            if turn < long {
+                let start = ix - turn
+                nearest(hash3(cell(start), cell(iy), 501), (x - start) * w, (start + long - x) * w, (y - iy) * w, (iy + 1.0 - y) * w)
+            } else {
+                let start = iy - (2.0 * long - 1.0 - turn)
+                nearest(hash3(cell(ix), cell(start), 502), (x - ix) * w, (ix + 1.0 - x) * w, (y - start) * w, (start + long - y) * w)
+            }
+        }
+        .Hexes => {
+            let w = lk.w
+            let h = w * 1.7321
+            let ax = u - std.f32.floor(u / w + 0.5) * w
+            let ay = v - std.f32.floor(v / h + 0.5) * h
+            let bx = u - (std.f32.floor(u / w) + 0.5) * w
+            let by = v - (std.f32.floor(v / h) + 0.5) * h
+            let one = ax * ax + ay * ay < bx * bx + by * by
+            let dx = if one { ax } else { bx }
+            let dy = if one { ay } else { by }
+            let cx = u - dx
+            let cy = v - dy
+            let col = std.f32.floor(cx / w * 2.0 + 0.5)
+            let row = std.f32.floor(cy / h * 2.0 + 0.5)
+            let far = max(abs(dx), abs(dx) * 0.5 + abs(dy) * 0.8660)
+            let z = (col - row) * 0.5 + row * 2.0
+            let which = z - std.f32.floor(z / 3.0) * 3.0
+            Piece { id: tagged(hash3(cell(col), cell(row), seed), cell(which + 0.5)), seam: w * 0.5 - far, du: 0.0, dv: 0.0 }
+        }
+        .Octagons => {
+            let iu = std.f32.floor(u / lk.w)
+            let iv = std.f32.floor(v / lk.w)
+            let fu = u / lk.w - iu - 0.5
+            let fv = v / lk.w - iv - 0.5
+            let cut = 0.76 - abs(fu) - abs(fv)
+            if cut < 0.0 { return Piece { id: tagged(hash3(cell(u / lk.w), cell(v / lk.w), seed + 9), 1), seam: -cut * lk.w * 0.7, du: 0.0, dv: 0.0 } }
+            Piece { id: tagged(hash3(cell(iu), cell(iv), seed), 0), seam: min(min(0.5 - abs(fu), 0.5 - abs(fv)), cut * 0.7) * lk.w, du: 0.0, dv: 0.0 }
+        }
+        .Flowered => {
+            let iu = std.f32.floor(u / lk.w)
+            let iv = std.f32.floor(v / lk.w)
+            let x = u / lk.w - iu - 0.5
+            let y = v / lk.w - iv - 0.5
+            let id = hash3(cell(iu), cell(iv), seed)
+            let rim_ = 0.5 - max(abs(x), abs(y))
+            let gx = 0.5 - abs(x)
+            let gy = 0.5 - abs(y)
+            let g = sqrt(gx * gx + gy * gy)
+            let r = sqrt(x * x + y * y)
+            let a = std.f32.atan2(y, x)
+            let petal = 0.335 * (0.52 + 0.48 * abs(cos(a * 2.0)))
+            if r < 0.075 { return Piece { id: tagged(id, 3), seam: (0.075 - r) * lk.w, du: 0.0, dv: 0.0 } }
+            if r < petal { return Piece { id: tagged(id, 1), seam: min(petal - r, r - 0.075) * lk.w, du: 0.0, dv: 0.0 } }
+            if g < 0.235 { return Piece { id: tagged(id + if x > 0.0 { 11 } else { 12 } + if y > 0.0 { 20 } else { 40 }, 2), seam: min(0.235 - g, rim_) * lk.w, du: 0.0, dv: 0.0 } }
+            Piece { id: tagged(id, 0), seam: min(rim_, min(r - petal, g - 0.235)) * lk.w, du: 0.0, dv: 0.0 }
+        }
+        .Stars => {
+            let c = brickwise(u, v, lk.w, lk.h)
+            let x = (c.x + sway(hash(c.id + 5)) * 0.10) * lk.w
+            let y = (c.y + sway(hash(c.id + 6)) * 0.10) * lk.h
+            let big = unit(hash(c.id + 7)) < 0.45
+            let r = sqrt(x * x + y * y)
+            let a = std.f32.atan2(x, y) + sway(hash(c.id + 8)) * 0.3
+            let size = min(lk.w, lk.h) * if big { 0.27 } else { 0.14 }
+            let points: f32 = if big { 5.0 } else { 4.0 }
+            let q = a / TAU * points
+            let off = abs(q - std.f32.floor(q + 0.5)) * 2.0
+            let edge = size * mix(1.0, 0.40, power(off, 0.62))
+            if r < edge { return Piece { id: tagged(c.id, if big { 1 } else { 2 }), seam: edge - r, du: 0.0, dv: 0.0 } }
+            Piece { id: 4, seam: r - edge, du: 0.0, dv: 0.0 }
+        }
+        .Bands => {
+            let q = v / lk.h - std.f32.floor(v / lk.h)
+            let ends: [f32; 9] = [0.0, 0.20, 0.25, 0.33, 0.38, 0.62, 0.67, 0.75, 1.0]
+            let kinds: [u32; 8] = [0, 2, 1, 2, 3, 2, 1, 0]
+            let n: u64 = 0
+            for i in 0..8 { if q >= ends[i] { n = i } }
+            Piece { id: tagged(hash3(cell(v / lk.h), n.to_u32(), seed), kinds[n]), seam: min(q - ends[n], ends[n + 1] - q) * lk.h, du: 0.0, dv: 0.0 }
+        }
+        .Subway => {
+            let row = std.f32.floor(v / lk.h)
+            let odd: f32 = if cell(row) & 1 == 0 { 0.0 } else { 0.5 }
+            let col = std.f32.floor(u / lk.w + odd)
+            let fu = (u / lk.w + odd - col) * lk.w
+            let fv = v - row * lk.h
+            nearest(hash3(cell(row), cell(col), seed), fu, lk.w - fu, fv, lk.h - fv)
+        }
+        .Cells => {
+            let wu = u + noise2(u * 1.1, v * 1.1, 91) * 0.012
+            let wv = v + noise2(u * 1.1 + 5.0, v * 1.1, 92) * 0.012
+            let iu = std.f32.floor(wu / lk.w)
+            let iv = std.f32.floor(wv / lk.h)
+            let fu = wu / lk.w - iu - 0.5
+            let fv = wv / lk.h - iv - 0.5
+            let id = hash3(cell(iu), cell(iv), seed)
+            let mu = std.f32.floor(iu / lk.span)
+            let mv = std.f32.floor(iv / lk.span)
+            let pu = (wu / lk.w - mu * lk.span) / lk.span
+            let pv = (wv / lk.h - mv * lk.span) / lk.span
+            let frame_ = min(min(pu, 1.0 - pu), min(pv, 1.0 - pv)) * lk.span * lk.w
+            if frame_ < 0.016 { return Piece { id: tagged(hash3(cell(mu), cell(mv), 7), 3), seam: 0.016 - frame_, du: 0.0, dv: 0.0 } }
+            let cut = 0.90 - abs(fu) - abs(fv)
+            if cut < 0.0 { return Piece { id: tagged(hash3(cell(wu / lk.w), cell(wv / lk.h), 8), 3), seam: -cut * lk.w * 0.7, du: 0.0, dv: 0.0 } }
+            let glint = noise2(wu * 0.55 + wv * 0.35, wv * 0.9 - wu * 0.5, 93) + sway(hash(id)) * 0.10
+            let which: u32 = if glint > 0.36 { 2 } else if glint > 0.08 { 1 } else { 0 }
+            Piece { id: tagged(id, which), seam: min(min(min(0.5 - abs(fu), 0.5 - abs(fv)), cut * 0.7) * lk.w, frame_ - 0.016), du: 0.0, dv: 0.0 }
+        }
+        .Soil => Piece { id: 0, seam: 9.0, du: 0.0, dv: 0.0 }
+        .Strata => {
+            let row = slot(v + noise2(u * 0.42, 3.0, 41) * 0.20 + noise2(u * 1.7, v * 0.5, 42) * 0.050, lk.h, 17, 0.34)
+            nearest(row.id, 9.0, 9.0, row.lo, row.hi)
+        }
+        .Water => Piece { id: 0, seam: 9.0, du: 0.0, dv: 0.0 }
+    }
+}

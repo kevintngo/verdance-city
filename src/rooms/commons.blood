@@ -1,0 +1,69 @@
+namespace town
+
+const CM_F0: f32 = 0.60
+const CM_C0: f32 = 3.70
+const CM_F1: f32 = 4.10
+
+const CM_CX: f32 = 0.80
+const CM_HW: f32 = 2.60
+const CM_PW: f32 = 3.42
+const CM_SPRING: f32 = 7.60
+const CM_SHARP: f32 = 1.36
+const CM_TOP: f32 = 13.20
+
+const CM_WL: f32 = -6.18
+const CM_WR: f32 = 6.20
+
+const CM_RX0: f32 = -6.00
+const CM_RX1: f32 = -2.70
+const CM_RC: f32 = 3.50
+
+fn cm_apex() -> f32 { CM_SPRING + cm_rise(CM_HW, CM_SHARP, 0.0) }
+fn cm_ex_eye() -> V3 { v3(CM_CX, CM_F1 + 2.70, 8.5) }
+fn cm_hall_eye() -> V3 { v3(CM_CX, CM_F0 + 2.70, 7.5) }
+fn cm_shop_eye() -> V3 { v3((CM_RX0 + CM_RX1) * 0.5 + 0.2, CM_F0 + 2.05, 7.0) }
+
+pub fn commons() -> Room {
+    let k = city_kit("commons", 204)
+    let m = k.cm_looks()
+    k.city_deck(PAVERS, 0, 5)
+    k.cm_underworld(m)
+
+    k.cm_forecourt(m)
+    k.cm_assembly(m)
+    k.cm_tilery(m)
+    k.cm_exchange(m)
+    k.cm_bridge(m)
+    k.cm_facade(m)
+    k.cm_west_wing(m)
+    k.cm_east_wing(m)
+    k.cm_roofs(m)
+
+    let room = city_room(k, "commons", 18.0, cm_fronts())
+    cm_paints(mut room.paints)
+    cm_moves(mut room.moves)
+    room
+}
+
+fn cm_fronts() -> Vec<Front> {
+    [
+        Front { x0: CM_CX - CM_HW, y0: CM_F1, x1: CM_CX + CM_HW, y1: cm_apex(), eye: cm_ex_eye(), mood: WARM_MOOD, half: 3.0 },
+        Front { x0: CM_CX - CM_HW, y0: CM_POOL_Y - 0.1, x1: CM_CX + CM_HW, y1: CM_C0, eye: cm_hall_eye(), mood: WARM_MOOD, half: 3.0 },
+        Front { x0: CM_RX0, y0: CM_F0, x1: CM_RX1, y1: CM_RC, eye: cm_shop_eye(), mood: WARM_MOOD },
+        Front { x0: CM_WL, y0: CM_WG0, x1: CM_CX - CM_PW, y1: CM_WG1, eye: v3(-4.3, CM_WG0 + 2.0, 9.0), mood: v3(0.85, 0.75, 0.95) },
+        Front { x0: CM_CX + CM_PW, y0: CM_F0, x1: CM_WR, y1: CM_EG1, eye: v3(5.2, 5.0, 11.0), mood: v3(0.85, 0.75, 0.95), half: 3.0 },
+        Front { eye: cm_under_eye(), ..under_front(-3.5, 11.0, v3(0.95, 0.88, 0.85)) },
+    ]
+}
+
+pub fn commons_part(mut k: Kit, i: u64, t: f32, stage: Stage) { k.cm_part(i, t) }
+
+pub fn commons_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(204)
+    s.cm_folk()
+    s
+}
+
+pub fn commons_cover(p: V3) -> f32 {
+    if p.y > CM_GBOT - 0.1 && p.z < -0.005 && abs(p.x - CM_GX) < cm_gw(p.y) + 0.15 && p.z > -cm_gw(p.y) * CM_GDEEP - 0.2 { -1.0 } else { 1.0 }
+}

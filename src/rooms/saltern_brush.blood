@@ -1,0 +1,117 @@
+namespace town
+
+fn qy_run(x: f32, y: f32, seed: u32) -> f32 { noise2(x * 4.5, y * 0.35, seed + 7) + 0.5 * noise2(x * 11.0, y * 0.8, seed + 8) }
+
+fn Kit.qy_twig(mut k: Kit, p: V3, e: V3, w: f32) {
+    let s = v3(-e.y, e.x, 0.0).norm().mul(w)
+    let o = v2(0.0, 0.0)
+    let n = v3(e.x, 0.4 + e.y, 1.0).norm()
+    let _ = k.fresh()
+    k.tri(p.sub(s), p.add(s), p.add(e), n, n, n, o, o, o)
+}
+
+fn Kit.qy_brushwall(mut k: Kit, m: QyLooks, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, inset: f32, dense: f32, seed: u32) {
+    let d = dice(seed)
+    let w = x1 - x0
+    let h = y1 - y0
+    k.use(m.brush, 0)
+    k.prism([v2(x0 + 0.06, y0 + 0.06), v2(x1 - 0.06, y0 + 0.06), v2(x1 - inset - 0.06, y1), v2(x0 + inset + 0.06, y1)], z - deep, z - 0.15)
+    let rows = umax((h / 0.34).to_u64(), 2)
+    let ch = h / f(rows)
+    for r in 0..rows {
+        let v = (f(r) + 0.5) / f(rows)
+        let xa = x0 + inset * v
+        let xb = x1 - inset * v
+        let yb = y0 + ch * f(r)
+        let x = xa - d.span(0.0, 0.3)
+        while x < xb - 0.05 {
+            let bw = d.span(0.3, 0.75)
+            let c0 = max(x, xa)
+            let c1 = min(x + bw, xb)
+            x += bw
+            if c1 - c0 < 0.12 { continue }
+            let cx = (c0 + c1) * 0.5
+            let cy = yb + ch * 0.5 + d.sway(0.06)
+            let run = qy_run(cx, cy, seed)
+            let pick = d.roll()
+            let salty = run > 0.45 && v < 0.55
+            let look_ = if salty { m.crust } else if run > 0.25 { m.wetbrush } else if pick < 0.4 { m.brush2 } else { m.brush }
+            k.use(look_, 0)
+            let bulge = d.span(0.03, 0.12)
+            let hw = (c1 - c0) * 0.5 + 0.06
+            let hh = ch * d.span(0.6, 0.75)
+            let ph = d.roll() * 6.0
+            k.sheet(6, 4, { u, q =>
+                let a = u * 2.0 - 1.0
+                let b = q * 2.0 - 1.0
+                let rr = max(1.0 - 0.55 * a * a - 0.75 * b * b, 0.0)
+                v3(cx + a * hw, cy + b * hh * (1.0 - 0.3 * a * a) + 0.04 * sin(a * 4.0 + ph), z - 0.12 + (0.1 + bulge) * sqrt(rr) + 0.035 * sin(a * 11.0 + b * 5.0 + ph))
+            })
+            let n = (bw * ch * 150.0 * dense).to_u64()
+            for i in 0..n {
+                let a = d.sway(0.95)
+                let b = d.sway(0.9)
+                let p = v3(cx + a * hw, cy + b * hh, z + 0.02 + bulge * 0.8)
+                let ang = std.f32.atan2(b, a + 0.001) + d.sway(0.9)
+                let l = d.span(0.08, 0.22)
+                let e = v3(cos(ang) * l, sin(ang) * l * 0.8 - 0.02, d.span(0.0, 0.06))
+                if i % 3 == 0 {
+                    k.use(if salty && i % 2 == 0 { m.salt } else if i % 2 == 0 { m.twig } else { m.brush2 }, 0)
+                    k.qy_twig(p, e, 0.014)
+                } else {
+                    let ink: u32 = if salty && i % 2 == 0 { 26 } else if i % 7 == 1 { 16 } else if i % 5 == 2 { 30 } else { 25 }
+                    k.faint_mark([p.add(v3(0.0, 0.0, 0.06)), p.add(e).add(v3(0.0, 0.0, 0.06))], d.span(1.1, 2.0), ink, if ink == 25 { 0.8 } else { 0.6 })
+                }
+            }
+        }
+    }
+    let fringe = ((w + h * 2.0) * 22.0 * dense).to_u64()
+    for i in 0..fringe {
+        let t = d.roll() * (w + 2.0 * h)
+        let l = d.span(0.10, 0.28)
+        let zz = z - d.span(0.0, 0.7)
+        let p = V3 {}
+        let e = V3 {}
+        if t < w { p = v3(x0 + t, y0 + 0.1, zz); e = v3(d.sway(0.1), -l, 0.04) }
+        else if t < w + h { let v = (t - w) / h; p = v3(x0 + inset * v + 0.1, mix(y0, y1, v), zz); e = v3(-l, d.sway(0.12) - 0.04, 0.03) }
+        else { let v = (t - w - h) / h; p = v3(x1 - inset * v - 0.1, mix(y0, y1, v), zz); e = v3(l, d.sway(0.12) - 0.04, 0.03) }
+        k.use(if i % 3 == 0 { m.twig } else { m.brush }, 0)
+        k.qy_twig(p, e, 0.02)
+    }
+}
+
+fn Kit.qy_trickles(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, n: u64, live: u64, seed: u32) {
+    let d = dice(seed + 100)
+    let made: u64 = 0
+    let lit: u64 = 0
+    let tries: u64 = 0
+    while made < n && tries < n * 30 {
+        tries += 1
+        let x = d.span(x0, x1)
+        let top = d.span(y0 + 1.2, y1)
+        if qy_run(x, top - 0.5, seed) < 0.2 { continue }
+        let l = min(d.span(0.7, 2.2), top - y0)
+        let ph = d.roll() * 6.0
+        let line: Vec<V3> = [v3(x + 0.025 * sin(f(j) * 1.7 + ph), top - l * f(j) / 8.0, z) for j in 0..9]
+        for j in 0..4 {
+            let a = line[j * 2]
+            let b = line[j * 2 + 1].lerp(line[j * 2 + 2], d.roll() * 0.6)
+            k.faint_mark([a, a.lerp(b, 0.5), b], d.span(1.5, 2.6), if made % 4 == 0 { 26 } else if made % 4 == 1 { 1 } else { 14 }, 0.7)
+        }
+        if lit < live && made * live >= lit * n { k.strand([q.add(v3(0.0, 0.0, 0.08)) for q in line], 3.0, if lit % 2 == 0 { 1 } else { 14 }); lit += 1 }
+        made += 1
+    }
+}
+
+fn Kit.qy_drips(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, n: u64, seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + d.roll()) / f(n))
+        let zz = z - d.span(0.0, 0.5)
+        k.faint_mark([v3(x, y1, zz), v3(x, mix(y1, y0, 0.5), zz), v3(x, y0, zz)], 1.2, 14, 0.45)
+        let y = d.span(y0 + 0.2, y1)
+        k.faint_mark([v3(x, y, zz + 0.01), v3(x, y - 0.14, zz + 0.01)], 2.4, 1, 0.9)
+        if i % 3 == 0 { k.strand([v3(x, y1, z + 0.05), v3(x, y0, z + 0.05)], 3.0, 1) }
+        if i % 5 == 0 { k.splash(v3(x, y0 + 0.02, z + 0.05), 0.3) }
+    }
+}

@@ -1,0 +1,183 @@
+namespace town
+
+fn Kit.rf_clip(mut k: Kit, from: u64, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let kept: Vec<Tri> = [k.tris[i] for i in 0..from]
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if rf_in(t.a, x0, y0, x1, y1) && rf_in(t.b, x0, y0, x1, y1) && rf_in(t.c, x0, y0, x1, y1) { kept.push(t); continue }
+        let poly: Vec<V3> = [t.a, t.b, t.c]
+        for side in 0..4 {
+            let next: Vec<V3> = []
+            let n = poly.len()
+            for j in 0..n {
+                let a = poly[j]
+                let b = poly[(j + 1) % n]
+                let da = rf_side(a, side, x0, y0, x1, y1)
+                let db = rf_side(b, side, x0, y0, x1, y1)
+                if da >= 0.0 { next.push(a) }
+                if (da >= 0.0) != (db >= 0.0) { next.push(a.lerp(b, da / (da - db))) }
+            }
+            poly = next
+            if poly.len() < 3 { break }
+        }
+        if poly.len() < 3 { continue }
+        for j in 1..poly.len() - 1 { kept.push(Tri { a: poly[0], b: poly[j], c: poly[j + 1], ..t }) }
+    }
+    k.tris = kept
+}
+fn rf_in(p: V3, x0: f32, y0: f32, x1: f32, y1: f32) -> bool { p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 }
+fn rf_side(p: V3, side: u64, x0: f32, y0: f32, x1: f32, y1: f32) -> f32 {
+    match side { 0 => p.x - x0, 1 => x1 - p.x, 2 => p.y - y0, _ => y1 - p.y }
+}
+
+fn Kit.rf_coat(mut k: Kit, c: u32) {
+    k.dye = c
+    k.at = k.at.then(shift(0.0, 0.0, 0.0012))
+}
+
+fn rf_dir(p: [V2], i: u64) -> V2 { p[umin(i + 1, p.len() - 1)].sub(p[if i > 0 { i - 1 } else { 0 }]).norm() }
+fn rf_left(e: V2) -> V2 { v2(-e.y, e.x) }
+fn rf_idx(p: [V2], t: f32) -> u64 { umin((sat(t) * f(p.len() - 1) + 0.5).to_u64(), p.len() - 1) }
+
+fn Kit.rf_strip(mut k: Kit, p: [V2], c: u32, lo: f32 -> f32, hi: f32 -> f32) {
+    k.rf_coat(c)
+    let _ = k.fresh()
+    let n = p.len()
+    let pa = V3 {}
+    let pb = V3 {}
+    for i in 0..n {
+        let t = f(i) / f(n - 1)
+        let e = rf_left(rf_dir(p, i))
+        let a = p[i].add(e.mul(lo(t)))
+        let b = p[i].add(e.mul(hi(t)))
+        let qa = v3(a.x, a.y, 0.0)
+        let qb = v3(b.x, b.y, 0.0)
+        if i > 0 { k.flat3(pa, qa, qb); k.flat3(pa, qb, pb) }
+        pa = qa
+        pb = qb
+    }
+}
+fn Kit.rf_taperline(mut k: Kit, p: [V2], w0: f32, w1: f32, c: u32) {
+    k.rf_strip(p, c, { t => -0.5 * mix(w0, w1, t) }, { t => 0.5 * mix(w0, w1, t) })
+}
+
+fn Kit.rf_gust(mut k: Kit, pts: [V2], colors: [u32], w: f32, a: f32, b: f32) {
+    let path = rf_smooth(pts, 18)
+    let n = f(colors.len())
+    let half = n * w * 0.5
+    k.rf_strip(path, RF_INK, { t => -half * mix(a, b, t) - 0.045 }, { t => half * mix(a, b, t) + 0.045 })
+    for j in 0..colors.len() {
+        let o = -half + w * f(j)
+        k.rf_strip(path, colors[j], { t => (o - 0.004) * mix(a, b, t) }, { t => (o + w + 0.004) * mix(a, b, t) })
+    }
+}
+
+fn rf_bowed(a: V2, b: V2, bow: f32, reach_: f32, n: u64) -> Vec<V2> {
+    let e = rf_left(b.sub(a).norm())
+    [a.lerp(b, f(i) / f(n)).add(e.mul(bow * sin(PI * reach_ * f(i) / f(n)))) for i in 0..n + 1]
+}
+
+fn rf_grain_w(t: f32) -> f32 { power(max(sin(PI * t), 0.0), 0.8) }
+fn Kit.rf_grain(mut k: Kit, a: V2, b: V2, w: f32, c: u32) {
+    let p = [a.lerp(b, f(i) / 10.0) for i in 0..11]
+    k.rf_strip(p, c, { t => -0.5 * w * rf_grain_w(t) }, { t => 0.5 * w * rf_grain_w(t) })
+}
+
+fn rf_blade_w(t: f32) -> f32 { power(max(sin(PI * (0.08 + 0.92 * power(t, 0.7))), 0.0), 0.8) }
+fn Kit.rf_blade(mut k: Kit, a: V2, b: V2, w: f32, bow: f32, lit: u32, shade: u32) {
+    let p = rf_bowed(a, b, bow, 1.0, 24)
+    let h = w * 0.5
+    k.rf_strip(p, RF_INK, { t => -h * rf_blade_w(t) - 0.035 }, { t => h * rf_blade_w(t) + 0.035 })
+    k.rf_strip(p, lit, { t => -h * rf_blade_w(t) }, { t => h * rf_blade_w(t) })
+    k.rf_strip(p, shade, { t => -h * rf_blade_w(t) }, { t => -0.1 * h * rf_blade_w(t) })
+}
+
+@derive(Copy)
+struct RfGrain { root: V2, way: V2, up: V2, long: f32, side: f32 }
+
+fn Kit.rf_wheat(mut k: Kit, base: V2, tip: V2, bow: f32, n: u64, g: f32) {
+    let path = rf_bowed(base, tip, bow, 0.75, 60)
+    k.rf_taperline(path, g * 0.26 + 0.06, g * 0.16 + 0.06, RF_INK)
+    k.rf_taperline(path, g * 0.26, g * 0.16, RF_MUSTARD)
+    let span = f(n) * g * 0.42 / tip.sub(base).len()
+    let grains: Vec<RfGrain> = []
+    for i in 0..n {
+        let u = f(i) / f(n)
+        let j = rf_idx(path, 1.0 - span * (1.0 - u))
+        let d = rf_dir(path, j)
+        let long = g * (0.8 + 0.3 * sin(PI * (0.2 + 0.8 * u))) * (1.0 - 0.3 * u * u)
+        for q in [-1.0f32, 1.0] { grains.push(RfGrain { root: path[j], way: d.mul(0.82).add(rf_left(d).mul(q * 0.57)), up: d, long, side: q }) }
+    }
+    let last = path.len() - 1
+    grains.push(RfGrain { root: path[last], way: rf_dir(path, last), up: rf_dir(path, last), long: g * 0.8, side: 0.0 })
+    for q in grains {
+        let end = q.root.add(q.way.mul(q.long * 0.8))
+        let out = q.up.mul(0.97).add(rf_left(q.up).mul(q.side * 0.28))
+        k.rf_taperline([end, end.add(out.mul(q.long * 1.4))], 0.035, 0.01, RF_CHALK)
+    }
+    for q in grains { k.rf_grain(q.root.sub(q.way.mul(0.04)), q.root.add(q.way.mul(q.long + 0.06)), q.long * 0.55 + 0.10, RF_INK) }
+    for q in grains {
+        let end = q.root.add(q.way.mul(q.long))
+        k.rf_grain(q.root.sub(q.way.mul(0.02)), end.add(q.way.mul(0.03)), q.long * 0.55 + 0.045, RF_INK)
+        k.rf_grain(q.root, end, q.long * 0.55, if q.side >= 0.0 { LEMON } else { AMBER })
+        k.rf_grain(q.root.lerp(end, 0.2), q.root.lerp(end, 0.8), q.long * 0.14, if q.side >= 0.0 { AMBER } else { PERSIMMON })
+    }
+}
+
+fn rf_terrace(i: u64, x: f32) -> f32 { 1.30 - 0.38 * f(i) + 0.10 * sin(x * 1.7 + f(i) * 0.6) + 0.12 * (x - 1.07) }
+fn Kit.rf_below_line(mut k: Kit, i: u64, drop: f32, c: u32) {
+    k.rf_coat(c)
+    k.ridge(-0.1, 2.25, -0.2, 0.0, 60, { u => rf_terrace(i, mix(-0.1, 2.25, u)) - drop })
+}
+
+fn Kit.rf_terraces(mut k: Kit) {
+    for i in 0..4 {
+        k.rf_below_line(i, 0.0, RF_INK)
+        k.rf_below_line(i, 0.04, RF_CHALK)
+        k.rf_below_line(i, 0.09, [RF_MINT, RF_JADE, RF_MINT, RF_JADE][i])
+        for q in 0..12 {
+            let x = -0.05 + 0.20 * f(q) + 0.10 * f(i % 2)
+            k.rf_taperline([v2(x, rf_terrace(i, x) - 0.13), v2(x + 0.06, rf_terrace(i, x + 0.06) - 0.21)], 0.045, 0.045, if i % 2 == 0 { RF_JADE } else { FATHOM })
+        }
+        k.rf_below_line(i, 0.25, SKYBLUE)
+        k.rf_below_line(i, 0.31, CERULEAN)
+    }
+    let path = rf_smooth([v2(1.38, 1.22), v2(1.10, 1.0), v2(1.55, 0.65), v2(1.13, 0.30), v2(1.23, -0.4)], 16)
+    k.rf_strip(path, RF_INK, { t => -rf_feed(t) - 0.10 }, { t => rf_feed(t) + 0.10 })
+    k.rf_strip(path, RF_CHALK, { t => -rf_feed(t) - 0.06 }, { t => rf_feed(t) + 0.06 })
+    k.rf_strip(path, SKYBLUE, { t => -rf_feed(t) }, { t => rf_feed(t) })
+    k.rf_strip(path, CERULEAN, { t => -rf_feed(t) }, { t => -0.35 * rf_feed(t) })
+    for q in 0..7 {
+        let i0 = 8 + q * 8
+        let o = [-0.05f32, 0.5, 0.15][q % 3] * rf_feed(f(i0) / 64.0)
+        let seg = [path[i0 + j] for j in 0..6]
+        k.rf_strip(seg, RF_CHALK, { t => o - 0.02 * rf_grain_w(t) }, { t => o + 0.02 * rf_grain_w(t) })
+    }
+    k.rf_coat(RF_INK); k.rf_rect(1.12, 1.17, 1.64, 1.33, 0.0)
+    k.rf_coat(RF_CORAL); k.rf_rect(1.16, 1.21, 1.60, 1.29, 0.0)
+}
+fn rf_feed(t: f32) -> f32 { 0.08 + 0.16 * power(t, 1.2) }
+
+fn Kit.rf_big_mural(mut k: Kit, m: RfLooks, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    let w = x1 - x0
+    let h = y1 - y0
+    let first = k.tris.len()
+    let b = k.put(shift(x0, y0, z).then(scale(w / 2.15, h / 5.05, 0.05)))
+    k.use(m.paint, RF_COBALT)
+    k.rf_rect(0.0, 0.0, 2.15, 5.05, 0.0)
+    for q in 0..14 {
+        let y = 0.9 + 0.32 * f(q)
+        let ph = 0.3 * f(q)
+        k.rf_taperline([v2(-0.3 + 0.07 * f(i), y + 0.25 * sin(f(i) / 40.0 * 3.6 + ph) + 0.8 * f(i) / 40.0) for i in 0..41], 0.03, 0.03, CERULEAN)
+    }
+    k.rf_gust([v2(-0.6, 4.4), v2(0.1, 4.55), v2(0.5, 5.0), v2(0.7, 5.7)], [RF_JADE, RF_MINT, RF_CHALK], 0.11, 1.2, 0.6)
+    k.rf_gust([v2(-0.9, 3.0), v2(0.0, 3.2), v2(0.9, 3.5), v2(1.8, 3.6), v2(3.0, 3.3)], [FATHOM, RF_JADE, RF_MINT, RF_CHALK], 0.13, 1.15, 0.8)
+    k.rf_gust([v2(3.0, 5.1), v2(1.8, 4.7), v2(0.9, 4.2), v2(0.6, 3.5), v2(1.0, 2.8), v2(1.7, 2.2), v2(1.7, 1.5), v2(1.3, 0.8)], [MADDER, VERMILION, RF_CORAL, PERSIMMON, AMBER, RF_CHALK], 0.14, 1.3, 0.7)
+    k.rf_blade(v2(0.55, 1.1), v2(-0.05, 2.0), 0.26, 0.15, RF_JADE, FATHOM)
+    k.rf_blade(v2(0.95, 1.1), v2(1.95, 1.85), 0.26, 0.2, RF_MINT, RF_JADE)
+    let heads: [V3; 5] = [v3(0.30, 3.05, 0.32), v3(0.95, 3.45, 0.34), v3(1.65, 2.95, 0.32), v3(0.62, 2.35, 0.30), v3(1.35, 2.30, 0.30)]
+    for e in heads { k.rf_wheat(v2(e.x - 0.45, 0.8), v2(e.x + 0.10, e.y), 0.28, 8, e.z) }
+    k.rf_terraces()
+    k.at = b
+    k.rf_clip(first, x0, y0, x1, y1)
+}

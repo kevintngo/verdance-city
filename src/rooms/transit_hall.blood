@@ -1,0 +1,269 @@
+namespace town
+
+const TN_BAYS_D: u64 = 11
+
+fn tn_rib_a(i: f32) -> f32 { TN_A_SIDE + (1.0 - 2.0 * TN_A_SIDE) * i / f(TN_BAYS_D) }
+
+fn tn_mouths() -> [V3; 3] { [v3(0.0, TN_LO_IN + 0.5, 1.0), v3(0.0, TN_LO_OUT - 0.5, -1.0), v3(1.0, TN_HI_IN + 0.75, 1.0)] }
+const TN_M_HALF: f32 = 1.12
+const TN_M_TALL: f32 = 1.40
+const TN_M_RISE: f32 = 0.85
+
+fn tn_shell_open(p: V3) -> bool {
+    for q in tn_mouths() {
+        let line = q.x.to_u64()
+        let o = tn_on(line, q.y, 0.0, 0.0)
+        let h = p.y - o.y
+        if h < -0.7 || h > 2.7 { continue }
+        let e = tn_head2(line, q.y).mul(q.z)
+        let d = v2(p.x - o.x, p.z - o.z)
+        let along = d.dot(e)
+        let across = abs(d.x * e.y - d.y * e.x)
+        if along > 0.0 || along < -1.6 || across > 1.45 { continue }
+        let up = max(h - TN_M_TALL - 0.1, 0.0) / (TN_M_RISE + 0.35)
+        let ac = across / 1.45
+        if up * up + ac * ac < 1.0 { return true }
+    }
+    false
+}
+
+fn Kit.tn_shell_quad(mut k: Kit, c: [V2; 4], out: f32) {
+    let mid = tn_shell((c[0].x + c[2].x) * 0.5, (c[0].y + c[2].y) * 0.5)
+    if tn_shell_open(mid) { return }
+    let sg: f32 = if out > 0.0 { 1.0 } else { -1.0 }
+    let p: [V3; 4] = [V3 {}; 4]
+    let n: [V3; 4] = [V3 {}; 4]
+    let g: [V2; 4] = [V2 {}; 4]
+    for i in 0..4 {
+        let o = tn_shell_n(c[i].x, c[i].y)
+        p[i] = tn_shell(c[i].x, c[i].y).go(o, out)
+        n[i] = o.mul(sg)
+        g[i] = v2(c[i].x * 28.0, if c[i].y <= TN_V_WALL { p[i].y } else { c[i].y * 11.0 })
+    }
+    k.tn_quad(p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], g[0], g[1], g[2], g[3])
+}
+
+fn Kit.tn_shell_patch(mut k: Kit, a0: f32, a1: f32, v0: f32, v1: f32, na: u64, nv: u64, out: f32) {
+    let _ = k.fresh()
+    for i in 0..na {
+        let s0 = mix(a0, a1, f(i) / f(na))
+        let s1 = mix(a0, a1, f(i + 1) / f(na))
+        for j in 0..nv {
+            let t0 = mix(v0, v1, f(j) / f(nv))
+            let t1 = mix(v0, v1, f(j + 1) / f(nv))
+            k.tn_shell_quad([v2(s0, t0), v2(s1, t0), v2(s1, t1), v2(s0, t1)], out)
+        }
+    }
+}
+
+fn Kit.tn_drum(mut k: Kit, y0: f32, y1: f32, nv: u64) {
+    let _ = k.fresh()
+    let na: u64 = 96
+    for i in 0..na {
+        let s0 = f(i) / f(na)
+        let s1 = f(i + 1) / f(na)
+        let h0 = min(y1, tn_spring(s0))
+        let h1 = min(y1, tn_spring(s1))
+        for j in 0..nv {
+            let u0 = f(j) / f(nv)
+            let u1 = f(j + 1) / f(nv)
+            k.tn_shell_quad([v2(s0, tn_wall_v(s0, mix(y0, h0, u0))), v2(s1, tn_wall_v(s1, mix(y0, h1, u0))), v2(s1, tn_wall_v(s1, mix(y0, h1, u1))), v2(s0, tn_wall_v(s0, mix(y0, h0, u1)))], 0.0)
+        }
+    }
+}
+
+fn Kit.tn_rotunda(mut k: Kit, m: TnLooks) {
+    let na: u64 = 96
+    k.use(m.tile2, 0)
+    k.tn_drum(TN_V_FOOT, TN_LOW_FL + 1.0, 5)
+    k.use(m.tile3, 0)
+    k.tn_drum(TN_LOW_FL + 1.0, TN_LOW_FL + 1.16, 1)
+    k.use(m.tile, 0)
+    k.tn_drum(TN_LOW_FL + 1.16, TN_SPRING, 10)
+    k.use(m.coffer, 0)
+    k.tn_shell_patch(0.0, 1.0, TN_V_WALL, tn_dome_v(0.62), na, 12, 0.0)
+    k.use(m.skylight, 0)
+    k.tn_shell_patch(0.0, 1.0, tn_dome_v(0.62), tn_dome_v(0.86), na, 4, 0.0)
+    k.use(m.teal, 0)
+    k.tn_shell_patch(0.0, 1.0, tn_dome_v(0.86), 0.999, na, 3, 0.0)
+    k.use(m.scales, 0)
+    k.tn_shell_patch(0.0, 1.0, 0.0, 0.999, 64, 20, 0.30)
+
+    k.tn_shell_ring(m.stone, 0, TN_V_WALL, 0.13)
+    k.tn_shell_ring(m.red, 0, TN_V_WALL - 0.022, 0.05)
+    for w in [0.22f32, 0.42, 0.62, 0.86] { k.tn_shell_ring(m.teal, 0, tn_dome_v(w), if w > 0.6 { 0.09 } else { 0.055 }) }
+    k.tn_shell_ring(m.teal, 0, tn_dome_v(0.74), 0.03)
+
+    for i in 0..TN_BAYS_D + 1 {
+        let a = tn_rib_a(f(i))
+        k.tn_meridian(m, a, 0.11)
+        if i < TN_BAYS_D {
+            k.use(m.teal, 0)
+            let b = tn_rib_a(f(i) + 0.5)
+            k.tube([tn_shell_at(b, tn_dome_v(mix(0.62, 0.86, f(j) / 6.0)), -0.04) for j in 0..7], [0.03], 5)
+        }
+    }
+    for a in [0.08f32, 0.92] { k.tn_meridian(m, a, 0.11) }
+    let cx = (tn_side_l(1.0) + tn_side_r(1.0)) * 0.5
+    k.use(m.teal, 0)
+    k.tube([tn_shell(0.0, 1.0).lerp(v3(cx, TN_CROWN, -TN_NAVE), f(i) / 6.0).add(v3(0.0, -0.06, 0.0)) for i in 0..7], [0.08], 8)
+    k.use(m.red, 0)
+    k.turned(cx, TN_CROWN - 0.22, -TN_NAVE, [v2(0.0, 0.0), v2(0.18, 0.05), v2(0.36, 0.16), v2(0.45, 0.26)], 24)
+
+    let ms = tn_mouths()
+    for i in 0..3 {
+        let q = ms[i]
+        let deep: f32 = [4.0f32, 1.3, 1.5][i]
+        k.tn_headwall(m, tn_mouth_xf(q.x.to_u64(), q.y, q.z), q.x > 0.5, deep)
+    }
+    k.tn_vault_mouth(m)
+}
+
+fn Kit.tn_shell_ring(mut k: Kit, look: u32, dye: u32, v: f32, r: f32) {
+    k.use(look, dye)
+    let run: Vec<V3> = []
+    let n: u64 = 120
+    for i in 0..n + 1 {
+        let a = f(i) / f(n)
+        if tn_shell_open(tn_shell(a, v)) {
+            if run.len() > 1 { k.tube(run, [r], 6) }
+            run = []
+            continue
+        }
+        run.push(tn_shell_at(a, v, -r * 0.6))
+    }
+    if run.len() > 1 { k.tube(run, [r], 6) }
+}
+
+fn Kit.tn_meridian(mut k: Kit, m: TnLooks, a: f32, r: f32) {
+    let e = tn_plan(min(a + 0.004, 1.0)).sub(tn_plan(max(a - 0.004, 0.0))).norm()
+    let side = v3(e.x, 0.0, e.y)
+    let foot = tn_wall_v(a, TN_LOW_FL)
+    let blocked = false
+    for j in 0..9 { if tn_shell_open(tn_shell(a, mix(foot, TN_V_WALL, f(j) / 8.0))) { blocked = true } }
+    if !blocked {
+        k.use(m.stone, 0)
+        k.tn_beam([tn_shell_at(a, mix(foot, TN_V_WALL, f(j) / 4.0), -0.06) for j in 0..5], 0.16, 0.16, 0.34, 0.34, side)
+        k.use(m.teal, 0)
+        k.tn_beam([tn_shell_at(a, foot, -0.08), tn_shell_at(a, tn_wall_v(a, TN_LOW_FL + 0.3), -0.08)], 0.22, 0.22, 0.42, 0.42, side)
+    }
+    let run: Vec<V3> = []
+    for j in 0..17 {
+        let v = tn_dome_v(0.97 * f(j) / 16.0)
+        if tn_shell_open(tn_shell(a, v)) { run = []; continue }
+        run.push(tn_shell_at(a, v, -r * 0.7))
+    }
+    if run.len() > 2 {
+        k.use(m.red, 0)
+        k.tn_beam(run, r * 1.8, r * 0.9, r * 2.0, r * 1.0, side)
+    }
+}
+
+fn Kit.tn_headwall(mut k: Kit, m: TnLooks, xf: Xf, high: bool, deep: f32) {
+    let b = k.put(xf)
+    let hole_: Vec<V2> = [q for q in tn_arch_pts(TN_M_HALF, TN_M_TALL, TN_M_RISE, 16)]
+    let w: f32 = 1.62
+    let low: f32 = if high { -0.75 } else { -0.6 }
+    let outer: Vec<V2> = [v2(-w, low), v2(w, low)]
+    for i in 0..17 { let a = f(i) / 16.0 * PI; outer.push(v2(cos(a) * w, TN_M_TALL + 0.1 + sin(a) * (TN_M_RISE + 0.5))) }
+    k.use(m.tile, 0)
+    k.plate(outer, [hole_], -min(deep, 1.7), 0.0)
+    k.use(m.stone, 0)
+    k.tube([v3(cos(f(i) / 16.0 * PI) * w, TN_M_TALL + 0.1 + sin(f(i) / 16.0 * PI) * (TN_M_RISE + 0.5), 0.0) for i in 0..17], [0.07], 6)
+    k.at = b
+    k.tn_bore_at(m, xf, TN_M_HALF, TN_M_TALL, TN_M_RISE, deep)
+}
+
+fn Kit.tn_mouth_band(mut k: Kit, line: [V2], o0: f32, o1: f32, z: f32) {
+    let n = line.len()
+    let a: Vec<V2> = []
+    let b: Vec<V2> = []
+    for i in 0..n {
+        let e = tn_mouth_n(line, i)
+        a.push(line[i].add(e.mul(o0)))
+        b.push(line[i].add(e.mul(o1)))
+    }
+    k.tn_band(a, b, z)
+}
+fn tn_mouth_n(line: [V2], i: u64) -> V2 {
+    let n = line.len()
+    let e = line[umin(i + 1, n - 1)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+    v2(-e.y, e.x)
+}
+
+fn Kit.tn_vault_mouth(mut k: Kit, m: TnLooks) {
+    let line = tn_mouth_line(40)
+    let n = line.len()
+    k.use(m.teal, 0)
+    k.tn_mouth_band(line, -0.12, 0.42, -0.01)
+    k.use(ENAMEL, TN_CREAM)
+    k.tn_mouth_band(line, 0.04, 0.30, 0.0)
+    k.use(m.red, 0)
+    k.tn_mouth_band(line, 0.11, 0.23, 0.01)
+    k.use(m.teal, 0)
+    k.sheet(n - 1, 1, { u, v => let i = umin((u * f(n - 1) + 0.5).to_u64(), n - 1); let q = line[i].add(tn_mouth_n(line, i).mul(0.42)); v3(q.x, q.y, -0.01 - 0.3 * v) })
+    k.sheet(n - 1, 1, { u, v => let i = umin((u * f(n - 1) + 0.5).to_u64(), n - 1); let q = line[i].add(tn_mouth_n(line, i).mul(-0.12)); v3(q.x, q.y, -0.01 - 0.3 * v) })
+    for i in 2..n - 2 {
+        if i % 3 != 0 { continue }
+        let e = tn_mouth_n(line, i)
+        let a = line[i].add(e.mul(0.04))
+        let b = line[i].add(e.mul(0.30))
+        k.faint_mark([v3(a.x, a.y, 0.015), v3(b.x, b.y, 0.015)], 1.2, 9, 0.6)
+    }
+    for s in [-1.0f32, 1.0] {
+        let x = if s < 0.0 { TN_JAMB_L - 0.15 } else { TN_JAMB_R + 0.15 }
+        let y = tn_spring(0.0)
+        k.use(m.stone, 0)
+        k.box(x - 0.36, y - 0.16, -0.3, x + 0.36, y + 0.06, 0.06)
+        k.use(m.red, 0)
+        k.box(x - 0.30, y - 0.26, -0.3, x + 0.30, y - 0.16, 0.04)
+    }
+    let c = line[40]
+    k.tn_roundel(c.x, c.y + 0.06, 0.02, 0.27, TN_RED, TN_CREAM, TN_TEAL)
+}
+
+fn Kit.tn_bore_at(mut k: Kit, m: TnLooks, xf: Xf, half: f32, tall: f32, rise: f32, deep: f32) {
+    let b = k.put(xf)
+    k.tn_voussoirs(m, half, tall, rise, 0.26)
+    let arch_ = tn_arch_pts(half - 0.02, tall, rise - 0.02, 16)
+    let segs: u64 = 6
+    for sgi in 0..segs {
+        let z0 = -0.05 - deep * f(sgi) / f(segs)
+        let z1 = -0.05 - deep * f(sgi + 1) / f(segs)
+        let fade = power(1.0 - f(sgi) / f(segs), 2.2)
+        let look = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.06, 0.08, 0.10).lerp(v3(0.30, 0.27, 0.25), fade), lined: false, line: 0.2 })
+        k.use(look, 0)
+        let _ = k.fresh()
+        for i in 0..arch_.len() - 1 {
+            let p = arch_[i]
+            let q = arch_[i + 1]
+            k.flat3(v3(p.x, p.y, z0), v3(q.x, q.y, z0), v3(q.x, q.y, z1))
+            k.flat3(v3(p.x, p.y, z0), v3(q.x, q.y, z1), v3(p.x, p.y, z1))
+        }
+        k.tn_face(v3(-half, -0.02, z0), v3(half, -0.02, z0), v3(half, -0.02, z1), v3(-half, -0.02, z1))
+        if sgi % 2 == 1 {
+            k.use(if sgi < 3 { m.shade } else { m.dim }, 0)
+            k.tube([v3(q.x * 0.98, q.y * 0.99, z0) for q in arch_], [0.035], 5)
+        }
+        k.use(if sgi < 3 { m.shade } else { m.dim }, 0)
+        for o in [-0.45f32, 0.45] { k.tn_face(v3(o - 0.04, 0.06, z0), v3(o + 0.04, 0.06, z0), v3(o + 0.04, 0.06, z1), v3(o - 0.04, 0.06, z1)) }
+    }
+    k.use(m.board, 0)
+    k.tn_rect(-half - 0.2, -0.2, half + 0.2, tall + rise + 0.2, -deep)
+    k.at = b
+}
+
+fn Kit.tn_voussoirs(mut k: Kit, m: TnLooks, half: f32, tall: f32, rise: f32, w: f32) {
+    let inner = tn_arch_pts(half, tall, rise, 16)
+    let outr = tn_arch_pts(half + w, tall, rise + w, 16)
+    for i in 0..inner.len() - 1 {
+        if i == 10 { k.use(m.red, 0) } else if i % 2 == 0 { k.use(m.teal, 0) } else { k.use(ENAMEL, TN_CREAM) }
+        let g: f32 = 0.05
+        let grow = if i == 10 { 1.5 } else { 1.0 }
+        let p0 = inner[i].lerp(inner[i + 1], g)
+        let p1 = inner[i].lerp(inner[i + 1], 1.0 - g)
+        let q0 = inner[i].lerp(outr[i], grow).lerp(inner[i + 1].lerp(outr[i + 1], grow), g)
+        let q1 = inner[i].lerp(outr[i], grow).lerp(inner[i + 1].lerp(outr[i + 1], grow), 1.0 - g)
+        k.prism([p0, q0, q1, p1], 0.0, 0.08)
+    }
+}

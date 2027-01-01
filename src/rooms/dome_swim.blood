@@ -1,0 +1,120 @@
+namespace town
+
+const DM_CRANK: u64 = 11
+const DM_FLOAT: u64 = 13
+const DM_TREAD: u64 = 14
+
+const DM_SHAFTS: u64 = 5
+const DM_RIPPLES: u64 = 6
+const DM_MOTES: u64 = 7
+
+fn dm_swimmer(n: u32, suit: u32) -> (Body, Wear) {
+    let p = citizen(n)
+    (p.0, Wear { garb: .Shirt, main: suit, under: suit, legs: suit, hose: p.1.skin, shoes: p.1.skin, boots: false, vest: 0, belt: 0, buttons: 0, collar: 0, gloves: 0, arms: 4, glasses: false, band: suit, ..p.1 })
+}
+
+fn Kit.dm_rings(mut k: Kit, c: V3, rx: f32, rz: f32, t: f32) {
+    for i in 0..3 {
+        let u = dm_frac(t + f(i) / 3.0)
+        let s = 1.0 + 0.7 * u
+        k.faint_mark([v3(c.x + cos(f(j) / 16.0 * PI) * rx * s, DM_SEA + 0.04, c.z + sin(f(j) / 16.0 * PI) * rz * s) for j in 0..17], 2.0, 1, 0.8 * (1.0 - u))
+    }
+}
+
+fn Kit.dm_cranker(mut k: Kit, who: Who, place: Xf, t: f32, r: DmRole) {
+    let a = t * TAU * 2.0
+    let w = sin(a)
+    let c = cos(a)
+    let p = Pose { hips: v3(0.0, -0.05 - 0.02 * w, -0.06), hip_turn: v3(0.0, 0.12, 0.0), chest: v3(0.12 * c, 0.22 + 0.08 * w, 0.0), head: v3(0.0, -0.25, 0.0),
+        foot_l: v3(0.10, ANKLE, 0.12), foot_r: v3(-0.10, ANKLE, -0.16), knees: v3(0.2, 0.2, 1.0), beat: t * TAU, face: .Calm,
+        left: dm_to(v3(0.10, 0.80 + 0.13 * w, 0.24 + 0.05 * c), 1.0, v3(-0.3, 0.2, 0.9), 1),
+        right: dm_to(v3(-0.10, 0.80 - 0.13 * w, 0.24 - 0.05 * c), -1.0, v3(0.3, 0.2, 0.9), 1) }
+    let (_, back) = k.dm_posed(who, p, place)
+    k.at = back
+}
+
+fn Kit.dm_floater(mut k: Kit, who: Who, t: f32, r: DmRole) {
+    let big = who.body.tall / TALL
+    let w = sin(t * TAU)
+    let place = shift(r.at.x + 0.04 * w, DM_SEA + 0.0 + 0.012 * w, r.at.z).then(turn_y(r.turn + 0.05 * w)).then(turn_x(0.6)).then(turn_z(1.42)).then(turn_y(PI * 0.5)).then(shift(0.0, -0.75 * big, 0.0))
+    let p = Pose { chest: v3(0.0, 0.06, 0.0), head: v3(-0.5 + 0.15 * w, 0.25, 0.0), face: .Glad,
+        foot_l: v3(0.10, 0.10, 0.0 + 0.03 * w), foot_r: v3(-0.10, 0.10, 0.0 - 0.03 * w), tip: v2(-0.7, -0.7), knees: v3(0.2, 0.0, 1.0), beat: t * TAU,
+        left: reach(v3(0.26, 0.56 + 0.03 * w, 0.0), v3(0.8, -0.3, 0.0), v3(0.4, -0.9, 0.0), v3(0.0, 0.0, 1.0), 0),
+        right: reach(v3(-0.28, 0.58 - 0.03 * w, 0.10), v3(0.8, -0.3, 0.0), v3(-0.4, -0.9, 0.0), v3(0.0, 0.0, 1.0), 0) }
+    let (_, back) = k.dm_posed(who, p, place)
+    k.at = back
+    k.folk = false
+    k.dm_rings(r.at, 0.8, 0.4, t)
+}
+
+fn Kit.dm_treader(mut k: Kit, who: Who, t: f32, r: DmRole) {
+    let big = who.body.tall / TALL
+    let w = sin(t * TAU)
+    let w2 = sin(t * TAU * 2.0)
+    let place = stand_at(r.at.x, DM_SEA - 0.68 * big + 0.02 * w, r.at.z, r.turn)
+    let wave = between_(t, 0.2, 0.75, 0.12)
+    let p = Pose { chest: v3(0.0, -0.05, 0.0), head: v3(0.2 * w, -0.22, 0.05 * w), face: .Laugh, beat: t * TAU,
+        left: reach(v3(0.36, 0.74 + 0.02 * w2, 0.12 + 0.05 * w), v3(0.6, -0.5, -0.6), v3(0.8, 0.0, 0.6), v3(0.0, -1.0, 0.0), 0),
+        right: reach(v3(mix(-0.36, -0.34, wave), mix(0.74, 1.08, wave), mix(0.12, 0.08, wave)), v3(0.8, -0.6, -0.2), v3(mix(-0.8, -0.2 + 0.3 * w2, wave), mix(0.0, 1.0, wave), 0.3), v3(0.0, 0.0, 1.0), 2) }
+    let (_, back) = k.dm_posed(who, p, place)
+    k.at = back
+    k.folk = false
+    k.dm_rings(r.at, 0.32, 0.28, t)
+}
+
+fn Kit.dm_shafts(mut k: Kit, t: f32) {
+    let beams = dm_beams()
+    for i in 0..beams.len() {
+        let b = beams[i]
+        let z = -1.9 + 0.1 * f(i % 4)
+        let sway_ = 0.03 * sin(t * TAU + f(i) * 1.9)
+        let path: Vec<V3> = []
+        for j in 0..9 {
+            let u = mix(0.12, 0.98, f(j) / 8.0)
+            let y = mix(DM_SUN0.y, DM_SUN1.y, u)
+            path.push(dm_low_at(dm_sun_x(y) + mix(b.0, b.1, u) + sway_ * u, y, z))
+        }
+        let scale_ = (DM_LOW_EYE.z - z) / DM_LOW_EYE.z
+        let wide = min(b.2 * 1.7, 1.2) * scale_ * 240.0
+        let pulse = 0.5 + 0.5 * sin(t * TAU + f(i) * 1.9)
+        if b.3 < 0.5 { continue }
+        k.touch(path, wide, 1, 2, 0.07)
+        k.touch(path, wide * 0.55, 26, 2, 0.07 + 0.06 * pulse * b.3)
+    }
+    for q in [v2(-3.2, -2.2), v2(1.8, -6.9)] { k.dots.push(dm_low_at(q.x, q.y, -1.9)) }
+}
+
+fn Kit.dm_motes(mut k: Kit, t: f32) {
+    let d = dice(17)
+    for i in 0..26 {
+        let u = d.span(0.2, 0.95)
+        let o = d.sway(0.9)
+        let ph = d.roll() * TAU
+        let y = mix(DM_SUN0.y, DM_SUN1.y, u)
+        let p = dm_low_at(dm_sun_x(y) + o * (0.6 + 0.6 * u) + 0.06 * cos(t * TAU + ph), y + 0.08 * sin(t * TAU + ph), -1.6)
+        k.touch([p, p.add(v3(0.012, 0.012, 0.0))], 5.0, 1, 1, 0.5 + 0.4 * sin(t * TAU + ph * 2.0))
+    }
+}
+
+fn Kit.dm_drips(mut k: Kit, t: f32) {
+    for i in 0..4 {
+        let c = [v3(-0.9, DM_SEA, -2.7), v3(0.3, DM_SEA, -2.5), v3(-0.2, DM_SEA, -2.9), v3(-2.3, DM_SEA, -0.35)][i]
+        let u = dm_frac(t + 0.27 * f(i))
+        if u < 0.4 {
+            let g = u / 0.4
+            let p = v3(c.x, mix(-4.8, DM_SEA, g * g), c.z)
+            k.touch([p, p.add(v3(0.0, 0.08, 0.0))], 4.0, 1, 2, 0.9)
+        } else {
+            let g = (u - 0.4) / 0.6
+            let r = 0.05 + 0.3 * g
+            k.faint_mark([v3(c.x + cos(f(j) / 14.0 * TAU) * r, DM_SEA + 0.04, c.z + sin(f(j) / 14.0 * TAU) * r) for j in 0..15], 2.0, 1, 0.9 * (1.0 - g))
+        }
+    }
+}
+
+fn Stage.dm_below(mut s: Stage) {
+    s.part(DM_SHAFTS.to_u32(), v3(-0.8, -4.5, -1.9), 8, 8, 40.0)
+    s.part(DM_MOTES.to_u32(), v3(-0.8, -4.5, -1.6), 12, 5, 100.0)
+    s.part(DM_RIPPLES.to_u32(), v3(-0.3, -5.8, -1.5), 16, 3, 120.0)
+    s.part(DM_WELL.to_u32(), v3(0.3, -4.5, -0.8), 24, 5, 110.0)
+}

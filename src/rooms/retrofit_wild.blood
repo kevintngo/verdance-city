@@ -1,0 +1,227 @@
+namespace town
+
+const RF_SLING_A: V3 = V3 { x: -1.62, y: 9.55, z: -0.95 }
+const RF_SLING_B: V3 = V3 { x: 0.95, y: 9.70, z: -0.95 }
+const RF_SLING_SAG: f32 = 0.66
+const RF_SLING_T: f32 = 0.12
+
+fn rf_sling(a: V3, b: V3, sag: f32, u: f32, v: f32) -> V3 {
+    let e = b.sub(a)
+    let across = v3(-e.z, 0.0, e.x).norm()
+    let open = power(max(sin(u * PI), 0.0), 0.55)
+    let s = v * 2.0 - 1.0
+    let lip: f32 = if s > 0.0 { 0.20 } else { 0.30 }
+    slung(a, b, sag, mix(RF_SLING_T, 1.0 - RF_SLING_T, u)).go(across, s * (0.10 + 0.30 * open)).add(v3(0.0, (s * s * lip - 0.10) * open, 0.0))
+}
+
+fn Kit.rf_hammock(mut k: Kit, a: V3, b: V3, sag: f32, one: u32, two: u32) {
+    k.cloth(20, 12, 1.0, 0, { u, _ => (CANVAS, if (u * 10.0).to_u64() % 2 == 0 { one } else { two }) }, { u, v => rf_sling(a, b, sag, u, v) })
+    k.use(CANVAS, RF_CHALK)
+    for v in [0.0f32, 1.0] { k.tube([rf_sling(a, b, sag, f(i) / 16.0, v) for i in 0..17], [0.016], 5) }
+    for i in 1..16 { let p = rf_sling(a, b, sag, f(i) / 16.0, 1.0); k.use(CANVAS, if i % 2 == 0 { one } else { RF_CHALK }); k.rod(p, p.add(v3(0.0, -0.09, 0.01)), 0.012, 4) }
+    for q in 0..2 {
+        let end = if q == 0 { a } else { b }
+        let u: f32 = if q == 0 { 0.0 } else { 1.0 }
+        let knot = slung(a, b, sag, if q == 0 { 0.06 } else { 0.94 })
+        k.hawser(end, knot, 0.0, 0.014)
+        k.use(ENAMEL, RF_CHALK); k.rod(rf_sling(a, b, sag, u, -0.3), rf_sling(a, b, sag, u, 1.3), 0.02, 6)
+        for i in 0..6 { k.faint_mark([knot, rf_sling(a, b, sag, u, f(i) / 5.0)], 1.3, 0, 0.9) }
+    }
+}
+
+fn Kit.rf_laundry(mut k: Kit, a: V3, b: V3, sag: f32, n: u64, seed: u64) {
+    k.cable(a, b, sag)
+    let span = b.sub(a).len()
+    for i in 0..n {
+        let t = (f(i) + 0.5) / f(n) * 0.90 + 0.05
+        let p = slung(a, b, sag, t)
+        let c = [RF_CORAL, RF_CHALK, CERULEAN, RF_MUSTARD, RF_CHALK, RF_MINT, VERMILION][(i + seed) % 7]
+        let c2 = if c == RF_CHALK || c == RF_MINT { RF_COBALT } else { RF_CHALK }
+        k.use(ENAMEL, c)
+        let w = min(span * 0.9 / f(n) * 0.46, 0.26)
+        let l = k.dice.span(0.44, 0.56)
+        let back = k.put(shift(p.x, p.y, p.z).then(turn_z(k.dice.sway(0.06))))
+        match (i + seed) % 4 {
+            0 => {
+                k.prism([v2(-w * 0.6, -l), v2(w * 0.6, -l), v2(w * 0.6, -0.17), v2(w * 0.95, -0.22), v2(w * 1.1, -0.09), v2(w * 0.5, 0.0), v2(0.0, -0.07), v2(-w * 0.5, 0.0), v2(-w * 1.1, -0.09), v2(-w * 0.95, -0.22), v2(-w * 0.6, -0.17)], -0.01, 0.01)
+                k.dye = c2; k.rf_disc(0.0, -l * 0.55, 0.014, w * 0.28, w * 0.28)
+            }
+            1 => k.prism([v2(-w * 0.72, -l - 0.16), v2(-0.02, -l - 0.16), v2(0.0, -0.2), v2(0.02, -l - 0.16), v2(w * 0.72, -l - 0.16), v2(w * 0.65, 0.0), v2(-w * 0.65, 0.0)], -0.01, 0.01)
+            2 => k.cloth(8, 8, 1.0, 0, { _, v => (ENAMEL, if (v * 8.0).to_u64() % 3 == 1 { c2 } else { c }) }, { u, v => v3((u - 0.5) * w * 2.1 + 0.04 * v, -v * l * 1.2, 0.025 * sin(u * 9.0) + 0.04 * v) })
+            _ => {
+                k.prism([v2(-w, -l - 0.14), v2(w, -l - 0.14), v2(w * 0.4, -0.2), v2(w * 0.5, 0.0), v2(0.0, -0.09), v2(-w * 0.5, 0.0), v2(-w * 0.4, -0.2)], -0.01, 0.01)
+                k.dye = c2; k.rf_rect(-w * 0.42, -0.23, w * 0.42, -0.18, 0.014)
+                for j in 0..4 { k.rf_disc((f(j) - 1.5) * w * 0.4, -l - 0.02 + 0.08 * f(j % 2), 0.014, 0.025, 0.025) }
+            }
+        }
+        k.use(ENAMEL, RF_MUSTARD); for s in [-0.45f32, 0.45] { k.block(s * w, -0.035, 0.015, 0.022, 0.065, 0.015) }
+        k.at = back
+    }
+}
+
+fn Kit.rf_across(mut k: Kit) {
+    let a = RF_SLING_A
+    let b = RF_SLING_B
+    let g = rf_roof(3)
+    k.use(STEEL, RF_COBALT)
+    k.tube([v3(a.x - 0.05, g - 0.1, a.z), v3(a.x, a.y + 1.55, a.z)], [0.06, 0.04], 10)
+    k.rod(v3(a.x - 0.7, g - 0.05, a.z - 0.3), v3(a.x - 0.03, g + 0.9, a.z), 0.03, 8)
+    k.box(b.x - 0.04, b.y - 0.2, b.z - 0.1, b.x + 0.01, b.y + 0.2, b.z + 0.1)
+    k.use(ENAMEL, RF_MUSTARD); k.ball(v3(a.x, a.y + 1.58, a.z), v3(0.08, 0.08, 0.08), 10)
+    k.rf_hammock(a, b, RF_SLING_SAG, RF_CORAL, RF_MUSTARD)
+    k.rf_laundry(v3(a.x, a.y + 1.40, a.z), v3(RF_R0, a.y + 1.70, a.z), 0.24, 5, 0)
+}
+
+const RF_NOTCH: f32 = 2.95
+const RF_SHELF: f32 = -1.45
+fn rf_wild_y() -> f32 { rf_lv(1) + 0.08 }
+const RF_GARDENER: V3 = V3 { x: 2.05, y: 2.93, z: -0.05 }
+
+fn Kit.rf_indoor_tree(mut k: Kit, x: f32, y: f32, z: f32, h: f32, lean: f32, wide: f32, colors: [u32], fruit: u32, seed: u32) {
+    let d = dice(seed)
+    let top = v3(x + lean, y + h * 0.58, z)
+    k.use(TREEBARK, 0)
+    k.soft_limb([v3(x, y - 0.05, z), v3(x - lean * 0.25, y + h * 0.22, z), v3(x + lean * 0.55, y + h * 0.42, z + 0.05), top], [0.14, 0.10, 0.085, 0.07], 4, 9)
+    for i in 0..3 { let o = (f(i) - 1.0) * 0.3; k.soft_limb([v3(x, y + 0.25, z), v3(x + o * 0.6, y + 0.06, z + 0.1), v3(x + o, y - 0.02, z + 0.2)], [0.06, 0.04, 0.015], 3, 6) }
+    for i in 0..5 {
+        let o = (f(i) / 4.0 - 0.5) * wide + d.sway(0.08)
+        let c = v3(top.x + o, y + h - 0.30 - abs(o) * 0.18 + d.sway(0.06), z + d.sway(0.25))
+        k.use(TREEBARK, 0)
+        k.soft_limb([top.add(v3(0.0, -0.1, 0.0)), top.lerp(c, 0.5).add(v3(0.0, 0.10, 0.0)), c], [0.055, 0.035, 0.012], 3, 6)
+        let r = v3(wide * 0.30, 0.27, 0.36)
+        k.foliage(c, r, colors, 0.16)
+        if fruit > 0 { for _ in 0..4 { let q = v3(d.sway(0.9), d.sway(0.8), 0.8).norm(); k.bloom(c.add(q.per(r).mul(1.1)), v3(0.0, 0.3, 1.0).norm(), 0.11, fruit, GINKGO, 6) } }
+    }
+}
+
+fn Kit.rf_grove_floor(mut k: Kit, m: RfLooks) {
+    let y = rf_lv(1)
+    let top = rf_up(1)
+    let g = rf_wild_y()
+    k.rf_slab(m, RF_R0, RF_NOTCH, y, false)
+    k.use(m.concrete, 0)
+    k.box(RF_R0 + 0.01, y - RF_SLAB + 0.02, RF_BACK, RF_NOTCH - 0.01, y - 0.02, -3.3)
+    k.solid([v2(RF_NOTCH - 0.05, RF_BACK), v2(RF_R1, RF_BACK), v2(RF_R1, RF_SHELF), v2(5.2, RF_SHELF + 0.12), v2(4.7, RF_SHELF - 0.05), v2(4.2, RF_SHELF + 0.15), v2(3.7, RF_SHELF + 0.02), v2(3.3, RF_SHELF + 0.2), v2(RF_NOTCH + 0.12, RF_SHELF + 0.5), v2(RF_NOTCH + 0.02, -0.6), v2(RF_NOTCH + 0.10, -0.3), v2(RF_NOTCH - 0.05, 0.0)], y - RF_SLAB + 0.01, y - 0.01)
+    for i in 0..4 { let yy = y - 0.05 - 0.04 * f(i); k.mark([v3(RF_NOTCH, yy, 0.0), v3(RF_NOTCH + 0.2 + 0.06 * f(i % 2), yy - 0.05 * f(i), 0.02)], 1.8, 16) }
+
+    let lip: Vec<V2> = [v2(RF_R0 + 0.02 + (RF_NOTCH - RF_R0 - 0.1) * f(i) / 16.0, 0.62 * power(sin(f(i) / 16.0 * PI), 0.45)) for i in 0..17]
+    let plan: Vec<V2> = [q for q in lip]
+    plan.push(v2(RF_NOTCH - 0.08, -0.2)); plan.push(v2(RF_R0 + 0.02, -0.2))
+    k.use(m.gloss, RF_COBALT); k.solid(plan, y - 0.18, y)
+    k.use(m.gloss, RF_MUSTARD); k.tube([v3(q.x, y - 0.09, q.y + 0.005) for q in lip], [0.03], 6)
+
+    k.use(TURF, 0)
+    k.box(RF_R0 + 0.05, y - 0.02, -3.6, RF_NOTCH - 0.03, g, 0.0)
+    k.box(RF_NOTCH - 0.05, y - 0.02, -3.6, RF_R1 - 0.05, g, RF_SHELF - 0.08)
+    k.solid([v2(q.x, q.y * 0.92 - 0.02) for q in plan], y - 0.02, g)
+
+    k.use(m.concrete, 0); k.box(RF_R0, y - 0.02, RF_BACK, RF_R1, top + 0.02, -3.7)
+    k.use(m.bright, GLACIER); k.rf_rect(RF_R0 + 0.05, y, RF_R1 - 0.05, top, -3.69)
+    k.dye = RF_MUSTARD; k.rf_disc(2.3, y + 0.75, -3.68, 0.85, 0.85)
+    k.dye = RF_CHALK; k.rf_disc(2.3, y + 0.75, -3.67, 0.55, 0.55)
+    k.dye = RF_COBALT; k.ridge(RF_R0 + 0.05, RF_R1 - 0.05, y, -3.66, 30, { u => y + 0.45 + 0.2 * sin(u * 11.0) })
+    k.ivy(RF_R0 + 2.0, RF_R1, y, top, -3.62, 0.5)
+
+    for i in 0..3 { k.rf_column(m, [RF_R0 + 0.2, RF_NOTCH - 0.1, RF_R1 - 0.25][i], -2.9, y, top, 0) }
+    k.rf_column(m, RF_R0 + 0.2, -0.30, y, top, RF_CORAL)
+
+    for i in 0..10 { k.shrub(mix(RF_R0 + 0.35, RF_R1 - 0.4, f(i) / 9.0), g, -3.25 + 0.25 * f(i % 2), k.dice.span(0.38, 0.55), RF_LEAFY, if i % 3 == 1 { CORAL } else { 0 }) }
+    k.rf_indoor_tree(1.50, g, -1.9, 2.30, 0.35, 1.5, RF_LEAFY, CORAL, 3)
+    k.rf_indoor_tree(2.95, g, -2.3, 2.25, 0.25, 1.6, RF_GOLDEN, 0, 8)
+    k.rf_indoor_tree(4.5, g, -2.4, 2.20, -0.2, 1.4, RF_LEAFY, IVORY, 11)
+    k.rf_beanpoles(2.70, g, -1.45, 1.75, 0.32)
+    k.crop(1.50, g, -1.25, 1.35, 2); k.crop(1.72, g, -1.45, 1.15, 3)
+    k.crop(2.55, g, -0.85, 1.25, 2)
+    k.rf_tussock(3.5, g, -1.9, 0.7, 30)
+    k.rf_chard(1.55, g, -0.62, 0.95, 12)
+    k.meadow(RF_R0 + 0.2, RF_NOTCH - 0.1, g, -1.6, -0.5, 0.25, [CORAL, GINKGO, IVORY], 0.9)
+    k.use(m.smooth, 0); for i in 0..3 { k.rf_cyl(2.05 + 0.12 * f(i % 2), g - 0.02, -0.1 - 0.45 * f(i), 0.2, 0.035) }
+
+    for i in 0..17 {
+        let q = lip[i]
+        if i % 2 == 1 || abs(q.x - RF_GARDENER.x) < 0.32 || i == 0 || i == 16 { continue }
+        k.shrub(q.x, g - 0.04, q.y - 0.14, k.dice.span(0.17, 0.24), RF_LEAFY, RF_FLOWERS[i % 5])
+    }
+    k.use(STEEL, RF_MUSTARD)
+    let rail: Vec<V3> = [v3(q.x, g + 0.62, q.y - 0.05) for q in lip]
+    k.tube(rail, [0.022], 6)
+    for i in 0..17 { if i % 2 == 0 { let q = lip[i]; k.rod(v3(q.x, g, q.y - 0.05), v3(q.x, g + 0.62, q.y - 0.05), 0.012, 5) } }
+    for i in 1..16 {
+        let q = lip[i]
+        if abs(q.x - RF_GARDENER.x) < 0.25 && i % 2 == 0 { continue }
+        k.spill(q.x - 0.06, q.x + 0.06, y - 0.05, q.y + 0.04, if abs(q.x - RF_GARDENER.x) < 0.4 { 0.4 } else { 1.1 }, 2.0, if i % 3 == 0 { CORAL } else { 0 })
+    }
+    k.spill(RF_R0 + 0.3, 4.2, top, -0.25, 0.5, 0.6, 0)
+    k.spill(RF_NOTCH + 0.2, 4.0, y - 0.1, RF_SHELF + 0.22, 0.9, 1.0, GINKGO)
+    k.rf_fill(v3(2.0, y + 1.8, 0.9), 4.5, 6.0)
+    k.rf_fill(v3(3.8, y + 2.0, -1.3), 2.6, 5.0)
+}
+
+const RF_HUB: V3 = V3 { x: 5.20, y: 4.98, z: -0.60 }
+const RF_FEATHERS: u64 = 6
+
+fn rf_feather_tip(i: u64) -> V3 {
+    [v3(2.45, 3.05, -0.85), v3(2.95, 1.75, -0.45), v3(3.45, 1.05, -0.05), v3(4.05, 0.62, 0.28), v3(4.72, 0.52, 0.50), v3(5.38, 0.80, 0.60)][i]
+}
+fn rf_feather_at(i: u64, t: f32) -> Xf {
+    let a = RF_HUB.add(v3(0.0, 0.0, 0.05 * f(i) - 0.12))
+    let b = rf_feather_tip(i)
+    let e = b.sub(a)
+    let n = v3(-e.y, e.x, 0.0).norm()
+    let c = a.lerp(b, 0.5).go(n, -(0.15 - 0.018 * f(i)) * e.len()).add(v3(0.0, 0.0, 0.2))
+    let p = a.mul((1.0 - t) * (1.0 - t)).add(c.mul(2.0 * t * (1.0 - t))).add(b.mul(t * t))
+    let d = c.sub(a).mul(1.0 - t).add(b.sub(c).mul(t)).norm()
+    let side = d.cross(v3(-0.38, 0.42, 0.82).norm()).norm()
+    let out = side.cross(d).norm()
+    Xf { o: p.go(out, 0.06 * f(i)), x: side, y: d, z: out }
+}
+fn rf_feather_w(t: f32) -> f32 { 0.43 * power(max(sin(PI * (0.08 + 0.92 * t)), 0.0), 0.6) * (0.5 + 0.5 * step(0.0, 0.45, t)) + 0.004 }
+fn rf_feather(i: u64, t: f32, s: f32, lift: f32) -> V3 {
+    let q = rf_feather_at(i, t)
+    let w = rf_feather_w(t)
+    q.o.go(q.x, s * w).go(q.z, 0.06 * (1.0 - s * s) * w / 0.43 + lift)
+}
+
+fn Kit.rf_solar(mut k: Kit, m: RfLooks) {
+    for i in 0..RF_FEATHERS {
+        let c = [RF_MUSTARD, RF_CORAL][i % 2]
+        k.skin(6, 24, { _, v => (m.gloss, if v > 0.90 { c } else { RF_INK }) }, { u, v => v2(u, v * 4.0) }, { u, v => rf_feather(i, v, u * 2.0 - 1.0, 0.0) })
+        k.use(m.gloss, RF_INK)
+        k.sheet(4, 20, { u, v => rf_feather(i, v, u * 2.0 - 1.0, -0.04) })
+        let rows: u64 = 10
+        let long = rf_feather_tip(i).sub(RF_HUB).len()
+        for j in 0..rows {
+            let t0 = 0.12 + 0.78 * f(j) / f(rows)
+            let t1 = t0 + 0.78 / f(rows) * 0.90
+            for q in 0..2 {
+                let s0: f32 = if q == 0 { -0.92 } else { 0.07 }
+                let s1 = s0 + 0.85
+                k.skin(3, 2, { _, _ => (m.cells, 0) }, { u, v => v2(u * 0.45 + f(j) * 0.45, v * long * 0.07) }, { u, v => rf_feather(i, mix(t1, t0, v) + 0.012 * u, mix(s0, s1, u), 0.012 + 0.02 * (1.0 - v)) })
+            }
+        }
+        k.use(ENAMEL, c)
+        k.tube([rf_feather(i, f(j) / 18.0, 0.0, 0.03) for j in 0..19], [mix(0.05, 0.016, f(j) / 18.0) for j in 0..19], 8)
+        k.use(ENAMEL, RF_CHALK)
+        for s in [-1.0f32, 1.0] { k.tube([rf_feather(i, f(j) / 18.0, s, -0.02) for j in 0..19], [0.016], 5) }
+    }
+    let h = RF_HUB.add(v3(0.0, 0.0, 0.25))
+    k.use(ENAMEL, RF_CORAL); k.ball(h, v3(0.27, 0.27, 0.22), 20)
+    k.use(ENAMEL, RF_CHALK); k.rf_puck(h.x, h.y, h.z + 0.16, 0.18, 0.06)
+    k.use(ENAMEL, RF_MUSTARD); k.rf_puck(h.x, h.y, h.z + 0.21, 0.11, 0.05)
+    k.use(STEEL, RF_INK)
+    k.rod(RF_HUB, v3(RF_HUB.x, rf_up(1) + 0.02, RF_HUB.z), 0.10, 10)
+    k.rf_cyl(RF_HUB.x, rf_up(1) - 0.06, RF_HUB.z, 0.24, 0.07)
+    k.rod(RF_HUB.add(v3(0.0, 0.0, -0.3)), h, 0.12, 10)
+    let foot = v3(5.35, 0.0, -1.25)
+    let head = RF_HUB.add(v3(0.0, 0.0, -0.3))
+    k.tube([foot, head], [0.10, 0.07], 10)
+    for q in [(1u64, 0.55f32, 0.62f32), (3, 0.40, 0.66), (5, 0.30, 0.6)] { k.rod(foot.lerp(head, q.1), rf_feather(q.0, q.2, 0.0, -0.06), 0.04, 8) }
+    k.rod(foot.lerp(head, 0.7), rf_feather(0, 0.6, 0.0, -0.06), 0.035, 8)
+    let knee = rf_feather(4, 0.72, 0.0, -0.08)
+    let heel = v3(knee.x + 0.15, 0.0, knee.z - 0.55)
+    k.use(STEEL, RF_INK); k.tube([heel, knee], [0.07, 0.05], 10)
+    for i in [3u64, 5] { k.rod(heel.lerp(knee, 0.55), rf_feather(i, 0.78, 0.0, -0.08), 0.035, 8) }
+    k.use(m.concrete, 0); k.rf_cyl(heel.x, 0.0, heel.z, 0.2, 0.16)
+    k.use(STEEL, RF_CORAL); k.tube(curve([foot.add(v3(-0.1, 1.9, 0.0)), v3(5.0, 1.6, -1.8), v3(4.6, 1.78, -2.6)], 6), [0.025], 6)
+    for i in [1u64, 3, 4] { k.glint(rf_feather(i, 0.40 + 0.12 * f(i % 3), 0.45, 0.06), 0.28, 2.0, 1) }
+}

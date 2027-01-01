@@ -1,0 +1,195 @@
+namespace town
+
+const BZ_TREE: V3 = V3 { x: 0.2, y: 0.75, z: -3.75 }
+
+@derive(Copy)
+struct BzPetal { o: V3, way: V3, side: V3, up: V3, long: f32, wide: f32, curl: f32, cup: f32 }
+
+fn bz_petal(o: V3, way: V3, face: V3, long: f32, wide: f32, curl: f32, cup: f32) -> BzPetal {
+    let w = way.norm()
+    let side = w.cross(face).norm()
+    BzPetal { o, way: w, side, up: side.cross(w).norm(), long, wide, curl, cup }
+}
+
+fn bz_petal_half(t: f32) -> f32 { power(sin(PI * power(clamp_(t, 0.0, 1.0), 1.35)), 0.7) * 0.95 + 0.05 * (1.0 - t) }
+
+fn BzPetal.at(p: BzPetal, t: f32, s: f32) -> V3 {
+    let q = bz_petal_half(t)
+    let lift_ = p.long * p.curl * t * t + p.wide * q * p.cup * s * s
+    p.o.go(p.way, t * p.long).go(p.side, s * q * p.wide).go(p.up, lift_)
+}
+
+fn Kit.bz_leaf(mut k: Kit, p: BzPetal, cells: u32, rim: u32, throat: u32) {
+    k.skin(10, 16, { u, v =>
+        let e = abs(u * 2.0 - 1.0)
+        if v < 0.19 || (v < 0.32 && e < 0.25) { (PAINTED, throat) } else if e > 0.8 || v > 0.93 { (PAINTED, rim) } else { (cells, 0) }
+    }, { u, v => v2((u * 2.0 - 1.0) * bz_petal_half(v) * p.wide + p.o.x * 0.37, v * p.long) }, { u, v => p.at(v, u * 2.0 - 1.0) })
+    let thick = max(p.long * 0.013, 0.016)
+    k.use(COPPER, 0)
+    let edge: Vec<V3> = []
+    for i in 0..17 { edge.push(p.at(f(i) / 16.0, -1.0)) }
+    for i in 1..17 { edge.push(p.at(1.0 - f(i) / 16.0, 1.0)) }
+    k.tube(edge, [thick], 6)
+    for s in [-0.5f32, 0.0, 0.5] { k.tube([p.at(0.1 + 0.75 * f(i) / 8.0, s * (0.4 + 0.8 * f(i) / 8.0)).go(p.up, 0.015) for i in 0..9], [thick * 0.9, thick * 0.8, thick * 0.7, thick * 0.6, thick * 0.5, thick * 0.45, thick * 0.4, thick * 0.3, thick * 0.2], 5) }
+}
+
+fn Kit.bz_trunk(mut k: Kit, path: [V3], r0: f32, r1: f32, strands: u64, twist: f32) {
+    let line = curve(path, 8)
+    let n = line.len()
+    for q in 0..strands {
+        k.use(OAK, if q % 2 == 0 { SIENNA } else { WALNUT })
+        let pts: Vec<V3> = []
+        let rad: Vec<f32> = []
+        for i in 0..n {
+            let t = f(i) / f(n - 1)
+            let r = mix(r0, r1, t) + r0 * 0.7 * power(1.0 - t, 8.0)
+            let a = f(q) / f(strands) * TAU + twist * t
+            pts.push(line[i].add(v3(cos(a) * r * 0.62, 0.0, sin(a) * r * 0.62)))
+            rad.push(r * 0.46)
+        }
+        k.tube(pts, rad, 8)
+    }
+    for i in 0..6 {
+        let t = 0.42 + 0.1 * f(i)
+        let c = line[umin((t * f(n - 1)).to_u64(), n - 1)]
+        let r = mix(r0, r1, t) * 1.1 + 0.02
+        k.use(WOOL, if i % 2 == 0 { SAFFRON } else { MADDER })
+        k.turned(c.x, c.y, c.z, [v2(r * 0.96, 0.0), v2(r * 1.04, 0.07), v2(r * 0.96, 0.14)], 16)
+    }
+}
+
+fn bz_limb_path(a: V3, b: V3) -> Vec<V3> {
+    let d = b.sub(a)
+    [a, a.add(v3(d.x * 0.10, d.y * 0.40, d.z * 0.10)), a.add(v3(d.x * 0.62, d.y * 0.80, d.z * 0.62)), b]
+}
+
+fn Kit.bz_limb(mut k: Kit, a: V3, b: V3, r: f32) {
+    k.use(OAK, SIENNA)
+    k.soft_limb(bz_limb_path(a, b), [r, r * 0.82, r * 0.62, r * 0.45], 6, 9)
+    k.use(OAK, WALNUT)
+    let o = v3(r * 0.5, 0.0, r * 0.55)
+    k.soft_limb([q.add(o) for q in bz_limb_path(a, b)], [r * 0.55, r * 0.45, r * 0.35, r * 0.25], 6, 7)
+}
+
+fn Kit.bz_crocus(mut k: Kit, m: BzLooks, from: V3, hub: V3, axis: V3, long: f32, r: f32, seed: u32) {
+    let d = dice(seed)
+    let nrm = axis.norm()
+    let ax = v3(1.0, 0.0, 0.0).go(nrm, -nrm.x).norm()
+    let ay = nrm.cross(ax)
+    let spin = d.roll() * TAU
+    let neck = hub.go(nrm, -long * 0.4)
+    k.bz_limb(from, neck, r)
+    k.use(OAK, WALNUT)
+    k.tube([neck, hub.go(nrm, -long * 0.15), hub], [r * 0.45, long * 0.07, long * 0.13], 10)
+    for i in 0..6 {
+        let inner = i % 2 == 1
+        let a = spin + f(i) / 6.0 * TAU + d.sway(0.08)
+        let out = ax.mul(cos(a)).go(ay, sin(a))
+        let l = long * d.span(0.92, 1.06) * if inner { 0.86 } else { 1.0 }
+        let way = out.go(nrm, if inner { 0.5 } else { 0.22 }).norm()
+        let root = hub.go(out, long * 0.08).go(nrm, if inner { 0.05 * long } else { -0.05 * long })
+        k.bz_leaf(bz_petal(root, way, nrm, l, l * 0.42, 0.12, 0.28), if inner { m.cells2 } else { m.cells }, if inner { PERSIMMON } else { SAFFRON }, SAFFRON)
+    }
+    k.use(ENAMEL, SAFFRON)
+    k.ball(hub.go(nrm, long * 0.04), v3(long * 0.12, long * 0.12, long * 0.12), 14)
+    for i in 0..3 {
+        let a = spin + 0.5 + f(i) / 3.0 * TAU
+        let out = ax.mul(cos(a)).go(ay, sin(a))
+        k.use(ENAMEL, VERMILION)
+        let tip = hub.go(nrm, long * 0.62).go(out, long * 0.3)
+        k.soft_limb([hub, hub.go(nrm, long * 0.3).go(out, long * 0.05), hub.go(nrm, long * 0.52).go(out, long * 0.16), tip], [long * 0.018, long * 0.02, long * 0.03, long * 0.055], 5, 8)
+        k.use(ENAMEL, SAFFRON)
+        let st = hub.go(nrm, long * 0.36).go(ax.mul(cos(a + 1.0)).go(ay, sin(a + 1.0)), long * 0.16)
+        k.rod(hub, st, long * 0.012, 5)
+        k.ball(st, v3(long * 0.035, long * 0.035, long * 0.035), 8)
+    }
+}
+
+const BZ_FORK: f32 = 7.6
+
+fn bz_tree_path() -> Vec<V3> {
+    let c = BZ_TREE
+    [c, c.add(v3(0.12, 2.4, 0.0)), c.add(v3(0.0, 5.0, -0.05)), c.add(v3(0.4, BZ_FORK, -0.2))]
+}
+
+fn Kit.bz_great_tree(mut k: Kit, m: BzLooks) {
+    let c = BZ_TREE
+    let path = bz_tree_path()
+    let fork = path[3]
+    k.bz_trunk(path, 0.38, 0.26, 5, 2.4)
+    k.use(OAK, SIENNA)
+    k.ball(fork, v3(0.3, 0.34, 0.3), 12)
+    k.bz_crocus(m, fork, c.add(v3(0.9, 13.4, -0.8)), v3(0.0, 0.62, 0.78), 2.5, 0.23, 3)
+    k.bz_crocus(m, fork.add(v3(0.0, -0.3, 0.0)), c.add(v3(3.15, 12.75, -0.9)), v3(0.35, 0.62, 0.7), 1.7, 0.18, 14)
+    k.bz_crocus(m, fork.add(v3(0.0, -0.5, 0.0)), c.add(v3(-0.55, 11.7, 0.2)), v3(-0.35, 0.62, 0.7), 1.5, 0.16, 8)
+    k.bz_crocus(m, fork.add(v3(0.0, -0.8, 0.0)), c.add(v3(1.75, 11.2, 1.1)), v3(0.15, 0.66, 0.75), 1.3, 0.13, 21)
+}
+
+fn bz_on_tree(y: f32) -> V3 {
+    let wy = bz_at(0.0, y, BZ_TREE.z).y
+    let h = wy - BZ_TREE.y
+    v3(BZ_TREE.x + through([v2(0.0, 0.0), v2(2.4, 0.12), v2(5.0, 0.0), v2(BZ_FORK, 0.4)], h), wy, BZ_TREE.z - 0.2 * sat(h / BZ_FORK))
+}
+
+fn bz_spire_w(y: f32, dx: f32, dz: f32) -> V3 { bz_spire_at(y).add(v3(dx, BZ_RISE, dz)) }
+fn bz_raised(p: V3) -> V3 { p.add(v3(0.0, BZ_RISE, 0.0)) }
+
+fn Kit.bz_wall_arm(mut k: Kit, root: V3, hold: V3, bar: V3) {
+    k.use(OAK, WALNUT)
+    k.rod(root, hold, 0.07, 8)
+    k.rod(hold.sub(bar), hold.add(bar), 0.075, 8)
+    k.use(OAK, SIENNA)
+    k.soft_limb([root.add(v3(0.0, -1.1, 0.0)), root.lerp(hold, 0.3).add(v3(0.0, -0.5, 0.0)), root.lerp(hold, 0.85)], [0.06, 0.05, 0.04], 5, 7)
+    k.use(COPPER, 0)
+    for s in [-1.0f32, 1.0] { k.ball(hold.go(bar, s * 1.05), v3(0.1, 0.1, 0.1), 10) }
+}
+
+fn bz_span_on(knots: Vec<BzKnot>, b: V3, sag: f32, f0: V3, f1: V3, w: f32, w1: f32) -> Vec<BzKnot> {
+    let out: Vec<BzKnot> = [q for q in knots]
+    let a = knots[knots.len() - 1]
+    for i in 1..11 {
+        let t = f(i) / 10.0
+        let open = mix(mix(a.w, w, step(0.0, 0.4, t)), w1, step(0.6, 1.0, t))
+        out.push(bz_knot(slung(a.p, b, sag, t), f0.lerp(f1, t), open))
+    }
+    out
+}
+
+fn bz_fall_on(knots: Vec<BzKnot>, out_: V3, long: f32, w: f32, drift: f32) -> Vec<BzKnot> {
+    let out: Vec<BzKnot> = [q for q in knots]
+    let a = knots[knots.len() - 1]
+    let face = v3(out_.x * 0.6, 0.1, 1.0).norm()
+    out.push(bz_knot(a.p.go(out_, 0.22).add(v3(0.0, -0.12, 0.0)), a.face.lerp(face, 0.6), a.w))
+    out.push(bz_knot(a.p.go(out_, 0.32).add(v3(drift * 0.1, -long * 0.3, 0.0)), face, mix(a.w, w, 0.6)))
+    out.push(bz_knot(a.p.go(out_, 0.3).add(v3(drift * 0.45, -long * 0.65, 0.05)), face, w))
+    out.push(bz_knot(a.p.go(out_, 0.36).add(v3(drift, -long, 0.1)), face, w * 1.08))
+    out
+}
+
+fn Kit.bz_canopy(mut k: Kit, m: BzLooks) {
+    k.bz_great_tree(m)
+    let front = v3(0.0, 0.15, 1.0)
+    let sky = v3(0.0, 0.7, 0.72)
+
+    let src = bz_raised(bz_spring())
+    let rest = bz_on_tree(7.2).add(v3(0.0, 0.0, 0.8))
+    k.use(OAK, SIENNA)
+    k.soft_limb([bz_on_tree(6.6), bz_on_tree(6.95).add(v3(0.0, 0.0, 0.5)), rest.add(v3(0.0, -0.14, 0.0)), rest.add(v3(0.05, 0.0, 0.65))], [0.13, 0.11, 0.09, 0.05], 5, 8)
+    let land = bz_at(4.05, 8.9, -5.3)
+    k.bz_wall_arm(v3(land.x - 0.2, land.y, BZ_KEEP.z - 0.1), land, v3(0.55, 0.0, -0.5))
+    let knots: Vec<BzKnot> = [
+        bz_knot(src.add(v3(0.0, -1.3, -0.16)), front, 1.0),
+        bz_knot(src.add(v3(0.0, -0.1, -0.14)), front, 1.0),
+        bz_knot(src.add(v3(0.03, 0.14, 0.02)), front, 1.05),
+        bz_knot(src.add(v3(0.35, -0.3, 0.4)), front, 1.2),
+        bz_knot(bz_at(-1.7, 11.8, -6.8), v3(0.3, 0.1, 1.0), 1.45),
+        bz_knot(bz_at(-1.25, 10.5, -6.0), v3(-0.3, 0.2, 1.0), 1.6),
+        bz_knot(bz_at(-1.15, 9.2, -5.1), v3(0.0, 0.5, 0.9), 1.65),
+        bz_knot(bz_at(-0.8, 8.1, -4.2), sky, 1.6),
+        bz_knot(bz_at(-0.2, 7.45, -3.5), sky, 1.45),
+        bz_knot(rest, sky, 1.35),
+    ]
+    knots = bz_span_on(knots, land.add(v3(0.0, 0.12, 0.0)), 1.25, sky, v3(0.3, 0.6, 0.8), 1.75, 1.2)
+    knots = bz_fall_on(knots, v3(0.7, 0.0, 0.7).norm(), 3.4, 1.3, 0.2)
+    k.bz_drape(m.silk, knots, BzRibbon { folds: 6.0, deep: 0.1, billow: 0.1, cup: 0.08, seed: 31 }, BzDye { from: 0.0, to: 1.0, ..bz_ombre(m, 0) })
+}

@@ -1,0 +1,206 @@
+namespace town.music
+
+priv struct Swirl { re: Vec<f64>, im: Vec<f64> }
+priv fn empty_swirl(n: u64) -> Swirl { Swirl { re: Vec.filled<f64>(n, 0.0), im: Vec.filled<f64>(n, 0.0) } }
+
+priv fn turns_of(n: u64) -> Swirl {
+    let s = Swirl { re: Vec.with_capacity<f64>(n / 2), im: Vec.with_capacity<f64>(n / 2) }
+    for i in 0..n / 2 {
+        let a = -6.283185307179586 * i.to_f64() / n.to_f64()
+        s.re.push(std.f64.cos(a))
+        s.im.push(std.f64.sin(a))
+    }
+    s
+}
+
+priv fn swirl(mut re: [f64], mut im: [f64], tw: Swirl) {
+    let n = re.len()
+    let j: u64 = 0
+    for i in 1..n {
+        let bit = n >> 1
+        while j & bit != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j | bit
+        if i < j {
+            let a = re[i]
+            re[i] = re[j]
+            re[j] = a
+            let b = im[i]
+            im[i] = im[j]
+            im[j] = b
+        }
+    }
+    let long: u64 = 2
+    while long <= n {
+        let half = long / 2
+        let hop = n / long
+        let at: u64 = 0
+        while at < n {
+            for k in 0..half {
+                let wr = tw.re[k * hop]
+                let wi = tw.im[k * hop]
+                let b = at + k + half
+                let xr = re[b] * wr - im[b] * wi
+                let xi = re[b] * wi + im[b] * wr
+                re[b] = re[at + k] - xr
+                im[b] = im[at + k] - xi
+                re[at + k] += xr
+                im[at + k] += xi
+            }
+            at += long
+        }
+        long *= 2
+    }
+}
+
+priv fn band_of(hz: f64, b: u64) -> f64 {
+    let x = std.f64.log2(max64(hz, 1.0) / 125.0) - b.to_f64()
+    if b == 0 && x < 0.0 { return 1.0 }
+    if b == 6 && x > 0.0 { return 1.0 }
+    if x <= -1.0 || x >= 1.0 { return 0.0 }
+    0.5 + 0.5 * std.f64.cos(3.141592653589793 * x)
+}
+
+priv fn hall(seconds: f64, lasts: [f64; 7], loud: [f64; 7]) -> Wave {
+    let n = (seconds * RATE).to_u64()
+    let size: u64 = 2
+    while size < n * 2 { size *= 2 }
+    let tw = turns_of(size)
+    let out = Wave.quiet(n)
+    for side in 0..2 {
+        let d = dice(7001 + side.to_u32() * 77)
+        let hiss: Vec<f64> = [miss(mut d, 1.0).to_f64() for _ in 0..n]
+        for b in 0..7 {
+            let s = empty_swirl(size)
+            for i in 0..n { s.re[i] = hiss[i] }
+            swirl(mut s.re, mut s.im, tw)
+            for i in 0..size {
+                let hz = umin(i, size - i).to_f64() * RATE / size.to_f64()
+                let g = band_of(hz, b)
+                s.re[i] = s.re[i] * g
+                s.im[i] = s.im[i] * g
+            }
+            swirl(mut s.im, mut s.re, tw)
+            let g = from_db(loud[b]) / size.to_f64()
+            for i in 0..n {
+                let t = i.to_f64() / RATE
+                let grow = min64(max64((t - 0.014) / 0.045, 0.0), 1.0)
+                let q = (s.re[i] * g * grow * std.f64.exp(-6.907755 * t / lasts[b])).to_f32()
+                if side == 0 { out.l[i] += q } else { out.r[i] += q }
+            }
+        }
+        let early = Vec.filled<f32>(n, 0.0)
+        for k in 0..12 {
+            let t = 0.009 + 0.0061 * k.to_f64() + 0.0004 * (k * k).to_f64() + (0.0034 * roll(mut d)).to_f64()
+            let at = (t * RATE).to_u64()
+            early[at] += (if roll(mut d) < 0.5 { 1.0 } else { -1.0 }) * 5.2 * std.f32.exp(-t.to_f32() / 0.05)
+        }
+        toned(mut early, high_cut(5200.0))
+        for i in 0..n { if side == 0 { out.l[i] += early[i] } else { out.r[i] += early[i] } }
+    }
+    let gl = (1.0 / std.f64.sqrt(energy(out.l, 0, n))).to_f32()
+    let gr = (1.0 / std.f64.sqrt(energy(out.r, 0, n))).to_f32()
+    let last = n - (0.4 * RATE).to_u64()
+    for i in 0..n {
+        let fade = if i > last { 1.0 - f(i - last) / f(n - last) } else { 1.0 }
+        out.l[i] = out.l[i] * gl * fade
+        out.r[i] = out.r[i] * gr * fade
+    }
+    out
+}
+
+priv fn ring_in(dry: Wave, room: Wave) -> Wave {
+    let need = dry.len() + room.len()
+    let size: u64 = 2
+    while size < need { size *= 2 }
+    let tw = turns_of(size)
+    let a = empty_swirl(size)
+    for i in 0..dry.len() {
+        a.re[i] = dry.l[i].to_f64()
+        a.im[i] = dry.r[i].to_f64()
+    }
+    let h = empty_swirl(size)
+    for i in 0..room.len() {
+        h.re[i] = room.l[i].to_f64()
+        h.im[i] = room.r[i].to_f64()
+    }
+    swirl(mut a.re, mut a.im, tw)
+    swirl(mut h.re, mut h.im, tw)
+    let o = empty_swirl(size)
+    for k in 0..size {
+        let m = (size - k) % size
+        let lr = (a.re[k] + a.re[m]) * 0.5
+        let li = (a.im[k] - a.im[m]) * 0.5
+        let rr = (a.im[k] + a.im[m]) * 0.5
+        let ri = (a.re[m] - a.re[k]) * 0.5
+        let hr = (h.re[k] + h.re[m]) * 0.5
+        let hi = (h.im[k] - h.im[m]) * 0.5
+        let gr = (h.im[k] + h.im[m]) * 0.5
+        let gi = (h.re[m] - h.re[k]) * 0.5
+        let xr = lr * hr - li * hi
+        let xi = lr * hi + li * hr
+        let yr = rr * gr - ri * gi
+        let yi = rr * gi + ri * gr
+        o.re[k] = xr - yi
+        o.im[k] = xi + yr
+    }
+    swirl(mut o.im, mut o.re, tw)
+    let g = 1.0 / size.to_f64()
+    let out = Wave.quiet(dry.len())
+    for i in 0..dry.len() {
+        out.l[i] = (o.re[i] * g).to_f32()
+        out.r[i] = (o.im[i] * g).to_f32()
+    }
+    out
+}
+
+priv fn hold_under(mut w: Wave, top: f32) {
+    let ahead: u64 = 192
+    let n = w.len()
+    let need = Vec.filled<f32>(n + ahead, 1.0)
+    for i in 0..n {
+        let p = max(abs(w.l[i]), abs(w.r[i]))
+        if p > top { need[i] = top / p }
+    }
+    let low = Vec.filled<f32>(n + ahead, 1.0)
+    let line: Vec<u64> = []
+    let head: u64 = 0
+    for i in 0..n + ahead {
+        while line.len() > head && need[line[line.len() - 1]] >= need[i] { let _ = line.pop() ?? 0 }
+        line.push(i)
+        if line[head] + ahead < i { head += 1 }
+        low[i] = need[line[head]]
+    }
+    let back = std.f32.exp(-1.0 / (0.12 * 48000.0))
+    let g: f32 = 1.0
+    let sum: f64 = ahead.to_f64()
+    let past = Vec.filled<f32>(ahead, 1.0)
+    for i in 0..n + ahead {
+        g = min(1.0 - (1.0 - g) * back, low[i])
+        sum += (g - past[i % ahead]).to_f64()
+        past[i % ahead] = g
+        if i >= ahead {
+            let q = (sum / ahead.to_f64()).to_f32()
+            w.l[i - ahead] = w.l[i - ahead] * q
+            w.r[i - ahead] = w.r[i - ahead] * q
+        }
+    }
+}
+
+priv fn glued(mut w: Wave, above: f64, ratio: f64) {
+    let up = 1.0 - std.f64.exp(-1.0 / (0.03 * RATE))
+    let down = 1.0 - std.f64.exp(-1.0 / (0.4 * RATE))
+    let level: f64 = 0.0
+    for i in 0..w.len() {
+        let x = ((w.l[i] * w.l[i] + w.r[i] * w.r[i]) * 0.5).to_f64()
+        level += (x - level) * (if x > level { up } else { down })
+        let over = 10.0 * std.f64.log10(level + 1.0e-12) - above
+        if over > 0.0 {
+            let g = from_db(-over * (1.0 - 1.0 / ratio)).to_f32()
+            w.l[i] *= g
+            w.r[i] *= g
+        }
+    }
+}

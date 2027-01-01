@@ -1,0 +1,288 @@
+namespace town
+
+@derive(Copy)
+struct BzSett { kind: u64 = 0, ground: u32 = MADDER, one: u32 = INDIGO, two: u32 = SAFFRON, pale: u32 = OATMEAL, dark: u32 = AUBERGINE }
+
+fn bz_sett(i: u64) -> BzSett {
+    match i % 6 {
+        0 => BzSett { kind: 0, ground: MADDER, one: INDIGO, two: SAFFRON, pale: OATMEAL, dark: AUBERGINE }
+        1 => BzSett { kind: 1, ground: INDIGO, one: SAFFRON, two: PERSIMMON, pale: OATMEAL, dark: PRUSSIAN }
+        2 => BzSett { kind: 0, ground: SAFFRON, one: MULBERRY, two: MADDER, pale: OATMEAL, dark: AUBERGINE }
+        3 => BzSett { kind: 2, ground: MULBERRY, one: SAFFRON, two: PERSIMMON, pale: OATMEAL, dark: AUBERGINE }
+        4 => BzSett { kind: 1, ground: PERSIMMON, one: INDIGO, two: SAFFRON, pale: OATMEAL, dark: WINE }
+        _ => BzSett { kind: 2, ground: PEACOCK, one: SAFFRON, two: MADDER, pale: OATMEAL, dark: PRUSSIAN }
+    }
+}
+
+fn bz_mod(a: f32, n: f32) -> f32 { a - n * std.f32.floor(a / n) }
+
+fn bz_medal(dx: f32, dy: f32, r: f32) -> u64 {
+    let d = (std.f32.floor(abs(dx) * 0.5) + std.f32.floor(abs(dy) * 0.5)) * 2.0 / r
+    if d < 0.2 { 3 } else if d < 0.42 { 2 } else if d < 0.56 { 4 } else if d < 0.86 { 1 } else if d < 1.0 { 3 } else { 9 }
+}
+fn BzSett.pick(s: BzSett, i: u64) -> u32 { match i { 0 => s.ground, 1 => s.one, 2 => s.two, 3 => s.pale, _ => s.dark } }
+
+fn bz_weave_cell(s: BzSett, i: f32, j: f32, cols: f32) -> u32 {
+    let edge = min(i, cols - 1.0 - i)
+    if edge < 1.0 { return s.dark }
+    if edge < 3.0 { return if bz_mod(j + edge, 4.0) < 2.0 { s.two } else { s.one } }
+    if edge < 4.0 { return s.pale }
+    let inner = cols - 8.0
+    let x = i - 4.0
+    let cx = x - (inner - 1.0) * 0.5
+    match s.kind % 3 {
+        0 => {
+            let r = min(std.f32.floor(inner * 0.5), 13.0)
+            let per = r * 2.0 + 4.0
+            let y = bz_mod(j, per) - per * 0.5
+            let reps = max(std.f32.floor(inner / (r * 2.0) + 0.3), 1.0)
+            let w = inner / reps
+            let dx = bz_mod(x, w) - w * 0.5
+            let q = bz_medal(dx, y, r)
+            if q < 9 { return s.pick(q) }
+            let c = bz_medal(w * 0.5 - abs(dx), per * 0.5 - abs(y), r * 0.62)
+            if c < 9 { return s.pick(if c == 1 { 2 } else if c == 2 { 1 } else { c }) }
+            s.ground
+        }
+        1 => {
+            let y = bz_mod(j, 26.0)
+            if y < 2.0 { return s.dark }
+            if y < 3.0 || (y > 20.0 && y < 22.0) { return s.pale }
+            if y < 21.0 {
+                let q = bz_mod(y + abs(bz_mod(cx + 140.0, 14.0) - 7.0), 12.0)
+                return if q < 4.0 { s.one } else if q < 5.0 { s.dark } else if q < 8.0 { s.two } else { s.ground }
+            }
+            if abs(bz_mod(cx + 80.0, 8.0) - 4.0) < 26.0 - y { s.one } else { s.ground }
+        }
+        _ => {
+            let y = bz_mod(j, 24.0)
+            if y < 4.0 { return s.ground }
+            if y < 5.0 || (y > 16.0 && y < 18.0) { return s.dark }
+            if y < 17.0 {
+                let q = bz_medal(bz_mod(cx + 120.0, 12.0) - 6.0, y - 11.0, 6.0)
+                return if q < 9 { s.pick(if q == 3 { 3 } else if q == 1 { 1 } else { 2 }) } else { s.ground }
+            }
+            if y < 21.0 { s.two } else if y < 22.0 { s.pale } else { s.one }
+        }
+    }
+}
+
+fn Kit.bz_woven(mut k: Kit, stuff: u32, s: BzSett, x0: f32, y0: f32, w: f32, h: f32, z: f32, from: f32) {
+    let cellw: f32 = 0.04
+    let cols = max(std.f32.floor(w / cellw), 18.0)
+    let rows = max(std.f32.floor(h / (w / cols)), 1.0)
+    k.skin(cols.to_u64(), rows.to_u64(), { u, v => (stuff, bz_weave_cell(s, std.f32.floor(u * cols), std.f32.floor(v * rows) + from, cols)) }, { u, v => v2(u * w, v * h) }, { u, v => v3(x0 + u * w, y0 + v * h, z) })
+}
+
+fn bz_warp_dye(s: BzSett, i: u64, n: u64) -> u32 {
+    let e = umin(i, n - 1 - i)
+    if e < 1 { return s.dark }
+    if e < 2 { return s.two }
+    if e < 3 { return s.pale }
+    if e < 5 { return s.one }
+    let g = (e - 5) % 9
+    if g == 4 { s.two } else if g == 5 { s.pale } else if g == 8 { s.one } else { s.ground }
+}
+
+@derive(Copy)
+struct BzHank { p: V3, along: V3, out: V3, long: f32, r: f32, wide: f32, lean: f32, ph: f32, twist: f32 }
+
+fn BzHank.at(h: BzHank, u: f32, spread: f32, deep: f32, reach_: f32) -> V3 {
+    let a = u * TAU
+    let t = 0.5 - 0.5 * cos(a)
+    let side = sin(a)
+    let prof = power(abs(side), 0.45) * (0.55 + 0.45 * step(0.0, 0.6, t))
+    let s = (if side < 0.0 { -prof } else { prof }) * h.wide * spread
+    let tw = h.twist * t
+    let wave = h.r * 0.35 * sin(t * 5.0 + h.ph) * t
+    h.p.add(v3(0.0, h.r * 0.8 - (h.long * reach_ + h.r * 0.8) * t, 0.0)).go(h.along, s * cos(tw) + deep * sin(tw) + wave + h.lean * h.long * t * t).go(h.out, s * sin(tw) + deep * cos(tw))
+}
+
+fn Kit.bz_hank(mut k: Kit, p: V3, way: V3, long: f32, r: f32, c: u32, swing: f32, seed: u32) {
+    let along = v3(way.x, 0.0, way.z).norm()
+    let out0 = v3(-along.z, 0.0, along.x)
+    let out = if out0.z < 0.0 { out0.mul(-1.0) } else { out0 }
+    let ph = bz_rand(3, seed) * TAU
+    let h = BzHank { p, along, out, long, r, wide: r * (1.75 + 0.4 * bz_rand(5, seed)), lean: (bz_rand(4, seed) - 0.5) * 0.08 + swing, ph, twist: (bz_rand(6, seed) - 0.5) * 0.8 }
+    let n: u64 = 20
+    k.use(WOOL, c)
+    for q in 0..3 {
+        let spread = [1.0f32, 0.84, 1.16][q]
+        let deep = [0.0f32, 0.55, -0.3][q] * r
+        let reach_ = [1.0f32, 0.95, 0.98][q]
+        let thick = [0.85f32, 0.6, 0.55][q] * r
+        let pts: Vec<V3> = []
+        let rad: Vec<f32> = []
+        for i in 0..n + 1 {
+            let u = f(i) / f(n)
+            let t = 0.5 - 0.5 * cos(u * TAU)
+            pts.push(h.at(u, spread, deep, reach_))
+            rad.push(thick * (0.85 + 0.3 * t))
+        }
+        k.tube(pts, rad, 6)
+    }
+    for q in 0..2 {
+        let u0: f32 = if q == 0 { 0.12 } else { 0.62 }
+        k.faint_mark([h.at(u0 + 0.26 * f(i) / 6.0, 1.05, r * 0.95, 1.0) for i in 0..7], 1.1, 7, 0.45)
+    }
+    let u: f32 = if ph > PI { 0.3 } else { 0.72 }
+    let o = h.at(u, 1.0, r * 1.15, 1.0)
+    for d in [-0.3f32, 0.3] { k.faint_mark([o.add(v3(0.0, d * r, 0.0)).go(along, -r), o.add(v3(0.0, d * r, 0.0)).go(along, r)], 1.6, 7, 0.8) }
+}
+
+fn bz_yarn(set: u64, i: u64) -> u32 {
+    match set % 5 {
+        0 => [SAFFRON, SAFFRON, PERSIMMON, PERSIMMON, MAPLE, MADDER, MADDER, WINE][i % 8]
+        1 => [WISTERIA_DEEP, WISTERIA_DEEP, INDIGO, INDIGO, GLOAM, GLOAM, PRUSSIAN, OATMEAL][i % 8]
+        2 => [OATMEAL, HEATHER, MULBERRY, MULBERRY, AUBERGINE, MULBERRY, HEATHER, OATMEAL][i % 8]
+        3 => [VERMILION, MADDER, VERMILION, PERSIMMON, SAFFRON, OATMEAL, SAFFRON, PERSIMMON][i % 8]
+        _ => [PEACOCK, PEACOCK, MALACHITE, OLIVE, SAFFRON, SAFFRON, OCHRE, OATMEAL][i % 8]
+    }
+}
+
+fn Kit.bz_drying_line(mut k: Kit, a: V3, b: V3, sag: f32, n: u64, long: f32, set: u64, seed: u32) {
+    k.use(CASK, KHAKI)
+    k.tube([slung(a, b, sag, f(i) / 16.0) for i in 0..17], [0.012], 5)
+    let way = b.sub(a)
+    for i in 0..n {
+        let t = (f(i) + 0.5 + 0.3 * (bz_rand(i, seed) - 0.5)) / f(n)
+        let c = bz_yarn(set, i + (seed % 8).to_u64())
+        k.bz_hank(slung(a, b, sag, t), way, long * (0.85 + 0.3 * bz_rand(i, seed + 1)), long * 0.052, c, 0.04, seed + i.to_u32())
+    }
+}
+
+fn bz_sq(q: f32) -> f32 { if q < 0.0 { -power(-q, 0.4) } else { power(q, 0.4) } }
+
+fn bz_bale_girth(x: f32) -> f32 {
+    let e = abs(x)
+    let ends = sqrt(max(1.0 - power(sat((e - 0.78) / 0.22), 2.5), 0.0))
+    let pinch = 1.0 - 0.09 * (1.0 - step(0.0, 0.12, abs(e - 0.5)))
+    (0.04 + 0.96 * ends) * pinch
+}
+fn bz_bale_at(h: V3, u: f32, v: f32) -> V3 {
+    let x = u * 2.0 - 1.0
+    let a = v * TAU
+    let g = bz_bale_girth(x)
+    v3(x * h.x, bz_sq(sin(a)) * h.y * g, bz_sq(cos(a)) * h.z * g)
+}
+
+fn Kit.bz_bolts(mut k: Kit, h: V3, kind: u64) {
+    let s = bz_sett(kind)
+    let r = min(h.y * 0.52, h.z * 0.52)
+    let spots = [v2(-1.0, -0.9), v2(1.0, -0.9), v2(-1.0, 0.9), v2(1.0, 0.9)]
+    for i in 0..4 {
+        let o = v3(0.03 * sin(f(i * 7 + kind)), spots[i].y * r, spots[i].x * r)
+        let c = [s.ground, s.one, s.two, s.ground][i]
+        k.use(FABRIC, c)
+        k.rod(o.add(v3(-h.x, 0.0, 0.0)), o.add(v3(h.x, 0.0, 0.0)), r, 12)
+        k.use(FABRIC, s.pale)
+        for e in [-1.0f32, 1.0] {
+            k.flat([o.add(v3(e * h.x, cos(f(j) / 12.0 * TAU) * r, sin(f(j) / 12.0 * TAU) * r)) for j in 0..12])
+            k.faint_mark([o.add(v3(e * (h.x + 0.005), cos(f(j) / 10.0 * TAU) * r * 0.55, sin(f(j) / 10.0 * TAU) * r * 0.55)) for j in 0..11], 1.3, 7, 0.8)
+        }
+    }
+    k.use(CASK, SAND)
+    for q in [-0.55f32, 0.55] { k.tube([v3(q * h.x, bz_sq(sin(f(i) / 20.0 * TAU)) * r * 1.95, bz_sq(cos(f(i) / 20.0 * TAU)) * r * 2.05) for i in 0..21], [max(r * 0.16, 0.011)], 5) }
+}
+
+fn Kit.bz_bale(mut k: Kit, c: V3, h: V3, turn: f32, kind: u64) {
+    let b = k.put(shift(c.x, c.y, c.z).then(turn_y(turn)))
+    if kind % 3 == 1 && h.z > h.y * 0.8 { k.bz_bolts(h, kind); k.at = b; return }
+    let s = bz_sett(kind)
+    let covered = kind % 3 == 2
+    let n: u64 = 4
+    let th = h.y * 2.0 / f(n)
+    for j in 0..n {
+        let y = -h.y + th * (f(j) + 0.5)
+        let inset = 1.0 - 0.05 * abs(f(j) - 1.5)
+        let col = [s.ground, s.ground, s.two, s.ground, s.one, s.ground][(j + kind / 3) % 6]
+        let o = 0.012 * sin(f(j * 5 + kind))
+        let hh = v3(h.x * inset, th * 0.66, h.z * inset)
+        k.use(FABRIC, col)
+        k.sheet(18, 12, { u, v => bz_bale_at(hh, 0.5 - 0.5 * cos(PI * u), v).add(v3(o, y, 0.0)) })
+    }
+    if covered {
+        k.use(FABRIC, if kind % 2 == 0 { KHAKI } else { OATMEAL })
+        k.sheet(16, 10, { u, v => let q = bz_bale_at(h.mul(1.07), u, mix(0.02, 0.48, v)); v3(q.x * 0.97, q.y + 0.01, q.z) })
+    }
+    k.use(CASK, if covered { UMBER } else { SAND })
+    let r = max(h.y * 0.08, 0.011)
+    for q in [-0.5f32, 0.5] {
+        let g = bz_bale_girth(q) * if covered { 1.1 } else { 1.06 }
+        k.tube([v3(q * h.x, bz_sq(sin(f(i) / 20.0 * TAU)) * h.y * g, bz_sq(cos(f(i) / 20.0 * TAU)) * h.z * g) for i in 0..21], [r], 5)
+    }
+    k.at = b
+}
+
+fn Kit.bz_bale_on(mut k: Kit, p: V3, s: f32, turn: f32, kind: u64) {
+    let h = v3(0.32, 0.17, 0.21).mul(s)
+    k.bz_bale(p.add(v3(0.0, h.y * 0.95, 0.0)), h, turn, kind)
+}
+
+fn Kit.bz_folds(mut k: Kit, p: V3, w: f32, n: u64, seed: u64) {
+    for i in 0..n {
+        let y = p.y + 0.055 * f(i)
+        let o = 0.02 * sin(f(i * 3 + seed))
+        let c = BZ_CLOTHS[(i * 3 + seed) % 8]
+        k.use(FABRIC, c)
+        k.box(p.x - w * 0.5 + o, y, p.z - w * 0.35, p.x + w * 0.5 + o, y + 0.055, p.z + w * 0.3)
+        k.rod(v3(p.x - w * 0.5 + o, y + 0.0275, p.z + w * 0.3), v3(p.x + w * 0.5 + o, y + 0.0275, p.z + w * 0.3), 0.0275, 8)
+    }
+}
+
+fn Kit.bz_yarn_basket(mut k: Kit, p: V3, r: f32, set: u64) {
+    k.bz_basket(p.x, p.y, p.z, r, r * 1.1)
+    for i in 0..7 {
+        let a = f(i) * 2.4
+        let q = if i == 6 { 0.0 } else { r * 0.52 }
+        let o = p.add(v3(cos(a) * q, r * (1.1 + if i == 6 { 0.35 } else { 0.05 * f(i % 2) }), sin(a) * q))
+        let s = r * 0.36
+        k.use(WOOL, bz_yarn(set, i * 3 + set))
+        k.ball(o, v3(s, s * 0.95, s), 10)
+        k.faint_mark([o.add(v3(-s * 0.8, s * 0.3, s * 0.6)), o.add(v3(0.0, s * 0.1, s * 1.02)), o.add(v3(s * 0.8, -s * 0.3, s * 0.6))], 1.2, 7, 0.6)
+    }
+}
+
+fn Kit.bz_shuttle(mut k: Kit, c: V3, long: f32, tilt_: f32, dye: u32) {
+    let b = k.put(shift(c.x, c.y, c.z).then(turn_z(tilt_)))
+    k.use(OAK, ASHWOOD)
+    k.tube([v3(-long * 0.5, 0.0, 0.0), v3(-long * 0.35, 0.0, 0.0), v3(long * 0.35, 0.0, 0.0), v3(long * 0.5, 0.0, 0.0)], [0.004, 0.016, 0.016, 0.004], 6)
+    k.use(WOOL, dye)
+    k.tube([v3(-long * 0.28, 0.0, 0.0), v3(-long * 0.2, 0.0, 0.0), v3(long * 0.2, 0.0, 0.0), v3(long * 0.28, 0.0, 0.0)], [0.018, 0.03, 0.03, 0.018], 8)
+    k.at = b
+}
+
+fn Kit.bz_bench(mut k: Kit, p: V3, w: f32, h: f32) {
+    k.use(OAK, CEDAR)
+    k.box(p.x - w * 0.5, p.y + h - 0.05, p.z - 0.14, p.x + w * 0.5, p.y + h, p.z + 0.14)
+    k.use(OAK, WALNUT)
+    for s in [-1.0f32, 1.0] { k.box(p.x + s * (w * 0.5 - 0.1) - 0.025, p.y, p.z - 0.12, p.x + s * (w * 0.5 - 0.1) + 0.025, p.y + h - 0.05, p.z + 0.12) }
+    k.box(p.x - w * 0.5 + 0.1, p.y + h * 0.4, p.z - 0.02, p.x + w * 0.5 - 0.1, p.y + h * 0.4 + 0.04, p.z + 0.02)
+}
+
+fn Kit.bz_rope(mut k: Kit, a: V3, b: V3, r: f32) {
+    k.use(CASK, KHAKI)
+    k.rod(a, b, r, 6)
+}
+
+fn Kit.bz_slack(mut k: Kit, a: V3, b: V3, sag: f32, r: f32) {
+    k.use(CASK, KHAKI)
+    k.tube([slung(a, b, sag, f(i) / 12.0) for i in 0..13], [r], 5)
+}
+
+fn Kit.bz_coil(mut k: Kit, p: V3, r: f32) {
+    k.use(CASK, KHAKI)
+    for i in 0..3 {
+        let q = r * (1.0 - 0.14 * f(i))
+        k.tube([p.add(v3(cos(f(j) / 16.0 * TAU) * q, 0.02 + 0.03 * f(i), sin(f(j) / 16.0 * TAU) * q)) for j in 0..17], [0.02], 5)
+    }
+}
+
+fn Kit.bz_pulley(mut k: Kit, c: V3, r: f32) {
+    k.use(OAK, CEDAR)
+    k.rod(c.add(v3(0.0, 0.0, -0.03)), c.add(v3(0.0, 0.0, 0.03)), r, 16)
+    k.use(IRON, 0)
+    k.tube([c.add(v3(cos(f(i) / 16.0 * TAU) * r, sin(f(i) / 16.0 * TAU) * r, 0.0)) for i in 0..17], [0.02], 5)
+    for s in [-0.05f32, 0.05] { k.box(c.x - 0.03, c.y - 0.03, c.z + s - 0.01, c.x + 0.03, c.y + r + 0.1, c.z + s + 0.01) }
+    k.ball(c.add(v3(0.0, 0.0, 0.06)), v3(0.035, 0.035, 0.02), 8)
+}

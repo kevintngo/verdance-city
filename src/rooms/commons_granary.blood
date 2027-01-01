@@ -1,0 +1,188 @@
+namespace town
+
+const CM_G_UP: f32 = -3.85
+const CM_G_LOW: f32 = -5.70
+const CM_G_WEST: f32 = -0.75
+const CM_G_EAST: f32 = 0.95
+
+fn cm_g(x: f32, y: f32, z: f32) -> V3 { v3(CM_GX + x, y, z) }
+fn cm_lift_at() -> V3 { cm_g(0.42, -1.85, -0.40) }
+fn cm_storekeeper_at() -> V3 { cm_g(-1.30, CM_G_UP, -0.50) }
+fn cm_winder_at() -> V3 { cm_g(1.80, CM_G_UP, -0.45) }
+const CM_WINDER_T: f32 = -1.75
+fn cm_sacker_at() -> V3 { cm_g(-0.62, CM_G_LOW, -0.42) }
+
+fn cm_shaft_light(p: V3) -> f32 {
+    let fall = sat((-p.y - 1.3) / 4.6)
+    let spread = 0.7 + 1.0 * fall
+    let dx = (p.x - CM_GX - 0.6 * fall) / spread
+    let beam = sat(1.0 - dx * dx) * (1.0 - fall * 0.75)
+    sat(0.10 + 1.0 * beam + 0.18 * (1.0 - fall))
+}
+
+fn Kit.cm_granary_lining(mut k: Kit, g: CmStone) {
+    let lining = g.lining
+    k.skin(64, 80, { u, v =>
+        let y = mix(CM_GBOT + 0.02, -0.65, v)
+        let p = cm_wall(y, u * PI, 0.0)
+        let l = cm_shaft_light(p) + 0.05 * noise2(u * 9.0, v * 12.0, 71)
+        (lining, cm_ramp(CM_LINING, 8, l))
+    }, { u, v => v2(u * 7.0, v * 6.0) }, { u, v => cm_wall(mix(CM_GBOT + 0.02, -0.65, v), u * PI, -0.01) })
+    k.use(g.lining, CM_HONEYWOOD)
+    for i in 1..10 {
+        let a = f(i) / 10.0 * PI
+        let rib: Vec<V3> = [cm_wall(mix(-6.4, -1.45, f(j) / 30.0), a, 0.04) for j in 0..31]
+        k.tube(rib, [0.04], 6)
+    }
+}
+
+fn Kit.cm_ledge(mut k: Kit, y: f32, a0: f32, a1: f32, deep: f32, thick: f32) {
+    let plan: Vec<V2> = []
+    let n: u64 = 16
+    for i in 0..n + 1 { let p = cm_wall(y, mix(a0, a1, f(i) / f(n)), -0.05); plan.push(v2(p.x, min(p.z, -0.01))) }
+    for i in 0..n + 1 { let p = cm_wall(y, mix(a1, a0, f(i) / f(n)), deep); plan.push(v2(p.x, min(p.z, -0.01))) }
+    k.solid(plan, y - thick, y)
+}
+
+fn Kit.cm_deck(mut k: Kit, y: f32, x0: f32, x1: f32, zfront: f32, zback: f32, thick: f32) {
+    let w = cm_gw(y) + 0.05
+    let a = max(x0, -w)
+    let b = min(x1, w)
+    let plan: Vec<V2> = [v2(CM_GX + a, zfront), v2(CM_GX + b, zfront)]
+    let n: u64 = 14
+    for i in 0..n + 1 {
+        let x = mix(b, a, f(i) / f(n))
+        let zb = -sqrt(max(w * w - x * x, 0.0)) * CM_GDEEP
+        plan.push(v2(CM_GX + x, min(max(zb, zback), zfront - 0.02)))
+    }
+    k.solid(plan, y - thick, y)
+}
+
+fn Kit.cm_ledge_stores(mut k: Kit, m: CmLooks, y: f32, a0: f32, a1: f32, inset: f32, tall: f32, kind: u64) {
+    k.use(m.matt, CM_HONEYWOOD)
+    k.cm_ledge(y, a0, a1, inset + tall * 0.5, 0.07)
+    k.use(m.matt, CM_SAFFRON)
+    k.tube([cm_wall(y - 0.035, mix(a0, a1, f(i) / 16.0), inset + tall * 0.5) for i in 0..17], [0.022], 5)
+    let w = cm_gw(y) - inset
+    let n = umax(((a1 - a0) * w * 1.1 / (tall * 0.82)).to_u64(), 1)
+    k.use(m.matt, CM_DARKWOOD)
+    for i in 0..n / 3 + 2 {
+        let a = mix(a0 + 0.05, a1 - 0.05, f(i) / f(n / 3 + 1))
+        k.strut(cm_wall(y - 0.30, a, 0.0), cm_wall(y - 0.06, a, inset + tall * 0.35), 0.045, 0.045)
+    }
+    for i in 0..n {
+        let a = mix(a0, a1, (f(i) + 0.5) / f(n))
+        let p = cm_wall(y, a, inset)
+        let turn = std.f32.atan2(-cos(a) * 0.6, 1.0)
+        let b = k.put(stand_at(p.x, y, p.z, turn))
+        let h = tall * k.dice.span(0.85, 1.0)
+        let q = kind + i
+        match (kind + i / 4) % 5 {
+            0 => k.cm_store_jar(m, 0.0, 0.0, 0.0, tall * 0.38, h * 0.85, [CM_CLAYPOT, CM_CLAYPOT2, TERRACOTTA][q % 3], [CM_IVORY, CM_NIGHT, CM_SAFFRON][q % 3], q)
+            1 => { for s in [-1.0f32, 1.0] { k.cm_seed_jar(m, s * tall * 0.2, 0.0, 0.03, tall * 0.18, h * k.dice.span(0.7, 0.9), cm_grain_of(q * 3 + if s > 0.0 { 1 } else { 0 }), [CM_MADDER, CM_SAFFRON, CM_IVORY][q % 3]) } }
+            2 => k.cm_open_sack(m, 0.0, 0.0, 0.0, tall * 0.32, h * 0.6, cm_grain_of(q * 3))
+            3 => k.cm_store_jar(m, 0.0, 0.0, 0.0, tall * 0.38, h * 0.85, [CM_SAFFRON, CM_IVORY, PERSIMMON, CM_MADDER][q % 4], [CM_MADDER, CM_COBALT, CM_IVORY, CM_SAFFRON][q % 4], q + 1)
+            _ => k.cm_crate(m, 0.0, 0.0, 0.0, tall * 0.75, h * 0.55, tall * 0.6, cm_grain_of(q * 5), false)
+        }
+        k.at = b
+    }
+}
+
+fn Kit.cm_guard(mut k: Kit, m: CmLooks, a: V3, b: V3) {
+    let h = v3(0.0, 0.58, 0.0)
+    let n = umax((b.sub(a).len() / 0.5 + 0.5).to_u64(), 1)
+    k.use(m.matt, CM_DARKWOOD)
+    for i in 0..n + 1 { let p = a.lerp(b, f(i) / f(n)); k.block(p.x, p.y, p.z, 0.045, 0.58, 0.045) }
+    k.strut(a.add(h), b.add(h), 0.05, 0.06)
+    k.use(m.matt, CM_HONEYWOOD)
+    k.strut(a.add(h.mul(0.5)), b.add(h.mul(0.5)), 0.03, 0.03)
+}
+
+fn Kit.cm_granary(mut k: Kit, m: CmLooks, g: CmStone) {
+    k.cm_granary_lining(g)
+    let up = CM_G_UP
+    let low = CM_G_LOW
+
+    k.cm_ledge_stores(m, low, 0.35, 2.80, 0.42, 0.62, 0)
+    k.cm_ledge_stores(m, low + 0.78, 0.15, 3.0, 0.30, 0.40, 1)
+    k.cm_ledge_stores(m, low + 1.28, 0.15, 3.0, 0.28, 0.36, 3)
+    k.cm_ledge_stores(m, up, 0.30, 2.85, 0.45, 0.66, 3)
+    k.cm_ledge_stores(m, up + 0.82, 0.12, 3.02, 0.30, 0.42, 1)
+    k.cm_ledge_stores(m, up + 1.36, 0.15, 1.25, 0.30, 0.36, 2)
+    k.cm_ledge_stores(m, up + 1.36, 1.90, 3.0, 0.30, 0.36, 4)
+
+    k.use(m.plank, 0)
+    k.cm_deck(low, -3.0, 3.0, -0.02, -4.0, 0.14)
+    k.cm_deck(up, -3.0, CM_G_WEST, -0.02, -4.0, 0.14)
+    k.cm_deck(up, CM_G_EAST, 3.0, -0.02, -4.0, 0.14)
+    k.cm_deck(up, CM_G_WEST, CM_G_EAST, -1.85, -4.0, 0.14)
+    let wl = cm_gw(low)
+    let wu = cm_gw(up)
+    k.cm_border(m, v2(CM_GX - wl + 0.1, low - 0.07), v2(CM_GX + wl - 0.1, low - 0.07), 0.11, -0.012, CM_DEEPTEAL, CM_SAFFRON, CM_IVORY)
+    k.cm_border(m, v2(CM_GX - wu + 0.1, up - 0.07), v2(CM_GX + CM_G_WEST, up - 0.07), 0.11, -0.012, CM_DEEPTEAL, CM_SAFFRON, CM_IVORY)
+    k.cm_border(m, v2(CM_GX + CM_G_EAST, up - 0.07), v2(CM_GX + wu - 0.1, up - 0.07), 0.11, -0.012, CM_DEEPTEAL, CM_SAFFRON, CM_IVORY)
+    k.use(m.matt, CM_DARKWOOD)
+    for x in [CM_G_WEST - 0.05, CM_G_EAST + 0.05] {
+        k.block(CM_GX + x, low, -0.10, 0.09, up - low - 0.1, 0.09)
+        let s: f32 = if x < 0.0 { -1.0 } else { 1.0 }
+        k.strut(cm_g(x, up - 0.6, -0.10), cm_g(x + s * 0.5, up - 0.14, -0.10), 0.07, 0.07)
+    }
+    k.cm_guard(m, cm_g(CM_G_WEST - 0.03, up, -0.08), cm_g(CM_G_WEST - 0.03, up, -0.85))
+    k.cm_guard(m, cm_g(CM_G_EAST + 0.03, up, -1.25), cm_g(CM_G_EAST + 0.03, up, -1.85))
+    k.cm_guard(m, cm_g(CM_G_WEST, up, -1.88), cm_g(CM_G_EAST, up, -1.88))
+
+    k.cm_flight(m, CM_GX + 0.85, low, CM_GX + CM_G_WEST, up, -1.40, -0.92, CM_MADDER, true)
+    k.cm_flight(m, CM_GX - 1.75, up, CM_GX - 0.55, -2.05, -1.75, -1.30, CM_MADDER, true)
+    k.use(m.plank, 0)
+    k.box(CM_GX - 0.55, -2.15, -1.80, CM_GX + 0.0, -2.05, -0.85)
+    k.use(m.matt, CM_DARKWOOD)
+    for z in [-1.75f32, -0.9] { k.rod(cm_g(-0.03, -2.1, z), cm_g(-0.03, -0.8, z), 0.018, 6) }
+    k.cm_flight(m, CM_GX - 0.50, -2.05, CM_GX + 0.35, -0.9, -1.25, -0.88, CM_MADDER, false)
+
+    k.cm_open_sack(m, CM_GX - 0.25, low, -0.38, 0.17, 0.36, CM_MAIZE)
+    k.cm_open_sack(m, CM_GX - 1.08, low, -0.40, 0.16, 0.40, CM_SORGHUM)
+    k.cm_tied_sack(m.sack, CM_GX + 1.12, low, -0.62, 0.9, CM_SACK2, CM_MADDER)
+    k.use(m.plank, 0)
+    k.cm_deck(-6.30, -3.0, 3.0, -0.05, -4.0, 0.08)
+    for i in 0..5 {
+        let x = (f(i) - 2.0) * 0.30
+        let h = 0.38 - 0.04 * abs(f(i) - 2.0)
+        if abs(x) < 0.5 { k.cm_store_jar(m, CM_GX + x, -6.30, -0.22, 0.14, h, [CM_CLAYPOT, CM_IVORY, CM_SAFFRON, CM_CLAYPOT2, CM_IVORY][i], [CM_IVORY, CM_COBALT, CM_MADDER, CM_NIGHT, CM_TURQ][i], i) }
+    }
+
+    k.cm_store_jar(m, CM_GX - 1.95, up, -0.45, 0.22, 0.72, CM_CLAYPOT, CM_IVORY, 0)
+    k.cm_bunker(m, CM_GX - 0.55, CM_GX + 0.10, up, -2.45, -2.0, 0.62, CM_WHEAT)
+    k.cm_bunker(m, CM_GX + 0.12, CM_GX + 0.77, up, -2.45, -2.0, 0.62, CM_SORGHUM)
+    let hub = cm_ahead(cm_winder_at(), CM_WINDER_T, 0.34, 0.70, 0.42)
+    let b = k.put(stand_at(hub.x, up, hub.z, CM_WINDER_T))
+    k.use(m.matt, CM_DARKWOOD)
+    for s in [-0.22f32, 0.22] { k.block(s, 0.0, 0.08, 0.07, 0.80, 0.07); k.block(s, 0.0, 0.08, 0.08, 0.06, 0.36) }
+    k.use(m.matt, CEDAR)
+    k.rod(v3(-0.26, 0.70, 0.08), v3(0.26, 0.70, 0.08), 0.09, 14)
+    k.use(m.sack, CM_SACK)
+    k.rod(v3(-0.14, 0.70, 0.08), v3(0.14, 0.70, 0.08), 0.115, 14)
+    k.at = b
+    k.cm_sack_stack(m, CM_GX + 1.55, up, -1.6, 0.8, 3, CM_TURQ)
+
+    for i in 0..4 {
+        let x = 1.25 + 0.28 * f(i)
+        k.cm_bundle(cm_g(x, -1.95 - 0.08 * f(i), -1.3 + 0.1 * f(i)), 0.0, 0.62, [0u64, 1, 2, 4][i])
+    }
+
+    let h = cm_lift_at()
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(CM_GX - 1.75, h.y + 0.14, h.z - 0.07, CM_GX + 1.75, h.y + 0.28, h.z + 0.07)
+    for s in [-1.0f32, 1.0] { k.strut(v3(CM_GX + s * 2.1, h.y - 0.30, h.z), v3(CM_GX + s * 1.2, h.y + 0.16, h.z), 0.08, 0.08) }
+    k.cm_pulley(h.add(v3(0.14, 0.0, 0.0)), 0.14)
+    k.use(m.sack, CM_SACK2)
+    k.rod(h.add(v3(0.28, 0.0, 0.0)), hub.add(v3(0.0, 0.12, 0.0)), 0.013, 5)
+
+    k.cm_fill_light(cm_g(0.3, -1.4, -0.7), 4.5, 6.5)
+    k.cm_fill_light(cm_g(0.4, -2.9, -0.6), 3.2, 5.0)
+    k.cm_fill_light(cm_g(0.2, -4.6, -0.3), 2.8, 4.0)
+    k.cm_fill_light(cm_g(-1.3, -4.6, -0.3), 1.4, 2.5)
+    k.cm_fill_light(cm_g(1.4, -4.6, -0.3), 1.4, 2.5)
+    k.cm_fill_light(cm_g(-1.2, -2.9, 0.9), 2.4, 5.0)
+    k.cm_fill_light(cm_g(1.3, -3.2, 0.9), 2.4, 5.0)
+    k.cm_fill_light(cm_g(0.0, -5.2, 0.9), 2.2, 4.0)
+}

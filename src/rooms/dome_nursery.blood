@@ -1,0 +1,190 @@
+namespace town
+
+fn Kit.dm_sprout(mut k: Kit, p: V3, s: f32, dye: u32) {
+    let top = p.add(v3(0.0, 0.06 * s, 0.0))
+    k.mark([p, top], 1.2, 6)
+    for sd in [-1.0f32, 1.0] { k.dm_lf(top, v3(sd, 0.55, 0.2), 0.055 * s, 0.036 * s, dye) }
+}
+
+fn Kit.dm_tray(mut k: Kit, p: V3, w: f32, d: f32, kind: u64, seed: u32) {
+    let r = dice(seed)
+    k.use(PAINTED, [DM_PLUMWOOD, DM_TEAL, DM_PLUMWOOD, DM_TIMBER2, DM_GRAPE][kind % 5])
+    k.block(p.x, p.y, p.z, w, 0.055, d)
+    k.use(PAINTED, DM_SOIL)
+    k.block(p.x, p.y + 0.05, p.z, w - 0.03, 0.012, d - 0.03)
+    let gap: f32 = if kind == 2 { 0.11 } else if kind == 1 { 0.09 } else { 0.07 }
+    let nx = umax((w / gap).to_u64(), 1)
+    let nz = umax((d / gap).to_u64(), 1)
+    for i in 0..nx { for j in 0..nz {
+        let o = p.add(v3(-w * 0.5 + w * (f(i) + 0.5) / f(nx), 0.06, -d * 0.5 + d * (f(j) + 0.5) / f(nz)))
+        match kind {
+            0 => k.dm_sprout(o, r.span(0.8, 1.2), if (i + j) % 3 == 0 { DM_RICE } else { DM_RICE2 })
+            1 => {
+                let h = r.span(0.10, 0.15)
+                k.mark([o, o.add(v3(0.0, h, 0.0))], 1.3, 6)
+                for e in 0..4 { let sd: f32 = if e % 2 == 0 { 1.0 } else { -1.0 }; k.dm_lf(o.add(v3(0.0, h * (0.5 + 0.16 * f(e)), 0.0)), v3(sd, 0.5, r.sway(0.4)), 0.075, 0.045, if seed % 2 == 0 { r.pick([DM_LEAF1, DM_LEAF2]) } else { r.pick([DM_GRASS2, DM_GRASS]) }) }
+            }
+            2 => k.dm_cutting(o, r.span(0.16, 0.22), r.seed())
+            3 => { for e in 0..3 { k.dm_grass(o.add(v3(r.sway(0.02), 0.0, 0.0)), v3(r.sway(0.3), 1.0, 0.1), r.span(0.12, 0.17), 0.025, 0.1, if e == 0 { DM_RICE } else { DM_RICE2 }) } }
+            _ => {}
+        }
+    } }
+    k.use(ENAMEL, DM_CREAMY)
+    k.box(p.x + w * 0.5 - 0.07, p.y + 0.05, p.z + d * 0.5 - 0.04, p.x + w * 0.5 - 0.035, p.y + 0.17, p.z + d * 0.5 - 0.03)
+}
+
+fn Kit.dm_cutting(mut k: Kit, o: V3, h: f32, seed: u32) {
+    let d = dice(seed)
+    let top = o.add(v3(d.sway(0.03), h, d.sway(0.02)))
+    k.use(LEAF_STALK, DM_OLIVE)
+    k.rod(o, top, 0.008, 4)
+    for i in 0..4 {
+        let sd: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        k.dm_lf(o.lerp(top, 0.55 + 0.15 * f(i)), v3(sd, 0.45, d.sway(0.5)), 0.10, 0.055, d.pick([DM_LEAF2, DM_LEAF3, DM_LEAF1]))
+    }
+}
+
+fn Kit.dm_pot(mut k: Kit, p: V3, r: f32, h: f32, dye: u32) {
+    k.use(PAINTED, dye)
+    k.turned(p.x, p.y, p.z, [v2(r * 0.7, 0.0), v2(r * 0.92, h * 0.78), v2(r, h * 0.8), v2(r, h), v2(r * 0.88, h)], 12)
+    k.use(PAINTED, DM_SOIL)
+    k.turned(p.x, p.y + h * 0.94, p.z, [v2(r * 0.9, 0.0), v2(0.0, 0.005)], 10)
+}
+
+fn Kit.dm_pot_stack(mut k: Kit, p: V3, r: f32, n: u64, dye: u32) {
+    k.use(PAINTED, dye)
+    for i in 0..n { k.turned(p.x, p.y + f(i) * r * 0.55, p.z, [v2(r * 0.7, 0.0), v2(r * 0.92, r * 1.2), v2(r, r * 1.22), v2(r, r * 1.55), v2(r * 0.85, r * 1.55), v2(r * 0.7, r * 1.2)], 12) }
+}
+
+fn Kit.dm_sapling(mut k: Kit, p: V3, s: f32, tape: u32, seed: u32) {
+    let d = dice(seed)
+    k.dm_pot(p, 0.075 * s, 0.13 * s, if seed % 3 == 0 { DM_PLUMWOOD } else { DM_CLAY })
+    let o = p.add(v3(0.0, 0.12 * s, 0.0))
+    let u = o.add(v3(0.0, 0.13 * s, 0.0))
+    k.use(OAK, DM_TIMBER2)
+    k.rod(o, u, 0.014 * s, 5)
+    k.use(ENAMEL, tape)
+    k.rod(u.add(v3(0.0, -0.03 * s, 0.0)), u.add(v3(0.0, 0.035 * s, 0.0)), 0.021 * s, 6)
+    let top = u.add(v3(d.sway(0.03) * s, 0.17 * s, 0.0))
+    k.use(LEAF_STALK, DM_GRASS)
+    k.rod(u, top, 0.011 * s, 5)
+    for i in 0..6 {
+        let a = f(i) * 2.4 + d.roll()
+        let at = u.lerp(top, 0.45 + 0.11 * f(i))
+        k.dm_lf(at, v3(cos(a), 0.35 - 0.1 * f(i % 3), sin(a) * 0.5), 0.13 * s, 0.05 * s, if i == 5 { DM_FLUSH } else { d.pick([DM_LEAF1, DM_LEAF2, DM_GRASS]) })
+    }
+}
+
+fn Kit.dm_scions(mut k: Kit, p: V3, s: f32, bucket: u32, seed: u32) {
+    let d = dice(seed)
+    k.use(ENAMEL, bucket)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(0.09 * s, 0.0), v2(0.12 * s, 0.2 * s), v2(0.11 * s, 0.2 * s), v2(0.10 * s, 0.15 * s), v2(0.0, 0.15 * s)], 14)
+    for b in 0..3 {
+        let o = p.add(v3((f(b) - 1.0) * 0.05 * s, 0.15 * s, d.sway(0.03)))
+        let lean = (f(b) - 1.0) * 0.07 * s
+        for i in 0..5 {
+            k.use(OAK, if (i + b) % 2 == 0 { DM_TIMBER2 } else { DM_OLIVE })
+            k.rod(o.add(v3(d.sway(0.02), 0.0, d.sway(0.02))), o.add(v3(lean + d.sway(0.04) * s, d.span(0.28, 0.38) * s, d.sway(0.03))), 0.009 * s, 4)
+        }
+        k.use(ENAMEL, [DM_MAGENTA, DM_GOLD, DM_AQUA][b])
+        let c = o.add(v3(lean * 0.5, 0.16 * s, 0.0))
+        k.rod(c, c.add(v3(lean * 0.1, 0.035 * s, 0.0)), 0.032 * s, 8)
+    }
+}
+
+fn Kit.dm_tapes(mut k: Kit, p: V3) {
+    for i in 0..3 {
+        k.use(ENAMEL, [DM_CREAMY, DM_RICE, DM_MAGENTA][i])
+        let c = p.add(v3(f(i) * 0.075, 0.0, 0.02 * f(i % 2)))
+        k.turned(c.x, c.y, c.z, [v2(0.015, 0.0), v2(0.035, 0.0), v2(0.035, 0.03), v2(0.015, 0.03)], 10)
+    }
+}
+
+fn Kit.dm_bench(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, h: f32, legs: u32) {
+    k.use(OAK, DM_TIMBER)
+    k.box(x0, y + h - 0.045, z0, x1, y + h, z1)
+    k.use(OAK, DM_TIMBER2)
+    k.box(x0 + 0.01, y + h - 0.11, z1 - 0.03, x1 - 0.01, y + h - 0.045, z1 - 0.005)
+    k.use(PAINTED, legs)
+    let n = umax(((x1 - x0) / 1.1).to_u64(), 1)
+    for i in 0..n + 1 { let x = mix(x0 + 0.05, x1 - 0.05, f(i) / f(n)); for z in [z0 + 0.05, z1 - 0.05] { k.box(x - 0.025, y, z - 0.025, x + 0.025, y + h - 0.045, z + 0.025) } }
+    k.use(OAK, DM_TIMBER2)
+    for i in 0..4 { let z = mix(z0 + 0.05, z1 - 0.05, f(i) / 4.0); k.box(x0 + 0.04, y + 0.13, z, x1 - 0.04, y + 0.155, z + (z1 - z0 - 0.1) / 4.0 - 0.025) }
+}
+
+fn Kit.dm_staging(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, rows: u64, lit: bool) -> Vec<f32> {
+    k.use(STEEL, DM_TEAL)
+    for x in [x0, x1] { for q in [z + 0.02, z + deep - 0.02] { k.box(x - 0.018, y0, q - 0.018, x + 0.018, y1, q + 0.018) } }
+    let at: Vec<f32> = []
+    let gap = (y1 - y0 - 0.1) / f(rows)
+    for i in 0..rows + 1 {
+        let y = y0 + 0.1 + gap * f(i)
+        k.use(STEEL, DM_STEEL)
+        k.box(x0, y - 0.03, z, x1, y, z + deep)
+        if i < rows { at.push(y) }
+        if lit && i > 0 { k.use(GROWLIGHT, 0); k.box(x0 + 0.06, y - 0.055, z + deep * 0.55, x1 - 0.06, y - 0.03, z + deep * 0.55 + 0.05) }
+    }
+    at
+}
+
+fn Kit.dm_toolboard(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
+    k.use(PAINTED, DM_TEAL)
+    k.box(x0, y0, z, x1, y1, z + 0.025)
+    k.use(OAK, DM_TIMBER)
+    k.box(x0 - 0.03, y1, z, x1 + 0.03, y1 + 0.04, z + 0.04)
+    k.box(x0 - 0.03, y0 - 0.04, z, x1 + 0.03, y0, z + 0.04)
+    let n = umax(((x1 - x0) / 0.17).to_u64(), 2)
+    let f_ = z + 0.05
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        let y = mix(y0, y1, 0.55) + (if i % 2 == 0 { 0.06 } else { -0.06 })
+        let c = [DM_RED, DM_GOLD, DM_MAGENTA, DM_TIMBER][i % 4]
+        match i % 5 {
+            0 => {
+                k.use(PAINTED, c); k.rod(v3(x, y + 0.16, f_), v3(x, y + 0.04, f_), 0.018, 6)
+                k.use(STEEL, SILVER); k.prism([v2(x, y - 0.16), v2(x + 0.05, y - 0.04), v2(x + 0.04, y + 0.03), v2(x - 0.04, y + 0.03), v2(x - 0.05, y - 0.04)], f_ - 0.005, f_ + 0.005)
+            }
+            1 => {
+                k.use(ENAMEL, DM_RED)
+                for sd in [-1.0f32, 1.0] { k.rod(v3(x + sd * 0.04, y - 0.12, f_), v3(x, y + 0.02, f_), 0.014, 5) }
+                k.use(STEEL, SILVER); k.prism([v2(x - 0.025, y + 0.02), v2(x + 0.025, y + 0.02), v2(x + 0.01, y + 0.13)], f_ - 0.005, f_ + 0.008)
+            }
+            2 => {
+                k.use(WOOL, DM_ROPE_C); k.turned(x, y - 0.08, f_ + 0.02, [v2(0.0, 0.0), v2(0.05, 0.0), v2(0.055, 0.07), v2(0.05, 0.14), v2(0.0, 0.14)], 10)
+                k.mark([v3(x, y + 0.06, f_), v3(x, y + 0.16, f_)], 1.5, 7)
+            }
+            3 => {
+                k.use(PAINTED, c); k.box(x - 0.015, y - 0.12, f_ - 0.01, x + 0.015, y + 0.02, f_ + 0.01)
+                k.use(STEEL, SILVER); k.prism([v2(x - 0.015, y + 0.02), v2(x + 0.015, y + 0.02), v2(x + 0.015, y + 0.12), v2(x - 0.015, y + 0.08)], f_ - 0.004, f_ + 0.004)
+            }
+            _ => {
+                k.use(PAINTED, c); k.rod(v3(x, y + 0.16, f_), v3(x, y + 0.03, f_), 0.018, 6)
+                k.use(STEEL, SILVER)
+                k.rod(v3(x - 0.04, y + 0.02, f_), v3(x + 0.04, y + 0.02, f_), 0.01, 4)
+                for e in 0..3 { let o = x + (f(e) - 1.0) * 0.035; k.rod(v3(o, y + 0.02, f_), v3(o, y - 0.13, f_), 0.007, 4) }
+            }
+        }
+    }
+}
+
+fn Kit.dm_graft_chart(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(OAK, DM_TIMBER2)
+    k.box(x - w * 0.5 - 0.03, y - h * 0.5 - 0.03, z, x + w * 0.5 + 0.03, y + h * 0.5 + 0.03, z + 0.02)
+    k.use(PAINTED, DM_CREAMY)
+    k.box(x - w * 0.5, y - h * 0.5, z + 0.02, x + w * 0.5, y + h * 0.5, z + 0.025)
+    let f_ = z + 0.03
+    for i in 0..3 {
+        let cx = x + (f(i) - 1.0) * w * 0.31
+        let lo = y - h * 0.38
+        let mid = y - h * 0.02
+        let hi = y + h * 0.26
+        let t = w * 0.035
+        let gap: f32 = if i == 0 { h * 0.08 } else { 0.0 }
+        k.use(PAINTED, DM_TIMBER2)
+        k.prism([v2(cx - t, lo), v2(cx + t, lo), v2(cx + t, mid - h * 0.06), v2(cx, mid - h * 0.16), v2(cx - t, mid - h * 0.06)], f_, f_ + 0.004)
+        k.use(PAINTED, DM_GRASS)
+        k.prism([v2(cx, mid - h * 0.15 + gap), v2(cx + t * 0.8, mid - h * 0.05 + gap), v2(cx + t * 0.8, hi), v2(cx - t * 0.8, hi), v2(cx - t * 0.8, mid - h * 0.05 + gap)], f_ + 0.002, f_ + 0.006)
+        for sd in [-1.0f32, 1.0] { k.use(BLADE, DM_LEAF2); k.leaf(v3(cx, hi - 0.02, f_ + 0.01), v3(sd, 0.6, 0.0).norm(), v3(0.0, 0.0, 1.0), h * 0.2, h * 0.1) }
+        if i == 2 { k.use(PAINTED, DM_MAGENTA); k.box(cx - t * 1.3, mid - h * 0.18, f_ + 0.006, cx + t * 1.3, mid + h * 0.02, f_ + 0.01) }
+    }
+}

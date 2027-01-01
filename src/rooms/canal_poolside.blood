@@ -1,0 +1,258 @@
+namespace town
+
+const CN_MEADOW: [u32; 5] = [SUNLEAF, LICHEN, CLOVER, FERN, SPRUCE]
+
+fn cn_keeper() -> Xf { let p = cn_run(-CN_LHALF - 1.25, CN_COPES[0] - 0.04, CN_GATES[1] - 1.0); stand_at(p.x, p.y, p.z, 1.1) }
+fn cn_raker() -> Xf { let p = cn_flight().point(cn_in_basin(1, 0.86, 0.5, CN_FILLS[1] + 0.11)); stand_at(p.x, p.y, p.z, -0.9) }
+fn cn_cottage() -> CnHouse { CnHouse { x: -6.3, z: -8.6, y: cn_ground_y(-6.3, -8.6) - 0.05, turn: -0.15, w: 3.0, deep: 3.0, floors: 1, storey: 2.7, gable: 1, rise: 2.6, dye: CHALK, shutter: FOREST, flower: SAFFRON, roof: CN_TILE, seed: 4 } }
+fn cn_bench() -> Xf { let p = cn_on_ground(-4.6, -6.9); stand_at(p.x, p.y, p.z, 0.3) }
+fn cn_watcher() -> V3 { cn_run(-CN_LHALF - 0.9, CN_COPES[0] - 0.04, 1.3) }
+
+const CN_PONTOON: f32 = 0.26
+fn cn_pontoon() -> Xf { stand_at(3.5, CN_BASIN, -2.35, -0.25) }
+const CN_LANDING: f32 = 0.50
+fn cn_landing() -> Xf { stand_at(-3.75, CN_BASIN, -3.05, 0.4) }
+
+fn Kit.cn_willow(mut k: Kit, o: V3, tall: f32, wide: f32, seed: u32) {
+    let d = dice(seed)
+    let top = o.add(v3(0.2, tall * 0.55, 0.0))
+    k.use(CN_ROOT, 0)
+    k.soft_limb([o.add(v3(0.0, -0.3, 0.0)), o.add(v3(0.05, tall * 0.25, 0.0)), top], [tall * 0.07, tall * 0.05, tall * 0.04], 4, 9)
+    let crown = o.add(v3(0.3, tall * 0.78, 0.0))
+    for i in 0..4 { let a = f(i) / 3.0 * 2.0 - 1.0; k.soft_limb([top, top.lerp(crown, 0.6).add(v3(a * wide * 0.2, 0.1, 0.0)), crown.add(v3(a * wide * 0.35, 0.0, 0.0))], [tall * 0.03, tall * 0.02, 0.02], 3, 6) }
+    k.foliage(crown, v3(wide * 0.5, tall * 0.2, wide * 0.35), [SUNLEAF, LICHEN, LICHEN, CLOVER, FERN], clamp_(wide * 0.1, 0.2, 0.5))
+    let n = (wide * 22.0).to_u64()
+    for i in 0..n {
+        let a = d.span(-0.3, PI + 0.3)
+        let r = d.span(0.75, 1.05)
+        let p = crown.add(v3(cos(a) * wide * 0.5 * r, d.sway(tall * 0.06), sin(a) * wide * 0.35 * r))
+        let l = tall * d.span(0.25, 0.55)
+        let lit = 0.5 - cos(a) * 0.4 + d.sway(0.3)
+        k.use(BLADE, if lit > 0.7 { SUNLEAF } else if lit > 0.45 { LICHEN } else if lit > 0.2 { CLOVER } else { FERN })
+        let _ = k.fresh()
+        let steps = (l / 0.16).to_u64()
+        for j in 0..steps {
+            let v = f(j) / f(steps)
+            let q = p.add(v3(cos(a) * 0.25 * sin(v * 2.0) + 0.05 * sin(v * 7.0 + a), -l * v, 0.05))
+            let s: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+            k.leaf(q, v3(s * 0.4, -1.0, 0.1).norm(), v3(0.0, 0.3, 1.0).norm(), 0.3, 0.11)
+        }
+    }
+}
+
+fn Kit.cn_tulips(mut k: Kit, o: V3, r: f32, n: u64, one: u32, two: u32) {
+    for i in 0..n {
+        let p = o.add(v3(k.dice.sway(r), -0.05, k.dice.sway(r * 0.6)))
+        let h = k.dice.span(0.28, 0.42)
+        let tip = p.add(v3(k.dice.sway(0.05), h, 0.0))
+        k.use(BLADE, if i % 2 == 0 { CLOVER } else { FERN })
+        k.rod(p, tip, 0.01, 4)
+        k.leaf(p, v3(k.dice.sway(0.6), 1.0, 0.2).norm(), v3(0.0, 0.3, 1.0).norm(), h * 0.8, 0.07)
+        k.use(PETAL, if i % 3 == 0 { two } else { one })
+        k.turned(tip.x, tip.y - 0.02, tip.z, [v2(0.0, 0.0), v2(0.045, 0.03), v2(0.05, 0.08), v2(0.035, 0.12)], 7)
+    }
+}
+
+fn Kit.cn_poolside(mut k: Kit) {
+    let d = dice(1212)
+    let hw = CN_LHALF
+
+    let b = k.put(cn_keeper())
+    k.cn_pedestal()
+    k.at = b
+
+    let c = cn_cottage()
+    k.cn_house(c)
+    let m = c.place()
+    b = k.put(m)
+    k.cn_tulips(v3(-1.0, 0.05, 0.6), 0.45, 12, VERMILION, SAFFRON)
+    k.cn_tulips(v3(1.0, 0.05, 0.6), 0.45, 12, SAFFRON, WHITE)
+    k.use(CN_PAINT, WHITE)
+    for i in 0..16 { let x = -1.9 + 0.25 * f(i); if abs(x) < 0.5 { continue }; k.box(x - 0.04, -0.2, 1.15, x + 0.04, 0.6, 1.19) }
+    for s in [-1.0f32, 1.0] { k.box(min(s * 0.55, s * 1.9), 0.35, 1.12, max(s * 0.55, s * 1.9), 0.42, 1.16) }
+    k.at = b
+    k.hen(-5.9, cn_ground_y(-5.9, -6.6), -6.6, 0.8, RUST)
+    k.hen(-6.6, cn_ground_y(-6.6, -6.5), -6.5, -1.0, WHITE)
+
+    b = k.put(cn_bench())
+    k.park_bench(1.3)
+    k.at = b
+
+    k.cn_willow(cn_on_ground(-9.6, -8.0), 5.0, 3.6, 5)
+    k.broadleaf(-3.0, cn_ground_y(-3.0, -11.5), -11.5, 5.2, 3.6, CN_MEADOW, 0, 31)
+    k.broadleaf(-9.5, cn_ground_y(-9.5, -13.0), -13.0, 6.0, 4.0, COOL_GREENS, 0, 32)
+    k.broadleaf(-6.0, cn_ground_y(-6.0, -14.5), -14.5, 6.0, 4.5, CN_MEADOW, 0, 33)
+    k.broadleaf(9.2, cn_ground_y(9.2, -8.5), -8.5, 4.4, 3.0, CN_MEADOW, 0, 34)
+    k.cn_willow(cn_on_ground(7.9, -5.4), 3.8, 2.8, 6)
+
+    for i in 0..3 {
+        let w = cn_run([-4.3f32, -5.6, -4.6][i], 0.0, [5.2f32, 6.4, 8.0][i])
+        k.sheep(w.x, cn_ground_y(w.x, w.z), w.z, [0.9f32, -1.1, 0.4][i], 1.15, i > 0)
+    }
+
+    k.cn_bywash()
+
+    let ta = cn_on_ground(-3.75, -7.6)
+    let tb = cn_on_ground(-2.75, -8.6)
+    k.use(CN_WOOD, NUT)
+    for p in [ta, tb] { k.rod(p.add(v3(0.0, -0.2, 0.0)), p.add(v3(0.0, 1.75, 0.0)), 0.045, 6) }
+    k.cn_towel_line(ta.add(v3(0.0, 1.65, 0.0)), tb.add(v3(0.0, 1.65, 0.0)), 3)
+
+    b = k.put(cn_landing())
+    k.cn_shore_steps()
+    k.at = b
+    k.cn_umirror(cn_landing().point(v3(-1.2, 0.0, 1.35)), cn_landing().point(v3(1.2, 0.0, 1.35)), 0.5, 3, 24)
+
+    b = k.put(cn_pontoon())
+    k.cn_float_deck()
+    k.at = b
+    k.cn_umirror(cn_pontoon().point(v3(-1.3, 0.0, 0.8)), cn_pontoon().point(v3(1.3, 0.0, 0.8)), 0.4, 3, 30)
+    k.cn_umirror(cn_pontoon().point(v3(-1.3, 0.0, 0.8)), cn_pontoon().point(v3(1.3, 0.0, 0.8)), 0.2, 6, 20)
+
+    let c = cn_run(-CN_LHALF - 0.95, CN_COPES[0] - 0.04, 2.7)
+    k.cn_sheaf(c, CN_LTURN + 1.4, 1.1)
+    k.cn_sheaf(c.add(v3(0.05, 0.17, -0.05)), CN_LTURN + 1.2, 1.0)
+
+    b = k.put(shift(0.0, CN_BASIN, 0.0))
+    k.cn_reeds(-4.9, -0.8, 0.25, 0.5, 1.3, 32, 41)
+    k.cn_reeds(4.95, -1.0, 0.3, 0.7, 1.5, 36, 43)
+    k.cn_reeds(5.15, -4.0, 0.3, 0.6, 1.4, 28, 44)
+    k.at = b
+
+    for q in [(-2.9f32, -6.6f32), (-7.6, -6.8), (-3.0, -8.0), (7.0, -6.6), (-5.3, -0.8), (5.4, -0.9)] {
+        k.cn_tulips(cn_on_ground(q.0, q.1), 0.4, 10, if q.0 > 0.0 || q.1 < -7.0 { SAFFRON } else { VERMILION }, WHITE)
+    }
+    for q in [(-8.6f32, -6.6f32), (-3.6, -9.6), (8.6, -7.5), (-1.6, -10.0), (6.8, -10.5)] { let p = cn_on_ground(q.0, q.1); k.shrub(p.x, p.y - 0.1, p.z, 0.6, CN_MEADOW, if q.0 < 0.0 { WHITE } else { SAFFRON }) }
+    for i in 0..160 {
+        let x = d.span(-10.0, 10.0)
+        let z = -d.span(0.3, 13.0)
+        let h = cn_ground(x, z)
+        let q = cn_run_of(x, z)
+        if h < 0.15 || abs(cn_useen(v3(x, CN_BASIN + h, z)).x) > 6.3 { continue }
+        if q.x > -hw - 0.8 && q.x < cn_swell(q.y) + 0.8 && q.y > -1.0 { continue }
+        if abs(z - CN_TOW_Z) < 0.95 && x < -3.2 { continue }
+        k.tuft(x, CN_BASIN + h, z, d.span(0.18, 0.35), 6)
+        if i % 3 == 0 { k.bloom(v3(x, CN_BASIN + h + 0.3, z), v3(0.0, 0.7, 0.7).norm(), 0.12, if i % 2 == 0 { SAFFRON } else { WHITE }, OCHRE, 6) }
+    }
+    for i in 0..26 {
+        let x = if i % 2 == 0 { d.span(-5.6, -4.2) } else { d.span(4.6, 5.8) }
+        let z = -d.span(0.2, 3.5)
+        let h = cn_ground(x, z)
+        if abs(h) > 0.3 { continue }
+        let r = d.span(0.1, 0.22)
+        k.use(ROCK, d.pick([CONCRETE, CHALK, SANDSTONE]))
+        k.ball(v3(x, CN_BASIN + h, z), v3(r * 1.3, r * 0.8, r), 10)
+    }
+}
+
+const CN_SPINDLE: V3 = V3 { x: -0.04, y: 0.66, z: 0.36 }
+fn Kit.cn_pedestal(mut k: Kit) {
+    let c = CN_SPINDLE
+    k.use(STEEL, FOREST)
+    k.taper(c.x, -0.1, c.z + 0.14, 0.26, 0.26, c.y, 0.16, 0.16)
+    k.block(c.x, c.y - 0.12, c.z + 0.14, 0.24, 0.24, 0.2)
+    k.use(STEEL, CHARCOAL)
+    k.box(c.x + 0.13, -0.1, c.z + 0.1, c.x + 0.17, c.y + 0.4, c.z + 0.16)
+    for i in 0..10 { k.box(c.x + 0.17, 0.1 * f(i), c.z + 0.1, c.x + 0.2, 0.1 * f(i) + 0.04, c.z + 0.16) }
+    k.use(CN_PAINT, SAFFRON)
+    k.block(c.x, c.y + 0.12, c.z + 0.14, 0.27, 0.04, 0.23)
+}
+
+fn Kit.cn_bywash(mut k: Kit) {
+    let x = CN_BYWASH
+    let w: f32 = 0.4
+    let b = k.put(cn_flight())
+    let s0: f32 = 10.6
+    let y0 = CN_SUMMIT - 0.1
+    k.use(CN_WET, 0)
+    k.box(CN_LHALF + CN_WALL, y0 - 1.5, -s0 - w, x + w, y0, -s0 + w)
+    k.use(CN_WATER + 5, 0)
+    k.box(CN_LHALF + CN_WALL, y0, -s0 - w + 0.08, x + w - 0.08, y0 + 0.04, -s0 + w - 0.08)
+    k.use(CN_TRIM, 0)
+    k.box(CN_LHALF + CN_WALL, y0 - 0.1, -s0 - w - 0.1, x + w + 0.1, y0 + 0.16, -s0 - w + 0.06)
+    let n: u64 = 6
+    let run: f32 = 0.75
+    let prev = y0
+    for i in 0..n {
+        let sa = s0 - w - run * f(i)
+        let y = mix(y0, 0.9, f(i + 1) / f(n))
+        k.use(CN_WET, 0)
+        k.box(x - w, -0.8, -sa, x + w, y, -sa + run)
+        k.use(CN_TRIM, 0)
+        for o in [-w, w] { k.box(x + o - 0.08, y - 0.1, -sa, x + o + 0.08, y + 0.16, -sa + run) }
+        k.use(CN_WATER + 4, 0)
+        k.box(x - w + 0.08, y, -sa, x + w - 0.08, y + 0.04, -sa + run)
+        k.use(CN_POOL, 0)
+        k.sheet(4, 6, { u, v => v3(x + (u - 0.5) * (w * 2.0 - 0.16), mix(prev + 0.04, y + 0.04, v * v), -sa + 0.3 * v) })
+        k.use(CN_FOAMY, 0)
+        for j in 0..3 { let o = (f(j) - 1.0) * 0.2; k.sheet(1, 6, { u, v => v3(x + o + (u - 0.5) * 0.07, mix(prev + 0.05, y + 0.05, v * v) + 0.01, -sa + 0.3 * v + 0.01) }) }
+        k.strand([v3(x + 0.1 * f(i % 3) - 0.1, prev + 0.08, -sa), v3(x, mix(prev, y, 0.4), -sa + 0.22), v3(x - 0.1, y + 0.1, -sa + 0.4)], 3.0, 1)
+        k.use(CN_FOAMY, 0)
+        k.ball(v3(x, y + 0.05, -sa + 0.34), v3(w * 0.6, 0.04, 0.08), 8)
+        prev = y
+    }
+    let se = s0 - w - run * f(n)
+    k.at = b
+    let lip = cn_run(x, prev, se)
+    let c = v3(lip.x + 0.55, CN_BASIN + 0.62, lip.z + 0.75)
+    let end = v3(c.x - 0.75, c.y - 0.17, c.z)
+    let way = end.sub(lip).per(v3(1.0, 0.0, 1.0)).norm()
+    let across = v3(-way.z, 0.0, way.x)
+    k.use(CN_GUSH, 0)
+    k.sheet(1, 4, { u, v => lip.lerp(end, v).go(across, (u - 0.5) * 0.5) })
+    k.use(CN_WOOD, WALNUT)
+    for o in [-0.28f32, 0.28] { k.strut(lip.go(across, o), end.go(across, o), 0.16, 0.08) }
+    for o in [-0.28f32, 0.28] { let p = end.go(across, o); k.rod(v3(p.x, CN_BASIN - 0.4, p.z), p, 0.05, 6) }
+    k.sheet(4, 6, { u, v => v3(c.x - 0.75 + 0.5 * v, mix(c.y - 0.15, CN_BASIN, v * v), c.z + (u - 0.5) * 0.46) })
+    k.strand([v3(c.x - 0.75, c.y - 0.12, c.z + 0.1), v3(c.x - 0.45, c.y - 0.3, c.z + 0.15), v3(c.x - 0.2, CN_BASIN + 0.05, c.z + 0.25)], 3.0, 1)
+    k.foam(c.x, CN_BASIN, c.z + 0.1, 0.7, 0.35, 12)
+    k.water_wheel(c, 0.75, 0.4)
+    k.use(CN_WOOD, WALNUT)
+    for o in [-0.4f32, 0.4] { for e in [-0.5f32, 0.5] { k.strut(v3(c.x + e, CN_BASIN - 0.4, c.z + o), v3(c.x, c.y, c.z + o), 0.1, 0.1) } }
+}
+
+fn Kit.cn_towel_line(mut k: Kit, a: V3, b: V3, n: u64) {
+    k.mark([slung(a, b, 0.08, f(i) / 10.0) for i in 0..11], 1.6, 7)
+    for i in 0..n {
+        let u0 = (f(i) + 0.12) / f(n)
+        let u1 = (f(i) + 0.88) / f(n)
+        let c = [VERMILION, SAFFRON, CERULEAN, MALACHITE][i % 4]
+        let long = 0.6 + 0.12 * f(i % 2)
+        k.cloth(6, 10, 1.0, 0, { _, v => (FABRIC, if (v * 5.0).to_u64() % 2 == 0 { c } else { WHITE }) }, { u, v => slung(a, b, 0.08, mix(u0, u1, u)).add(v3(0.03 * v, -long * v, 0.03 * sin(u * 12.0 + f(i)) * (0.3 + v))) })
+    }
+}
+
+fn Kit.cn_shore_steps(mut k: Kit) {
+    k.cn_stage(-1.25, 1.25, -1.1, 0.3, CN_LANDING, LAPIS)
+    k.cn_treads(-1.25, 1.25, CN_LANDING, 0.33, 2, 0.2, 0.5)
+    k.use(STEEL, SILVER)
+    k.tube([v3(1.15, CN_LANDING, 0.2), v3(1.15, CN_LANDING + 0.6, 0.2), v3(1.15, 0.7, 1.2), v3(1.15, 0.0, 1.2)], [0.022], 6)
+    k.cn_towel(-0.45, CN_LANDING, -0.4, PI * 0.5 + 0.1, SAFFRON, WHITE)
+    k.cn_kitbag(v3(0.75, CN_LANDING, -0.6), VERMILION)
+}
+
+fn Kit.cn_float_deck(mut k: Kit) {
+    let a: f32 = 1.25
+    let c: f32 = 0.85
+    let y = CN_PONTOON
+    for i in 0..4 {
+        let x = mix(-a + 0.25, a - 0.25, f(i) / 3.0)
+        k.use(CN_PAINT, if i % 2 == 0 { LAPIS } else { WHITE })
+        k.tube([v3(x, 0.04, -c + 0.02), v3(x, 0.04, -c + 0.08), v3(x, 0.04, c - 0.08), v3(x, 0.04, c - 0.02)], [0.08, 0.17, 0.17, 0.08], 12)
+    }
+    k.use(CN_WOOD, WALNUT)
+    k.box(-a, y - 0.13, -c, a, y - 0.05, c)
+    k.cn_planks(-a - 0.04, a + 0.04, -c - 0.04, c + 0.04, y)
+    k.use(CN_PAINT, WHITE)
+    k.box(-a - 0.06, y - 0.1, c + 0.04, a + 0.06, y - 0.01, c + 0.07)
+    k.box(-a - 0.07, y - 0.1, -c - 0.04, -a - 0.04, y - 0.01, c + 0.07)
+    k.faint_mark([v3(-a, 0.03, c + 0.12), v3(a, 0.03, c + 0.12)], 2.4, 1, 0.9)
+    k.cn_ladder(-0.95, y, c + 0.07)
+    k.cn_towel(-0.45, y, -0.4, PI * 0.5, VERMILION, WHITE)
+    k.cn_towel(0.82, y, -0.2, -0.25, MALACHITE, WHITE)
+    k.use(CN_WOOD, WALNUT)
+    for s in [-1.0f32, 1.0] { k.rod(v3(s * (a - 0.08), y, -c + 0.08), v3(s * (a - 0.08), y + 0.3, -c + 0.08), 0.06, 8) }
+    k.cn_rail(v3(-a + 0.08, y, -c + 0.06), v3(0.2, y, -c + 0.06), 0.55, WHITE)
+    k.cn_drape(-0.85, y + 0.55, -c + 0.06, 0.4, 0.38, SAFFRON, WHITE)
+    k.toy_ball(0.3, y, 0.55, 0.12, VERMILION, WHITE)
+}

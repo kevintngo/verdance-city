@@ -1,0 +1,155 @@
+namespace town
+
+struct SwRun { path: Vec<V3>, side: Vec<V3> }
+
+fn SwRun.at(r: SwRun, u: f32, o: f32, h: f32) -> V3 {
+    let n = r.path.len() - 1
+    let g = sat(u) * f(n)
+    let i = umin(g.to_u64(), n - 1)
+    let t = g - f(i)
+    r.path[i].lerp(r.path[i + 1], t).go(r.side[i].lerp(r.side[i + 1], t), o).add(v3(0.0, h, 0.0))
+}
+
+fn Kit.sw_strip(mut k: Kit, r: SwRun, a: V2, b: V2) {
+    k.sheet(r.path.len() - 1, 1, { u, v => r.at(u, mix(a.x, b.x, v), mix(a.y, b.y, v)) })
+}
+
+fn Kit.sw_launder(mut k: Kit, path: Vec<V3>, w: f32) {
+    let n = path.len()
+    let side: Vec<V3> = []
+    for i in 0..n {
+        let d = path[umin(i + 1, n - 1)].sub(path[if i == 0 { 0 } else { i - 1 }])
+        side.push(v3(d.x, 0.0, d.z).norm().cross(v3(0.0, 1.0, 0.0)))
+    }
+    let r = SwRun { path: path.clone(), side }
+    let hw = w * 0.5
+    k.use(SW_PATINA, 0)
+    for s in [-1.0f32, 1.0] {
+        let o = s * hw
+        let q = s * (hw - 0.05)
+        k.sw_strip(r, v2(o, -0.13), v2(o, 0.13))
+        k.sw_strip(r, v2(q, 0.0), v2(q, 0.13))
+        k.sw_strip(r, v2(o, 0.13), v2(q, 0.13))
+        k.faint_mark([r.at(f(i) / 20.0, o + s * 0.006, 0.0) for i in 0..21], 1.4, 7, 0.7)
+        k.flat([r.at(1.0, o, -0.13), r.at(1.0, q, -0.13), r.at(1.0, q, 0.13), r.at(1.0, o, 0.13)])
+    }
+    k.sw_strip(r, v2(-hw, -0.13), v2(hw, -0.13))
+    k.sw_strip(r, v2(-hw, -0.06), v2(hw, -0.06))
+    k.use(SW_FALL, 0)
+    k.sw_strip(r, v2(-hw + 0.04, 0.08), v2(hw - 0.04, 0.08))
+    k.use(SW_IRONWORK, 0)
+    for i in 0..5 {
+        let u = 0.15 + 0.2 * f(i)
+        for s in [-1.0f32, 1.0] { k.strut(r.at(u, s * (hw + 0.01), -0.15), r.at(u, s * (hw + 0.01), 0.14), 0.04, 0.03) }
+    }
+    for o in [-0.12f32, 0.0, 0.11] { k.touch([r.at(0.1 + 0.045 * f(i), o + 0.02 * sin(f(i) + o * 20.0), 0.09) for i in 0..21], 2.5, 1, 3, 0.85) }
+}
+
+const SW_FLUME_Y: f32 = 3.20
+const SW_TERRACE: f32 = 3.16
+const SW_KEEPER: V3 = V3 { x: 0.55, y: SW_TERRACE, z: -2.45 }
+const SW_KEEPER_TURN: f32 = -1.2
+
+fn Kit.sw_mill(mut k: Kit) {
+    let c = SW_WHEEL
+    let r = SW_WHEEL_R
+    k.water_wheel(c, r, 0.66)
+    let wz = c.z - 0.60
+    let b = sw_basin(2)
+    let back = b.z + SW_BACK - 0.6
+    let rear = sw_basin(1).z + SW_BACK
+
+    let arch_r = r + 0.14
+    let outline: Vec<V2> = [v2(-0.75, -0.1), v2(c.x - arch_r, -0.1)]
+    for i in 0..21 { let a = PI - f(i) / 20.0 * PI; outline.push(v2(c.x + cos(a) * arch_r, c.y + sin(a) * arch_r)) }
+    for q in [v2(c.x + arch_r, -0.1), v2(2.7, -0.1), v2(2.7, 3.12), v2(-0.75, 3.12)] { outline.push(q) }
+    k.use(SW_STONE, 0)
+    k.prism(outline, rear, wz)
+    k.use(SW_PIT, 0)
+    k.box(c.x - arch_r - 0.1, -0.1, wz - 0.5, c.x + arch_r + 0.1, 3.1, wz - 0.30)
+    k.sw_arch_ring(c.x, c.y, arch_r, arch_r, 0.16, wz, 0.05, 19, 0, CELADON)
+    k.use(SW_TRIM, 0)
+    k.box(-0.78, 3.10, rear, 2.7, 3.16, wz + 0.05)
+
+    let ry = b.y - 0.08
+    let hx: f32 = -0.45
+    k.use(SW_STONE, 0)
+    k.box(hx - 0.45, 3.1, back, hx - 0.28, ry + 0.12, wz + 0.05)
+    k.box(hx + 0.28, 3.1, back, hx + 0.45, ry + 0.12, wz + 0.05)
+    k.box(hx - 0.45, 3.1, wz - 0.1, hx + 0.45, ry - 0.1, wz + 0.05)
+    k.use(SW_STILL, 0)
+    k.box(hx - 0.28, 3.1, back, hx + 0.28, ry, wz)
+    k.use(SW_IRONWORK, 0)
+    for s in [-0.36f32, 0.36] { k.block(hx + s, ry + 0.1, -2.45, 0.10, 0.62, 0.10) }
+    k.box(hx - 0.46, ry + 0.70, -2.51, hx + 0.46, ry + 0.80, -2.39)
+    k.use(SW_PATINA, 0)
+    k.box(hx - 0.3, ry + 0.12, -2.48, hx + 0.3, ry + 0.42, -2.42)
+    k.use(SW_IRONWORK, 0)
+    k.rod(v3(hx, ry + 0.4, -2.45), v3(hx, ry + 0.95, -2.45), 0.02, 6)
+    let o = stand_at(SW_KEEPER.x, SW_TERRACE, SW_KEEPER.z, SW_KEEPER_TURN).point(v3(0.0, 0.0, SW_REACH))
+    k.taper(o.x, SW_TERRACE, o.z, 0.22, 0.22, SW_HANDWHEEL - 0.12, 0.09, 0.09)
+    k.rod(v3(o.x, SW_TERRACE + SW_HANDWHEEL - 0.14, o.z), v3(o.x, SW_TERRACE + SW_HANDWHEEL, o.z), 0.018, 6)
+    k.rod(v3(o.x, SW_TERRACE + 0.08, o.z), v3(hx + 0.4, SW_TERRACE + 0.08, o.z), 0.025, 6)
+
+    let end = v3(c.x + 0.25, SW_FLUME_Y, c.z)
+    let path = curve([v3(hx, ry - 0.08, wz - 0.25), v3(hx + 0.02, ry - 0.09, wz + 0.15), v3(hx + 0.30, SW_FLUME_Y + 0.08, c.z - 0.08), v3(hx + 0.8, SW_FLUME_Y + 0.05, c.z), end], 5)
+    k.sw_launder(path, 0.52)
+    let px: f32 = -0.36
+    let top = SW_FLUME_Y - 0.02
+    k.use(SW_IRONWORK, 0)
+    for s in [-0.30f32, 0.22] { k.block(px, 0.0, c.z + s, 0.11, top, 0.11) }
+    k.box(px - 0.07, top - 0.12, c.z - 0.42, px + 0.07, top, c.z + 0.34)
+    for y in [1.2f32, 2.2] { k.box(px - 0.04, y, c.z - 0.32, px + 0.04, y + 0.08, c.z + 0.24) }
+    k.strut(v3(px, top - 0.55, c.z - 0.2), v3(px + 0.6, top - 0.06, c.z - 0.2), 0.08, 0.08)
+    k.use(SW_IRONWORK, 0)
+    k.block(end.x - 0.1, SW_TERRACE, wz - 0.15, 0.09, 0.55, 0.09)
+    k.use(SW_IRONWORK, 0)
+    k.rod(v3(end.x - 0.2, end.y + 0.12, c.z - 0.27), v3(end.x - 0.1, SW_TERRACE + 0.5, wz - 0.15), 0.015, 5)
+
+    k.use(SW_COBBLE, 0)
+    k.box(-0.7, SW_TERRACE - 0.01, rear, 2.7, SW_TERRACE + 0.005, wz - 0.12)
+    k.railing(v3(1.45, SW_TERRACE, wz), v3(2.4, SW_TERRACE, wz), 0.62, 1, PEACOCK)
+    k.spill(1.7, 2.35, 3.14, wz + 0.1, 0.8, 1.4, 0)
+    k.planter(0.95, 1.85, SW_TERRACE, rear + 0.45, 0.4, 0.3, SW_BRICK, 0, IVORY)
+    k.barrel(2.2, SW_TERRACE, -3.6, 0.7)
+    k.barrel(1.75, SW_TERRACE, -3.75, 0.6)
+    k.sw_bucket(0.95, SW_TERRACE, -2.1, 1.0, 0)
+    for i in 0..4 {
+        k.use(if i % 2 == 0 { COPPER } else { SW_PATINA }, 0)
+        let e = k.put(shift(1.15, SW_TERRACE + 0.05 * f(i), -3.45).then(turn_y(0.2 + 0.15 * f(i % 2))))
+        k.box(-0.35, 0.0, -0.14, 0.35, 0.045, 0.14)
+        k.at = e
+    }
+    k.sw_moss(0.1, 1.2, SW_TERRACE, wz - 0.02, 5)
+    k.ivy(-0.78, -0.36, 0.5, 2.6, wz + 0.03, 1.1)
+    k.sw_pipe([v3(-0.62, 0.3, wz + 0.12), v3(-0.62, 2.2, wz + 0.12), v3(-0.62, 2.2, wz - 0.1)], 0.06, COPPER, 0)
+    k.sw_valve(v3(-0.62, 1.3, wz + 0.3), 0.12, 0.18, PEACOCK)
+
+    k.use(SW_IRONWORK, 0)
+    k.rod(c.add(v3(0.0, 0.0, -1.0)), c.add(v3(0.0, 0.0, 0.50)), 0.08, 10)
+    k.sw_boss(c.add(v3(0.0, 0.0, 0.44)), [v2(0.22, 0.0), v2(0.22, 0.05), v2(0.13, 0.10), v2(0.0, 0.11)], 18)
+    k.use(SW_BRASS, 0)
+    for i in 0..6 { let t = f(i) / 6.0 * TAU; k.ball(c.add(v3(cos(t) * 0.175, sin(t) * 0.175, 0.50)), v3(0.022, 0.022, 0.02), 6) }
+    k.ball(c.add(v3(0.0, 0.0, 0.56)), v3(0.08, 0.08, 0.05), 10)
+    k.use(SW_IRONWORK, 0)
+    k.sw_boss(v3(c.x, c.y, wz - 0.30), [v2(0.3, 0.0), v2(0.3, 0.08), v2(0.15, 0.16), v2(0.0, 0.16)], 16)
+
+    let top = end.add(v3(-0.02, 0.08, 0.0))
+    k.sw_fall(SwFall { x: top.x, y1: top.y, y0: c.y + r * 0.76, z: c.z + 0.14, w: 0.28, w1: 0.44, out: 0.04, drift: 0.45, seed: 21 }, 0.0)
+    k.sw_froth(v3(c.x + 0.68, c.y + r * 0.78, c.z + 0.15), 0.22, 0.28, 0.09, 10)
+    k.splash(v3(c.x + 0.72, c.y + r * 0.85, c.z + 0.5), 0.7)
+    for i in 0..6 {
+        let rr = r * (0.80 + 0.055 * f(i))
+        let zz = c.z - 0.30 + 0.14 * f(i)
+        k.use([SW_FALL, SW_LIT, SW_FALL, SW_WHITE, SW_FALL, SW_LIT][i], 0)
+        let a0 = 0.95 - 0.12 * f(i)
+        let a1 = -1.1 + 0.35 * f(i % 3)
+        k.sheet(1, 16, { u, v => let t = mix(a0, a1, v); let q = rr + (u - 0.5) * (0.03 + 0.09 * sin(PI * v)) * (0.7 + 0.5 * noise2(v * 6.0, f(i), 3)); v3(c.x + cos(t) * q, c.y + sin(t) * q, zz) })
+        k.strand([v3(c.x + cos(mix(a0, a1, f(j) / 8.0)) * rr, c.y + sin(mix(a0, a1, f(j) / 8.0)) * rr, c.z + 0.48) for j in 0..9], 3.0, 1)
+    }
+    k.sw_fall(SwFall { x: c.x + r * 0.97, y1: c.y - 0.1, y0: SW_POND, z: c.z - 0.40, w: 0.22, w1: 0.4, out: 0.05, drift: -0.05, seed: 22 }, 0.0)
+    k.sw_fall(SwFall { x: c.x + r * 0.72, y1: c.y - r * 0.66, y0: SW_POND, z: c.z + 0.42, w: 0.26, w1: 0.42, out: 0.04, drift: -0.12, seed: 23 }, 0.0)
+    k.sw_froth(v3(c.x + 0.55, SW_POND, c.z + 0.25), 0.85, 0.45, 0.13, 26)
+    k.splash(v3(c.x + 0.8, SW_POND + 0.1, c.z + 0.65), 1.0)
+    k.splash(v3(c.x + 0.1, SW_POND + 0.1, c.z + 0.6), 0.7)
+}

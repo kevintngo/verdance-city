@@ -1,0 +1,145 @@
+namespace town
+
+fn dm_unwash(v: f32, paper: f32, gain: f32, shade: f32) -> f32 {
+    let d = -std.f32.ln(clamp_(from_screen(v) / paper, 0.004, 1.0))
+    clamp_(std.f32.exp(-max(d - shade, 0.0) / gain), 0.02, 1.0)
+}
+fn dm_seen(c: u32) -> V3 { dm_seen3(hex(c)) }
+fn dm_seen3(h: V3) -> V3 { v3(dm_unwash(h.x, 0.868, 1.16, 0.0), dm_unwash(h.y, 0.792, 1.16, 0.0), dm_unwash(h.z, 0.655, 1.16, 0.0)) }
+fn dm_sun(c: u32) -> V3 { let h = hex(c); v3(dm_unwash(h.x, 0.868, 0.89, 0.0), dm_unwash(h.y, 0.792, 0.89, 0.0), dm_unwash(h.z, 0.655, 0.89, 0.0)) }
+fn dm_mid(c: u32) -> V3 { let h = hex(c); v3(dm_unwash(h.x, 0.868, 1.24, 0.41), dm_unwash(h.y, 0.792, 1.24, 0.38), dm_unwash(h.z, 0.655, 1.24, 0.27)) }
+
+const DM_LIME: u32 = 200
+const DM_LEAF1: u32 = 201
+const DM_LEAF2: u32 = 202
+const DM_LEAF3: u32 = 203
+const DM_LEAF4: u32 = 204
+const DM_LEAF5: u32 = 205
+const DM_MAGENTA: u32 = 206
+const DM_VIOLET: u32 = 209
+const DM_GRAPE: u32 = 210
+const DM_LILAC: u32 = 211
+const DM_TEAL: u32 = 213
+const DM_GOLD: u32 = 214
+const DM_IVORY: u32 = 215
+const DM_SALMON: u32 = 216
+const DM_WOOD: u32 = 217
+const DM_WOOD2: u32 = 218
+const DM_JADE: u32 = 219
+const DM_INDIGO: u32 = 220
+const DM_AQUA: u32 = 221
+const DM_RED: u32 = 223
+const DM_PLUMWOOD: u32 = 224
+const DM_GRASS: u32 = 226
+const DM_GRASS2: u32 = 227
+const DM_HUSK: u32 = 228
+const DM_LIME0: u32 = 230
+
+const DM_GREENS: [u32; 5] = [DM_LEAF1, DM_LEAF2, DM_LEAF3, DM_LEAF4, DM_LEAF5]
+const DM_SHADE: [u32; 5] = [DM_LEAF2, DM_LEAF3, DM_LEAF4, DM_LEAF5, DM_LEAF5]
+
+const DM_MANGO: u32 = 240
+const DM_MANGO2: u32 = 241
+const DM_MANGO3: u32 = 242
+const DM_UNRIPE: u32 = 243
+const DM_GUAVA: u32 = 244
+const DM_GUAVA2: u32 = 245
+const DM_CHERRY: u32 = 246
+const DM_CHERRY2: u32 = 247
+const DM_BANANA: u32 = 248
+const DM_BANANA2: u32 = 249
+const DM_PAPAYA: u32 = 250
+const DM_RICE: u32 = 251
+const DM_RICE2: u32 = 252
+const DM_RICE3: u32 = 253
+const DM_GRAIN: u32 = 254
+const DM_GRAIN2: u32 = 255
+const DM_TARO: u32 = 256
+const DM_TARO2: u32 = 257
+const DM_TARO3: u32 = 258
+const DM_TIMBER: u32 = 259
+const DM_TIMBER2: u32 = 260
+const DM_TIMBER3: u32 = 261
+const DM_CLAY: u32 = 262
+const DM_CLAY2: u32 = 263
+const DM_BEAN: u32 = 264
+const DM_VANILLA: u32 = 265
+const DM_FLUSH: u32 = 266
+const DM_CANE: u32 = 267
+const DM_SOIL: u32 = 268
+const DM_HEART: u32 = 270
+const DM_OLIVE: u32 = 271
+const DM_STEEL: u32 = 272
+const DM_CREAMY: u32 = 273
+const DM_SACK: u32 = 274
+const DM_PV: u32 = 275
+const DM_PV2: u32 = 276
+const DM_PV3: u32 = 277
+const DM_ROPE_C: u32 = 278
+
+const DM_MANGOES: [u32; 5] = [DM_LIME, DM_LEAF1, DM_LEAF2, DM_LEAF3, DM_LEAF4]
+const DM_GUAVAS: [u32; 5] = [DM_LEAF1, DM_GRASS, DM_LEAF2, DM_LEAF3, DM_LEAF3]
+const DM_COFFEES: [u32; 5] = [DM_LEAF2, DM_LEAF3, DM_LEAF4, DM_LEAF4, DM_LEAF5]
+
+const DM_STEPS_N: u64 = 16
+const DM_R_CAVE: u32 = 300
+const DM_R_DRIP: u32 = 316
+const DM_R_WATER: u32 = 332
+const DM_R_DEEP: u32 = 348
+const DM_R_FERN: u32 = 364
+const DM_R_ROOT: u32 = 380
+const DM_R_HEWN: u32 = 396
+const DM_R_BED: u32 = 412
+const DM_R_WEED: u32 = 428
+const DM_R_POND: u32 = 444
+const DM_R_OAK: u32 = 460
+const DM_R_PADDY: u32 = 476
+const DM_R_EARTH: u32 = 492
+
+fn dm_ramp_at(stops: [u32], t: f32) -> V3 {
+    let s = sat(t) * f(stops.len() - 1)
+    let i = umin(s.to_u64(), stops.len() - 2)
+    hex(stops[i]).lerp(hex(stops[i + 1]), s - f(i))
+}
+fn dm_add_ramp(mut paints: Vec<V3>, stops: [u32]) {
+    for i in 0..DM_STEPS_N { paints.push(dm_seen3(dm_ramp_at(stops, f(i) / f(DM_STEPS_N - 1)))) }
+}
+fn dm_tone(r: u32, t: f32) -> u32 { r + (sat(t) * f(DM_STEPS_N - 1) + 0.5).to_u32() }
+
+fn dm_paints(mut paints: Vec<V3>) {
+    while paints.len() < 200 { paints.push(v3(1.0, 1.0, 1.0)) }
+    for c in [
+        0xa8c42au32, 0x6fae3c, 0x2f9a52, 0x17805a, 0x0f6250, 0x0c4640,
+        0xc8207e, 0xd65aa8, 0xeaa0c8, 0x7a3cc0, 0x4e2a8a, 0xa888d8,
+        0x7a1840, 0x0e7a80, 0xe0a020, 0xf0e8d0, 0xe0506a, 0x6a3a48, 0x8a5a50, 0x3aa88a, 0x3a3a9a, 0x40c0b0, 0xc4b050, 0xc0403c, 0x4a2a40, 0x2c4cb0, 0x3c9a48, 0x7cc04a, 0xb89448] {
+        paints.push(dm_mid(c))
+    }
+    while paints.len() < 230 { paints.push(v3(1.0, 1.0, 1.0)) }
+    for c in [0xe4d6bcu32, 0xdacaae, 0xcfbea2, 0xc4b49c, 0xb8aa96, 0xab9e90, 0xd6bea6, 0xc8c6ae] { paints.push(dm_sun(c)) }
+    while paints.len() < 240 { paints.push(v3(1.0, 1.0, 1.0)) }
+    for c in [
+        0xf2a21cu32, 0xe8602a, 0xd8343c, 0x9cb83a, 0xe6dc58, 0xf07a70, 0xd01e2c, 0x8e1428, 0xf0cc30, 0xb4c43a,
+        0xf08a24, 0xb4d43c, 0x86c23a, 0x58a83e, 0xe8b83a, 0xc8902c, 0x3f9a58, 0x2a8058, 0x1c5e50, 0xb07a4c,
+        0x8a5638, 0x5e3a2c, 0xc8643c, 0x9c4630, 0x4a2c22, 0xe0c040, 0xc8506a, 0xc8b060, 0x5a3c30, 0xc09a80,
+        0xa82a6a, 0x7a8a3a, 0x8c9aa4, 0xf4ecc8, 0xc8a878, 0x24408e, 0x3458b0, 0x1a2c66, 0xd8c090, 0x7a5a40] {
+        paints.push(dm_mid(c))
+    }
+    while paints.len() < 300 { paints.push(v3(1.0, 1.0, 1.0)) }
+    dm_add_ramp(mut paints, [0x1e2a40, 0x283e54, 0x325664, 0x44706e, 0x6a8e7c, 0x9aac8c, 0xcacaa4, 0xf0e4bc])
+    dm_add_ramp(mut paints, [0x2a3650, 0x3a5066, 0x50707a, 0x74908a, 0xa0ac96, 0xc6c4a6, 0xe4d8b8, 0xf4ead0])
+    dm_add_ramp(mut paints, [0x12303e, 0x144a54, 0x16686a, 0x1c8a80, 0x34ac96, 0x6cccb0, 0xb4e6c8, 0xe8f0d8])
+    dm_add_ramp(mut paints, [0x102a3c, 0x123c4c, 0x14545e, 0x18706e, 0x22907e, 0x40ae94, 0x78ccae, 0xb8e6c8])
+    dm_add_ramp(mut paints, [0x16303a, 0x1a4a44, 0x22684a, 0x3a8a4a, 0x6aaa48, 0xa8c85a])
+    dm_add_ramp(mut paints, [0x2a2634, 0x44383e, 0x6a5048, 0x94745c, 0xc0a07a, 0xdcc49c])
+    dm_add_ramp(mut paints, [0x3a4654, 0x56646a, 0x7a8278, 0xa09e86, 0xc4b898, 0xe2d4b0, 0xf4e8c8])
+    dm_add_ramp(mut paints, [0x10263a, 0x163e4c, 0x1e5a60, 0x2e7a74, 0x4c9a88, 0x80bca4])
+    dm_add_ramp(mut paints, [0x12303a, 0x18504c, 0x22705a, 0x3c9468, 0x70b880])
+    dm_add_ramp(mut paints, [0x0e3a48, 0x125a60, 0x1a7c78, 0x2c9c8c, 0x58bca4, 0xa0dcc4])
+    dm_add_ramp(mut paints, [0x3a2a2c, 0x5e3e34, 0x86583c, 0xae7a4c, 0xd0a068, 0xe8c48c])
+    dm_add_ramp(mut paints, [0x2a6a78, 0x3e8c94, 0x62aaa8, 0x8cc6bc, 0xb8dccc, 0xe0eedc])
+    dm_add_ramp(mut paints, [0x3a2a28, 0x54402f, 0x6e5438, 0x8a6c48, 0xa88a60, 0xc4a87c])
+}
+
+fn Kit.dm_wash(mut k: Kit, ink: u32, line: f32) -> u32 {
+    k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.5, 0.5, 0.5), lined: true, ink, edge: ink, line })
+}

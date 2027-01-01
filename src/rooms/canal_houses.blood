@@ -1,0 +1,335 @@
+namespace town
+
+@derive(Copy)
+struct CnHouse {
+    x: f32 = 0.0
+    z: f32 = 0.0
+    y: f32 = 0.45
+    turn: f32 = 0.0
+    w: f32 = 2.8
+    deep: f32 = 4.0
+    floors: u64 = 3
+    storey: f32 = 2.6
+    gable: u64 = 0
+    rise: f32 = 2.4
+    wall: u32 = 162
+    dye: u32 = 0
+    trim: u32 = WHITE
+    shutter: u32 = FOREST
+    roof: u32 = SOLAR
+    flower: u32 = SAFFRON
+    balcony: u64 = 9
+    lean: f32 = 0.0
+    fine: bool = true
+    door: bool = true
+    cross: bool = false
+    tiled: bool = false
+    seed: u32 = 1
+}
+
+fn CnHouse.place(h: CnHouse) -> Xf { stand_at(h.x, h.y, h.z, h.turn).then(Xf { y: v3(h.lean, 1.0, 0.0) }) }
+fn CnHouse.eave(h: CnHouse) -> f32 { f(h.floors) * h.storey }
+
+fn cn_gable_half(kind: u64, a: f32, r: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    match kind % 4 {
+        0 => {
+            let n: u64 = 4
+            for i in 0..n {
+                let x = a * (1.0 - 0.80 * f(i) / f(n))
+                out.push(v2(x, r * f(i) / f(n)))
+                out.push(v2(x, r * (f(i) + 0.85) / f(n)))
+            }
+            out.push(v2(a * 0.2, r * 3.85 / 4.0))
+            out.push(v2(a * 0.2, r * 1.12))
+        }
+        1 => {
+            let keys = [v2(0.0, 1.0), v2(0.12, 0.97), v2(0.30, 0.72), v2(0.48, 0.50), v2(0.62, 0.44), v2(0.80, 0.44)]
+            for i in 0..15 { let t = 0.80 * f(i) / 14.0; out.push(v2(a * through(keys, t), r * t)) }
+            for i in 1..8 { let g = f(i) / 8.0 * PI * 0.5; out.push(v2(a * 0.44 * cos(g), r * (0.80 + 0.26 * sin(g)))) }
+        }
+        2 => {
+            out.push(v2(a, 0.0))
+            out.push(v2(a, r * 0.08))
+            for i in 0..9 { let g = f(i) / 8.0 * PI * 0.5; out.push(v2(a * (0.96 - 0.46 * sin(g)), r * (0.10 + 0.42 * (1.0 - cos(g))))) }
+            out.push(v2(a * 0.5, r * 0.92))
+            out.push(v2(a * 0.56, r * 0.92))
+            out.push(v2(a * 0.56, r * 0.97))
+            out.push(v2(a * 0.06, r * 1.12))
+        }
+        _ => {
+            out.push(v2(a, 0.0))
+            out.push(v2(a, r * 0.06))
+            out.push(v2(a * 0.16, r))
+            out.push(v2(a * 0.16, r * 1.08))
+        }
+    }
+    out
+}
+
+fn cn_gable(kind: u64, a: f32, r: f32, y: f32) -> Vec<V2> {
+    let half = cn_gable_half(kind, a, r)
+    let out: Vec<V2> = [v2(q.x, y + q.y) for q in half]
+    for i in 0..half.len() { let q = half[half.len() - 1 - i]; out.push(v2(-q.x, y + q.y)) }
+    out
+}
+
+fn Kit.cn_window(mut k: Kit, x: f32, y: f32, w: f32, h: f32, q: CnHouse, sky: bool, arched: bool) {
+    let brow: Brow = if arched { .Round } else { .Level }
+    let a = w * 0.5
+    if !q.fine {
+        k.use(CN_GLASS, if sky { DUSK } else { 0 })
+        k.flat([v3(x - a, y, 0.02), v3(x + a, y, 0.02), v3(x + a, y + h, 0.02), v3(x - a, y + h, 0.02)])
+        k.use(CN_PAINT, q.trim)
+        k.flat([v3(x - 0.04, y, 0.04), v3(x + 0.04, y, 0.04), v3(x + 0.04, y + h, 0.04), v3(x - 0.04, y + h, 0.04)])
+        k.flat([v3(x - a, y + h * 0.6, 0.04), v3(x + a, y + h * 0.6, 0.04), v3(x + a, y + h * 0.6 + 0.07, 0.04), v3(x - a, y + h * 0.6 + 0.07, 0.04)])
+        k.box(x - a - 0.08, y - 0.1, 0.0, x + a + 0.08, y, 0.1)
+        return
+    }
+    let shape = hole(x, y, w, h, brow)
+    k.use(CN_GLASS, if sky { SLATEBLUE } else { 0 })
+    k.prism(shape, -0.01, 0.012)
+    k.faint_mark([v3(x - a * 0.6, y + h * 0.30, 0.02), v3(x - a * 0.1, y + h * 0.62, 0.02)], 2.4, 1, 0.5)
+    k.faint_mark([v3(x + a * 0.2, y + h * 0.40, 0.02), v3(x + a * 0.6, y + h * 0.66, 0.02)], 1.6, 1, 0.45)
+    if k.dice.roll() < 0.6 {
+        k.use(CANVAS, k.dice.pick([WHITE, SAFFRON, GLACIER, CHALK]))
+        for s in [-1.0f32, 1.0] { k.flat([v3(x + s * a, y + h * 0.62, 0.018), v3(x + s * a * 0.35, y + h * 0.62, 0.018), v3(x + s * a * 0.75, y + h * 0.3, 0.018), v3(x + s * a, y + h * 0.05, 0.018)]) }
+    }
+    k.use(CN_PAINT, q.trim)
+    k.sweep([v3(e.x, e.y, 0.0) for e in shape], [v2(-0.07, 0.0), v2(-0.07, 0.06), v2(0.0, 0.06), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.box(x - 0.022, y, 0.0, x + 0.022, y + h, 0.04)
+    for t in [0.36f32, 0.66] { let hw = half_at(w, h, brow, h * t); k.box(x - hw, y + h * t - 0.022, 0.0, x + hw, y + h * t + 0.022, 0.045) }
+    k.use(CN_TRIM, 0)
+    k.box(x - a - 0.12, y - 0.13, 0.0, x + a + 0.12, y - 0.05, 0.13)
+    if !arched {
+        k.prism([v2(x - a - 0.12, y + h + 0.06), v2(x + a + 0.12, y + h + 0.06), v2(x + a + 0.16, y + h + 0.22), v2(x - a - 0.16, y + h + 0.22)], 0.0, 0.06)
+        k.box(x - 0.08, y + h + 0.04, 0.0, x + 0.08, y + h + 0.26, 0.09)
+    }
+}
+
+fn Kit.cn_shutters(mut k: Kit, x: f32, y: f32, w: f32, h: f32, paint: u32) {
+    let s = w * 0.42
+    for m in [-1.0f32, 1.0] {
+        let e = k.put(shift(x + m * (w * 0.5 + 0.08), y, 0.03).then(turn_y(-m * k.dice.span(0.1, 0.5))))
+        k.use(CN_PAINT, paint)
+        k.box(min(0.0, m * s), 0.0, 0.0, max(0.0, m * s), h, 0.035)
+        for i in 1..7 { let yy = h * f(i) / 7.0; k.faint_mark([v3(m * 0.05, yy, 0.04), v3(m * (s - 0.05), yy, 0.04)], 1.3, 0, 0.5) }
+        k.at = e
+    }
+}
+
+fn Kit.cn_box(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, paint: u32, flower: u32, fine: bool) {
+    k.use(CN_WOOD, paint)
+    k.box(x0, y - 0.18, z, x1, y, z + 0.22)
+    let n = umax(((x1 - x0) / 0.16).to_u64(), 2)
+    for i in 0..n {
+        let x = mix(x0 + 0.06, x1 - 0.06, f(i) / f(n - 1))
+        let p = v3(x, y + 0.04, z + 0.12)
+        k.clump(p, v3(k.dice.sway(0.4), 0.7, 0.7).norm(), k.dice.span(0.22, 0.30), CANOPY, k.dice.pick([CLOVER, LICHEN, FERN]), FERN)
+        if fine {
+            k.use(BLADE, k.dice.pick([FERN, CLOVER]))
+            k.leaf(v3(x, y + 0.02, z + 0.23), v3(k.dice.sway(0.5), -1.0, 0.3).norm(), v3(0.0, 0.3, 1.0).norm(), k.dice.span(0.14, 0.34), 0.09)
+        }
+        if flower > 0 && k.dice.roll() < 0.75 { k.bloom(p.add(v3(k.dice.sway(0.05), 0.10, 0.10)), v3(k.dice.sway(0.3), 0.6, 1.0).norm(), k.dice.span(0.11, 0.16), if i % 3 == 2 { WHITE } else { flower }, if flower == SAFFRON || flower == MARIGOLD { UMBER } else { MARIGOLD }, 5) }
+    }
+}
+
+fn Kit.cn_door(mut k: Kit, x: f32, y: f32, w: f32, h: f32, q: CnHouse) {
+    let a = w * 0.5
+    let shape = hole(x, y, w, h, .Round)
+    k.use(CN_WOOD, q.shutter)
+    k.prism(shape, -0.01, 0.03)
+    k.use(CN_GLASS, SLATEBLUE)
+    k.prism([v2(x + (a - 0.08) * cos(f(i) / 10.0 * PI), y + h - a + 0.06 + (a - 0.08) * sin(f(i) / 10.0 * PI)) for i in 0..11], 0.03, 0.04)
+    k.use(CN_TRIM, 0)
+    k.sweep([v3(e.x, e.y, 0.0) for e in shape], [v2(-0.12, 0.0), v2(-0.12, 0.08), v2(0.0, 0.08), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.box(x - a - 0.15, y - 0.02, 0.0, x + a + 0.15, y + 0.08, 0.35)
+    if q.fine {
+        k.use(CN_PAINT, q.trim)
+        k.box(x - a, y + h - a, 0.03, x + a, y + h - a + 0.06, 0.06)
+        for g in [0.25f32, 0.5, 0.75] { k.rod(v3(x, y + h - a + 0.04, 0.05), v3(x + (a - 0.08) * cos(g * PI), y + h - a + 0.06 + (a - 0.08) * sin(g * PI), 0.05), 0.015, 4) }
+        for s in [-1.0f32, 1.0] { for r in 0..2 { let yy = y + 0.25 + 0.62 * f(r); k.faint_mark([v3(x + s * 0.08, yy, 0.035), v3(x + s * (a - 0.1), yy, 0.035), v3(x + s * (a - 0.1), yy + 0.48, 0.035), v3(x + s * 0.08, yy + 0.48, 0.035), v3(x + s * 0.08, yy, 0.035)], 1.4, 0, 0.6) } }
+        k.use(COPPER, 0)
+        k.ball(v3(x + a * 0.6, y + 0.95, 0.06), v3(0.035, 0.035, 0.035), 8)
+    }
+}
+
+fn Kit.cn_balcony(mut k: Kit, x0: f32, x1: f32, y: f32, out: f32, q: CnHouse) {
+    k.use(CN_WOOD, q.shutter)
+    k.box(x0, y - 0.12, 0.0, x1, y, out)
+    for x in [x0 + 0.15, x1 - 0.15] { k.strut(v3(x, y - 0.7, 0.02), v3(x, y - 0.1, out - 0.1), 0.09, 0.09) }
+    let top = y + 0.72
+    k.use(STEEL, CHARCOAL)
+    let n = umax(((x1 - x0) / 0.16).to_u64(), 3)
+    for i in 0..n + 1 { let x = mix(x0 + 0.03, x1 - 0.03, f(i) / f(n)); k.rod(v3(x, y, out - 0.03), v3(x, top, out - 0.03), if i == 0 || i == n { 0.025 } else { 0.011 }, 5) }
+    for x in [x0 + 0.03, x1 - 0.03] { for i in 1..4 { let z = out * f(i) / 4.0; k.rod(v3(x, y, z), v3(x, top, z), 0.011, 5) } }
+    k.rod(v3(x0, y + 0.1, out - 0.03), v3(x1, y + 0.1, out - 0.03), 0.015, 5)
+    k.use(CN_WOOD, WHITE)
+    k.box(x0 - 0.02, top, out - 0.07, x1 + 0.02, top + 0.05, out + 0.01)
+    for x in [x0 + 0.03, x1 - 0.03] { k.box(x - 0.04, top, 0.0, x + 0.04, top + 0.05, out) }
+    k.cn_box(x0 + 0.1, mix(x0, x1, 0.45), top + 0.02, out, q.shutter, q.flower, q.fine)
+    if q.fine { k.spill(x0 + 0.1, mix(x0, x1, 0.4), top - 0.15, out + 0.24, 0.9, 0.8, 0) }
+}
+
+fn Kit.cn_cross_roof(mut k: Kit, q: CnHouse) {
+    let a = q.w * 0.5
+    let e = q.eave()
+    let r = q.rise * 0.8
+    let zf: f32 = -0.1
+    let zb = -q.deep - 0.1
+    let zm = mix(zf, zb, 0.55)
+    let b = k.put(turn_y(-PI * 0.5))
+    k.use(q.wall, q.dye)
+    k.prism([v2(-q.deep, e), v2(0.0, e), v2(zm, e + r)], -a, a)
+    k.at = b
+    k.use(if q.roof == SOLAR { CN_SUNSCALE } else { q.roof }, 0)
+    k.face4(v3(-a - 0.08, e, zf), v3(a + 0.08, e, zf), v3(a + 0.08, e + r + 0.05, zm), v3(-a - 0.08, e + r + 0.05, zm))
+    k.face4(v3(a + 0.08, e, zb), v3(-a - 0.08, e, zb), v3(-a - 0.08, e + r + 0.05, zm), v3(a + 0.08, e + r + 0.05, zm))
+    k.use(CN_PAINT, SAFFRON)
+    k.rod(v3(-a - 0.1, e + r + 0.07, zm), v3(a + 0.1, e + r + 0.07, zm), 0.07, 6)
+}
+
+fn Kit.cn_roof(mut k: Kit, q: CnHouse) {
+    if q.cross { k.cn_cross_roof(q); return }
+    let a = q.w * 0.5
+    let e = q.eave()
+    let r = q.rise * 0.86
+    let zf: f32 = -0.22
+    let zb = -q.deep - 0.1
+    k.use(q.wall, q.dye)
+    k.prism([v2(-a, e), v2(a, e), v2(0.0, e + r)], -q.deep, zf)
+    for s in [-1.0f32, 1.0] {
+        let lo = v3(s * (a + 0.12), e - 0.12 * r / a + 0.04, 0.0)
+        let hi = v3(0.0, e + r + 0.06, 0.0)
+        let p = v3(lo.x, lo.y, zf)
+        let t = v3(lo.x, lo.y, zb)
+        let u = v3(hi.x, hi.y, zb)
+        let w = v3(hi.x, hi.y, zf)
+        k.use(if q.roof == SOLAR { CN_SUNSCALE } else { q.roof }, 0)
+        if s > 0.0 { k.face4(p, t, u, w) } else { k.face4(t, p, w, u) }
+    }
+    k.use(CN_PAINT, if q.roof == SOLAR { SAFFRON } else { CHARCOAL })
+    k.rod(v3(0.0, e + r + 0.08, zf), v3(0.0, e + r + 0.08, zb), 0.07, 6)
+}
+
+fn Kit.cn_chimney(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, smoke: bool) {
+    k.use(CN_BRICK, 0)
+    k.block(x, y0, z, 0.5, y1 - y0, 0.5)
+    k.use(CN_TRIM, 0)
+    k.block(x, y1, z, 0.62, 0.1, 0.62)
+    k.use(CN_PAINT, TERRACOTTA)
+    for s in [-0.12f32, 0.12] { k.turned(x + s, y1 + 0.1, z, [v2(0.09, 0.0), v2(0.07, 0.3), v2(0.09, 0.32), v2(0.09, 0.36), v2(0.0, 0.36)], 10) }
+    if smoke { k.smoke(x, y1 + 0.5, z, 1.6, k.dice.seed()) }
+}
+
+fn Kit.cn_crown(mut k: Kit, q: CnHouse) {
+    let e = q.eave()
+    let a = if q.cross { q.w * 0.24 } else { q.w * 0.5 }
+    let rise = if q.cross { q.rise * 0.62 } else { q.rise }
+    if q.cross {
+        k.use(q.wall, q.dye)
+        k.box(-q.w * 0.5, e, -0.24, q.w * 0.5, e + 0.3, 0.0)
+        k.use(CN_TRIM, 0)
+        k.box(-q.w * 0.5 - 0.05, e + 0.3, -0.28, q.w * 0.5 + 0.05, e + 0.38, 0.06)
+        k.box(-q.w * 0.5 - 0.05, e - 0.08, -0.1, q.w * 0.5 + 0.05, e + 0.04, 0.10)
+        k.use(q.wall, q.dye)
+        k.box(-a, e, -1.2, a, e + rise * 0.5, -0.2)
+        k.use(CN_SLATE, 0)
+        k.prism([v2(-a, e + rise * 0.5), v2(a, e + rise * 0.5), v2(0.0, e + rise * 0.9)], -1.6, -0.2)
+        if q.fine { for s in [-1.0f32, 1.0] { k.cn_box(min(s * (a + 0.1), s * (q.w * 0.5 - 0.1)), max(s * (a + 0.1), s * (q.w * 0.5 - 0.1)), e + 0.5, -0.2, q.shutter, q.flower, true) } }
+    }
+    k.cn_gable_front(CnHouse { rise, ..q }, a)
+}
+
+fn Kit.cn_gable_front(mut k: Kit, q: CnHouse, a: f32) {
+    let e = q.eave()
+    let line = cn_gable(q.gable, a, q.rise, e)
+    k.use(q.wall, q.dye)
+    k.prism(line, -0.24, 0.0)
+    k.use(CN_TRIM, 0)
+    if q.gable % 4 == 0 {
+        for i in 0..line.len() - 1 {
+            let p = line[i]
+            let n = line[i + 1]
+            if abs(p.y - n.y) < 0.01 { k.box(min(p.x, n.x) - 0.04, p.y - 0.02, -0.28, max(p.x, n.x) + 0.04, p.y + 0.07, 0.05) }
+        }
+    } else {
+        k.sweep([v3(p.x, p.y, 0.0) for p in line], [v2(-0.03, -0.26), v2(-0.03, 0.05), v2(0.10, 0.05), v2(0.10, 0.0)], v3(0.0, 0.0, 1.0), false)
+    }
+    k.box(-a - 0.05, e - 0.08, -0.1, a + 0.05, e + 0.04, 0.10)
+    let hw = min(a * 0.55, 0.7)
+    let hh = q.rise * 0.42
+    if q.gable % 4 == 1 {
+        k.use(CN_GLASS, 0)
+        k.prism(ring2(0.0, e + q.rise * 0.40, hw * 0.5, 20), 0.0, 0.015)
+        k.use(CN_PAINT, q.trim)
+        k.roll(ring2(0.0, e + q.rise * 0.40, hw * 0.5 + 0.03, 20), 0.02, 0.06, true)
+        k.box(-0.02, e + q.rise * 0.40 - hw * 0.5, 0.0, 0.02, e + q.rise * 0.40 + hw * 0.5, 0.04)
+        k.box(-hw * 0.5, e + q.rise * 0.40 - 0.02, 0.0, hw * 0.5, e + q.rise * 0.40 + 0.02, 0.04)
+    } else {
+        k.cn_window(0.0, e + 0.25, hw, hh, q, q.seed % 3 == 0, true)
+    }
+    if q.fine && q.gable % 4 != 1 {
+        let y = e + q.rise * 0.78
+        k.use(CN_WOOD, WALNUT)
+        k.box(-0.07, y, -0.1, 0.07, y + 0.14, 0.75)
+        k.use(STEEL, CHARCOAL)
+        k.rod(v3(-0.03, y - 0.1, 0.65), v3(0.03, y - 0.1, 0.65), 0.09, 10)
+    }
+}
+
+fn Kit.cn_house(mut k: Kit, q: CnHouse) {
+    let d = dice(q.seed * 17 + 3)
+    let b = k.put(q.place())
+    let a = q.w * 0.5
+    let e = q.eave()
+    k.use(q.wall, q.dye)
+    k.box(-a, if q.door { -0.5 } else { 0.0 }, -q.deep, a, e, 0.0)
+    if q.door {
+        k.use(CN_ASHLAR, 0)
+        k.box(-a - 0.02, -0.5, -q.deep, a + 0.02, 0.35, 0.04)
+    }
+    k.cn_roof(q)
+    k.cn_crown(q)
+    if q.tiled { k.use(CN_DELFT, 0); k.box(-a, e - 0.42, 0.0, a, e - 0.10, 0.02) }
+    let cols: u64 = if q.w > 3.3 { 3 } else { 2 }
+    let bay = q.w / f(cols)
+    let ww = min(bay * 0.52, 0.85)
+    let door_at = (d.roll() * f(cols) * 0.99).to_u64()
+    let shutters = d.roll() < 0.55
+    for fl in 0..q.floors {
+        let y = f(fl) * q.storey
+        let wh = q.storey * (if fl == 0 { 0.52 } else { 0.56 - 0.04 * f(fl) })
+        if fl > 0 { k.use(CN_TRIM, 0); k.box(-a - 0.02, y - 0.05, 0.0, a + 0.02, y + 0.05, 0.05) }
+        for c in 0..cols {
+            let x = -a + bay * (f(c) + 0.5)
+            let sky = d.roll() < 0.22
+            if fl == 0 && c == door_at && q.door { k.cn_door(x, 0.0, min(bay * 0.62, 0.95), 2.05, q); continue }
+            if fl == q.balcony {
+                k.cn_window(x, y + 0.08, ww, min(q.storey * 0.74, 1.95), q, sky, false)
+                continue
+            }
+            let wy = y + q.storey * 0.30
+            k.cn_window(x, wy, ww, wh, q, sky, fl == 0 && q.seed % 2 == 0)
+            if q.fine && shutters && fl > 0 { k.cn_shutters(x, wy, ww, wh, q.shutter) }
+            if d.roll() < 0.7 { k.cn_box(x - ww * 0.5 - 0.08, x + ww * 0.5 + 0.08, wy - 0.12, 0.06, q.shutter, q.flower, q.fine) }
+        }
+        if fl == q.balcony { k.cn_balcony(-a + 0.2, a - 0.2, y + 0.05, 0.75, q); }
+        if fl > 0 && q.tiled { k.use(CN_DELFT, 0); k.box(-a, y + 0.08, 0.0, a, y + 0.40, 0.02) }
+        for s in [-1.0f32, 1.0] {
+            let m = k.put(shift(s * a, 0.0, -q.deep * 0.5).then(turn_y(s * PI * 0.5)))
+            let n = umax((q.deep / 2.0).to_u64(), 1)
+            for c in 0..n { k.cn_window(-q.deep * 0.5 + q.deep * (f(c) + 0.5) / f(n), y + q.storey * 0.32, 0.7, wh * 0.9, CnHouse { fine: false, ..q }, d.roll() < 0.2, false) }
+            k.at = m
+        }
+    }
+    if q.fine {
+        k.use(COPPER, 0)
+        let px = if q.seed % 2 == 0 { a - 0.1 } else { 0.1 - a }
+        k.tube([v3(px, e, 0.08), v3(px, 0.3, 0.08), v3(px, 0.12, 0.22)], [0.045], 8)
+        k.use(STEEL, CHARCOAL)
+        for fl in 1..q.floors { let y = f(fl) * q.storey + 0.25; for s in [-1.0f32, 1.0] { k.box(s * (a - 0.28) - 0.02, y - 0.16, 0.0, s * (a - 0.28) + 0.02, y + 0.16, 0.03) } }
+    }
+    if q.seed % 2 == 1 { k.cn_chimney(a * 0.45, e + q.rise * 0.3, e + q.rise + 0.3, -q.deep * 0.7, q.fine && q.seed % 4 == 1) }
+    k.at = b
+}

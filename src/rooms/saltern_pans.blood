@@ -1,0 +1,222 @@
+namespace town
+
+const QY_EYE: V3 = V3 { x: 0.0, y: -1.0, z: 24.0 }
+const QY_LIP: f32 = -7.6
+const QY_RISE: f32 = 6.7
+const QY_REACH: f32 = 13.0
+const QY_VANISH: f32 = -0.6
+const QY_SKEW: f32 = -0.16
+const QY_DIKE: f32 = 0.14
+
+fn qy_field_front() -> Front { under_front(QY_EYE.y, QY_EYE.z, v3(0.95, 0.92, 0.95)) }
+fn qy_in(x: f32, y: f32, z: f32) -> V3 { placed_at(QY_EYE, x, y, z) }
+fn qy_grow(z: f32) -> f32 { (QY_EYE.z - z) / QY_EYE.z }
+fn qy_layer(z: f32) -> Xf { let g = qy_grow(z); let o = qy_in(0.0, 0.0, z); shift(o.x, o.y, o.z).then(scale(g, g, g)) }
+
+fn qy_far(d: f32) -> f32 { 1.0 - std.f32.exp(-d / QY_REACH) }
+fn qy_scale(d: f32) -> f32 { 1.0 / (1.0 + max(d, -2.0) / 20.0) }
+fn qy_depth(d: f32) -> f32 { -0.12 - 4.2 * qy_far(d) }
+fn qy_seen(x: f32, d: f32, h: f32) -> V2 {
+    let s = qy_scale(d)
+    v2(QY_VANISH + (x - QY_VANISH) * s, QY_LIP + QY_RISE * qy_far(d) + h * s)
+}
+fn qy_on(x: f32, d: f32, h: f32) -> V3 { let q = qy_seen(x, d, h); qy_in(q.x, q.y, qy_depth(d)) }
+fn qy_plan_x(sx: f32, d: f32) -> f32 { QY_VANISH + (sx - QY_VANISH) / qy_scale(d) }
+
+fn qy_gx(a: f32, b: f32) -> f32 { a + QY_SKEW * b }
+fn qy_g(a: f32, b: f32, h: f32) -> V3 { qy_on(qy_gx(a, b), b, h) }
+fn qy_ga(sx: f32, b: f32) -> f32 { qy_plan_x(sx, b) - QY_SKEW * b }
+
+fn qy_stand(x: f32, d: f32, h: f32) -> Xf {
+    let e: f32 = 0.2
+    let o = qy_on(x, d, h)
+    let ax = qy_on(x + e, d, h).sub(qy_on(x - e, d, h)).mul(0.5 / e)
+    let ay = qy_on(x, d, h + e).sub(o).mul(1.0 / e)
+    let az = qy_on(x, d - e, h).sub(qy_on(x, d + e, h)).mul(0.5 / e)
+    Xf { x: ax, y: ay, z: az, o }
+}
+fn qy_gstand(a: f32, b: f32, h: f32, turn: f32) -> Xf { qy_stand(qy_gx(a, b), b, h).then(turn_y(turn)) }
+
+fn Kit.qy_patch(mut k: Kit, a0: f32, a1: f32, b0: f32, b1: f32, h: f32) {
+    let nv = umax(((b1 - b0) / 1.2).to_u64() + 1, 1)
+    k.sheet(1, nv, { u, v => qy_g(mix(a0, a1, u), mix(b0, b1, v), h) })
+}
+
+fn qy_brine(i: u64) -> V3 {
+    let c: [u32; 10] = [0xc87484, 0xd7929b, 0xe5b0b0, 0xe39d7c, 0xe8b48e, 0xeacbaa, 0xa0c6b6, 0xbcd3c3, 0x8abab0, 0xe9ded0]
+    hex(c[i % 10])
+}
+
+fn qy_density(c: V3) -> V3 {
+    let a = v3(max(-std.f32.ln(max(from_screen(c.x) / PAPER.x, 0.01)), 0.0), max(-std.f32.ln(max(from_screen(c.y) / PAPER.y, 0.01)), 0.0), max(-std.f32.ln(max(from_screen(c.z) / PAPER.z, 0.01)), 0.0))
+    let grey = a.x * 0.36 + a.y * 0.42 + a.z * 0.22
+    let e = 1.0 / 0.894
+    v3(max(mix(grey, a.x, e), 0.0), max(mix(grey, a.y, e), 0.0), max(mix(grey, a.z, e), 0.0))
+}
+fn qy_unsoak(a: V3, e: f32) -> V3 { v3(max(std.f32.exp(-a.x * e), 0.02), max(std.f32.exp(-a.y * e), 0.02), max(std.f32.exp(-a.z * e), 0.02)) }
+fn qy_sunlit(c: V3) -> V3 { qy_unsoak(qy_density(c), 1.0 / 0.858) }
+
+fn Kit.qy_warp(mut k: Kit, from: (u64, u64), w: Xf) {
+    for i in from.0..k.tris.len() {
+        let t = k.tris[i]
+        k.tris[i] = Tri { a: w.point(t.a), b: w.point(t.b), c: w.point(t.c), na: w.normal(t.na), nb: w.normal(t.nb), nc: w.normal(t.nc), ..t }
+    }
+    for i in from.1..k.dots.len() { k.dots[i] = w.point(k.dots[i]) }
+}
+
+struct QyBrines { near: Vec<u32>, deep: Vec<u32>, pale: Vec<u32>, rim: Vec<u32>, dike: Vec<u32>, top: Vec<u32>, salt: Vec<u32>, flank: Vec<u32>, mud: u32 }
+
+const QY_HAZE: V3 = V3 { x: 0.90, y: 0.87, z: 0.82 }
+const QY_BANDS: u64 = 5
+const QY_CREST_C: u32 = 0xc8af8d
+const QY_DIKE_C: u32 = 0x96785c
+const QY_SALT_C: u32 = 0xeee4d4
+
+fn qy_haze(band: u64) -> f32 { if band == 0 { 0.0 } else { 0.15 * f(band - 1) } }
+
+fn Kit.qy_liquid(mut k: Kit, c: V3) -> u32 {
+    k.stuff(Look { pale: 1.3, rough: 0.0, wash: qy_sunlit(c), lined: false, ink: 11, edge: 11, line: 0.25, most: 0.1 })
+}
+fn Kit.qy_twin(mut k: Kit, c: V3, ink: u32, line: f32) -> u32 {
+    k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: qy_unsoak(qy_density(c), 1.0 / 1.1724), lined: false, ink, edge: ink, line, daylit: true })
+}
+fn Kit.qy_wet(mut k: Kit, c: V3, band: u64) -> u32 {
+    if band == 0 { k.qy_liquid(c) } else { k.qy_twin(c.lerp(QY_HAZE, qy_haze(band)), 11, 0.2) }
+}
+
+fn Kit.qy_brines(mut k: Kit) -> QyBrines {
+    let br = QyBrines { near: [], deep: [], pale: [], rim: [], dike: [], top: [], salt: [], flank: [], mud: k.stuff(Look { lay: .Soil, pale: 1.5, rough: 0.1, wash: qy_hex(0x9a8472), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.4 }) }
+    for band in 0..QY_BANDS {
+        for i in 0..10 {
+            let c = qy_brine(i)
+            br.near.push(k.qy_wet(c, band))
+            br.deep.push(k.qy_wet(c.per(v3(0.95, 0.90, 0.92)), band))
+            br.pale.push(k.qy_wet(c.lerp(v3(0.95, 0.91, 0.86), 0.32), band))
+        }
+        br.rim.push(k.qy_wet(hex(0xe8dccf), band))
+        let hz = qy_haze(band)
+        if band == 0 {
+            br.dike.push(k.stuff(Look { lay: .Soil, pale: 1.5, rough: 0.15, wash: qy_sunlit(hex(QY_DIKE_C)), lined: false, ink: 7, edge: 7, line: 0.6, most: 0.45 }))
+            br.top.push(k.stuff(Look { lay: .Soil, pale: 1.5, rough: 0.08, wash: qy_sunlit(hex(QY_CREST_C)), lined: false, ink: 16, edge: 16, line: 0.5, most: 0.35 }))
+            let s = k.stuff(Look { pale: 1.25, rough: 0.04, wash: qy_hex(0xfbf8f4), pitch: 6.0, ink: 28, edge: 28, line: 0.7, most: 0.22 })
+            br.salt.push(s)
+            br.flank.push(s)
+        } else {
+            br.dike.push(k.qy_twin(hex(QY_DIKE_C).lerp(QY_HAZE, hz), 7, 0.5))
+            br.top.push(k.qy_twin(hex(QY_CREST_C).lerp(QY_HAZE, hz), 16, 0.4))
+            br.salt.push(k.qy_twin(hex(QY_SALT_C).lerp(QY_HAZE, hz * 0.6), 28, 0.6))
+            br.flank.push(k.qy_twin(hex(0xd9d2cc).lerp(QY_HAZE, hz * 0.6), 28, 0.6))
+        }
+    }
+    br
+}
+
+const QY_CREST: f32 = 0.11
+const QY_SLOPE: f32 = 0.14
+
+fn Kit.qy_pan(mut k: Kit, br: QyBrines, a0: f32, a1: f32, b0: f32, b1: f32, kind: u64, open: bool, band: u64, seed: u32) {
+    let d = dice(seed)
+    let set = kind + band * 10
+    let grow = 1.0 + max(b0 - 12.0, 0.0) * 0.035
+    let i0 = a0 + QY_CREST * grow
+    let i1 = a1 - QY_CREST * grow
+    let j0 = if open { b0 } else { b0 + QY_CREST * 1.4 * grow }
+    let j1 = b1 - QY_CREST * 1.4 * grow
+    let w0 = i0 + QY_SLOPE * grow
+    let w1 = i1 - QY_SLOPE * grow
+    let v0 = if open { b0 } else { j0 + QY_SLOPE * 1.5 * grow }
+    let v1 = j1 - QY_SLOPE * 1.5 * grow
+    let h = QY_DIKE
+    k.use(br.top[band], 0)
+    k.qy_patch(a0, i0, b0, b1, h)
+    k.qy_patch(i1, a1, b0, b1, h)
+    k.qy_patch(i0, i1, j1, b1, h)
+    if !open { k.qy_patch(i0, i1, b0, j0, h) }
+    k.use(br.dike[band], 0)
+    let n = umax(((b1 - b0) / 1.0).to_u64() + 1, 1)
+    k.sheet(1, n, { u, v => qy_g(mix(i0, w0, u), mix(mix(j0, j1, v), mix(v0, v1, v), u), mix(h, 0.0, u)) })
+    k.sheet(1, n, { u, v => qy_g(mix(i1, w1, u), mix(mix(j0, j1, v), mix(v0, v1, v), u), mix(h, 0.0, u)) })
+    k.sheet(2, 1, { u, v => qy_g(mix(mix(w0, w1, u), mix(i0, i1, u), v), mix(v1, j1, v), mix(0.0, h, v)) })
+    if !open { k.sheet(2, 1, { u, v => qy_g(mix(mix(i0, i1, u), mix(w0, w1, u), v), mix(j0, v0, v), mix(h, 0.0, v)) }) }
+
+    k.use(br.near[set], 0)
+    k.qy_patch(w0, w1, v0, v1, 0.0)
+    let w = w1 - w0
+    let l = v1 - v0
+    let ph = d.roll() * 6.0
+    k.use(br.deep[set], 0)
+    let reach_ = d.span(0.18, 0.34)
+    k.sheet(14, 2, { u, v =>
+        let edge = v1 - l * (reach_ + 0.08 * sin(u * 4.0 + ph) + 0.04 * sin(u * 11.0 + ph * 2.0))
+        qy_g(mix(w0, w1, u), mix(edge, v1, v), 0.008)
+    })
+    k.use(br.pale[set], 0)
+    let glints = if band > 1 { 1 } else { 2 + (w * l / 6.0).to_u64() }
+    for i in 0..glints {
+        let ra = min(w * d.span(0.15, 0.32), 1.6 * grow)
+        let ca = d.span(w0 + ra, max(w1 - ra, w0 + ra))
+        let cb = d.span(v0 + l * 0.12, v1 - l * 0.3)
+        let rb = min(l * d.span(0.03, 0.06), 0.16) * grow
+        k.sheet(8, 1, { u, v => qy_g(ca + (u - 0.5) * 2.0 * ra, cb + (v - 0.5) * 2.0 * rb * (0.1 + sin(u * PI)), 0.014) })
+    }
+    let fade = 1.0 - 0.18 * f(band)
+    if band < 3 {
+        k.use(br.rim[band], 0)
+        let rime: f32 = if kind == 9 { 0.3 } else if kind < 3 { 0.17 } else if kind < 6 { 0.1 } else { 0.05 }
+        k.sheet(16, 1, { u, v => qy_g(mix(w0, w1, u), v1 - v * rime * 1.3 * max(0.7 + 0.5 * sin(u * 13.0 + ph) + 0.3 * sin(u * 29.0 + ph), 0.1), 0.02) })
+        if !open { k.sheet(16, 1, { u, v => qy_g(mix(w0, w1, u), v0 + v * rime * max(0.7 + 0.5 * sin(u * 11.0 + ph * 3.0), 0.1), 0.02) }) }
+        for s in 0..2 {
+            let a = if s == 0 { w0 } else { w1 }
+            let dir: f32 = if s == 0 { 1.0 } else { -1.0 }
+            k.sheet(1, 12, { u, v => qy_g(a + dir * u * rime * 0.8 * max(0.7 + 0.5 * sin(v * 12.0 + ph + f(s) * 2.0) + 0.25 * sin(v * 27.0), 0.1), mix(v0, v1, v), 0.02) })
+        }
+    }
+    if kind == 9 && band < 2 {
+        let cols = umax((w / 0.55).to_u64(), 1)
+        let rows = umax((l / 0.7).to_u64(), 1)
+        for i in 0..cols { for j in 0..rows {
+            let ca = w0 + (f(i) + 0.5 + 0.3 * f(j % 2)) * w / f(cols)
+            let cb = v0 + (f(j) + 0.5) * l / f(rows)
+            if ca > w1 - 0.2 { continue }
+            let r = w / f(cols) * 0.55
+            let rb = l / f(rows) * 0.58
+            k.faint_mark([qy_g(ca + cos(f(q) * TAU / 6.0 + 0.5) * r, cb + sin(f(q) * TAU / 6.0 + 0.5) * rb, 0.04) for q in 0..4], 1.3, 28, 0.4)
+        } }
+    } else if kind != 9 {
+        let dashes = if band > 1 { 1 } else { (w * l * 0.8).to_u64() + 2 }
+        for i in 0..dashes {
+            let ca = d.span(w0 + 0.35, max(w1 - 0.35, w0 + 0.36))
+            let cb = d.span(v0 + 0.15, v1 - 0.2)
+            let r = d.span(0.1, 0.3) * grow
+            k.faint_mark([qy_g(ca - r, cb, 0.04), qy_g(ca, cb + 0.03, 0.04), qy_g(ca + r, cb, 0.04)], 1.6, 1, 0.55 * fade)
+        }
+    }
+    k.faint_mark([qy_g(mix(i0, i1, f(i) / 8.0), j1, h + 0.01) for i in 0..9], 1.3, 7, 0.5 * fade)
+    k.faint_mark([qy_g(i0, mix(j0, j1, f(i) / 6.0), h + 0.01) for i in 0..7], 1.1, 7, 0.4 * fade)
+}
+
+fn Kit.qy_apron(mut k: Kit, br: QyBrines, a0: f32, a1: f32, b0: f32, b1: f32) {
+    k.use(br.top[0], 0)
+    k.qy_patch(a0, a1, b0, b1, QY_DIKE)
+}
+
+fn Kit.qy_heap(mut k: Kit, br: QyBrines, a: f32, b: f32, r: f32, band: u64) {
+    let at = k.put(qy_gstand(a, b, 0.0, 0.0))
+    let seed = a * 3.1 + b
+    k.use(br.salt[band], 0)
+    k.qy_cone(0.0, 0.0, 0.0, r, r * 1.2, seed)
+    if band > 0 {
+        k.use(br.flank[band], 0)
+        k.sheet(6, 6, { u, v =>
+            let t = v * 0.96
+            let ang = mix(-0.6, 1.15 - 0.3 * t, u)
+            let q = r * power(1.0 - t, 1.12) * (1.0 + 0.06 * sin(ang * 3.0 + seed) + 0.03 * sin(ang * 7.0 + seed * 2.0)) * (1.0 + 0.12 * (1.0 - step(0.0, 0.2, t))) * 1.04 + 0.01
+            v3(cos(ang) * q + 0.05 * r * t * sin(seed), r * 1.2 * (1.0 - power(1.0 - t, 1.05)) - 0.02 * (1.0 - t), sin(ang) * q)
+        })
+    }
+    if band < 3 {
+        k.faint_mark([v3(r * 0.12, r * 1.0, r * 0.2), v3(r * 0.3, r * 0.6, r * 0.45), v3(r * 0.45, r * 0.2, r * 0.75)], 1.3, 28, 0.4)
+        for i in 0..2 { let z = r * (1.2 + 0.25 * f(i)); let w = r * (0.7 - 0.3 * f(i)); k.faint_mark([v3(-w, 0.04, z), v3(0.0, 0.04, z + 0.02), v3(w, 0.04, z)], 2.4, 1, 0.7) }
+    }
+    k.at = at
+}

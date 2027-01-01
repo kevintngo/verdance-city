@@ -1,0 +1,54 @@
+namespace town
+
+fn Stage.tr_put(mut s: Stage, p: (Body, Wear), at: TrSpot, what: Doing) needs { std.tasks.Tasks } { s.person(p, at.at(), at.turn, what) }
+fn Stage.tr_in(mut s: Stage, b: TrBay, p: (Body, Wear), at: TrSpot, what: Doing) needs { std.tasks.Tasks } { s.tr_put(p, b.out(at), what) }
+fn tr_aproned(p: (Body, Wear), c: u32) -> (Body, Wear) { (p.0, Wear { apron: c, long: 3.2, ..p.1 }) }
+fn tr_bare(p: (Body, Wear)) -> (Body, Wear) { (p.0, Wear { hat: .No, ..p.1 }) }
+
+pub fn terraces_folk() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(202)
+    s.tr_dress_bathers()
+    s.tr_dress_sorters()
+    let kb = TR_KITCHEN
+    s.tr_in(kb, vendor(0), tr_k_knead(), working(.Knead, TR_WORK))
+    s.tr_in(kb, vendor(5), tr_k_stir(), Doing { act: .Stir, far: TR_WORK + 0.16, side: -1.0 })
+    s.tr_in(kb, elder(2), tr_k_eat(), sitting(.Eat, SEAT, DESK, TEAL))
+    s.tr_in(kb, citizen(7), tr_k_talk(), sitting(.Talk, SEAT, 0.0, 0))
+    s.tr_in(TR_STUDIO, tr_aproned(maker(3), KHAKI), tr_s_potter(), sitting(.Shape, SEAT, 0.40, 0))
+    s.tr_in(TR_STUDIO, tr_aproned(citizen(10), DENIM), tr_s_glazer(), working(.Grind, TR_WORK))
+    s.tr_in(TR_LIVING, tr_aproned(citizen(11), OATMEAL), tr_l_grinder(), working(.Grind, TR_WORK))
+    s.tr_in(TR_LIVING, kid(6), tr_l_child(), Doing { act: .Kneel, far: 0.22 })
+    s.tr_in(TR_MUSIC, citizen(13), tr_m_cellist(), sitting(.Cello, SEAT, 0.0, 0))
+    s.tr_in(TR_MUSIC, kid(3), tr_m_fiddler(), doing(.Violin))
+    s.tr_in(TR_MUSIC, kid(4), tr_m_drummer(), Doing { act: .Drum, dye: TEAL })
+    s.tr_put(tr_robed(15, CHALK, TR_TILE), tr_rester(), sitting(.Comb, 0.30, 1.0, TR_WOOD))
+    s.tr_put(tr_robed(8, TR_SAGE1, CHALK), tr_cooler(), Doing { side: -1.0, ..sitting(.Talk, 0.30, 0.0, 0) })
+    s.tr_put(tr_bare(vendor(7)), tr_carrier(), holding(.Stand, .Linen, TR_TILE))
+    s.tr_put(tr_bare(vendor(9)), tr_hanger(), Doing { act: .Hang, dye: MADDER })
+    s.tr_put(tr_robed(18, SAFFRON, TR_UMBER), tr_changer(), sitting(.Fan, 0.30, 1.0, TR_TILE))
+    s.tr_put(grower(0), tr_waterer(), Doing { act: .Water, far: 0.32, dye: SAGE })
+    s.tr_put(grower(5), tr_planter(), Doing { act: .Plant, dye: MARIGOLD })
+    s.tr_put(citizen(6), tr_diner(), sitting(.Eat, SEAT, DESK, RUST))
+    s.tr_put(citizen(9), tr_luncher(), sitting(.Talk, SEAT, 0.0, 0))
+    s.tr_put(citizen(17), tr_launderer(), Doing { act: .Hang, dye: MADDER })
+    s.tr_put(kid(5), tr_feeder(), Doing { act: .Feed, dye: IVORY })
+    s.tr_put(citizen(2), tr_leaner(), Doing { act: .Lean, far: 0.56 })
+    s.tr_put(grower(4), tr_climber(), holding(.Stand, .Crate, SCARLET))
+    s.tr_put(vendor(3), tr_baker(), Doing { act: .Bake, side: 1.0, far: 0.68 })
+
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.1, far: 0.0, side: -1.0, dye: CHESTNUT }, TR_KITCHEN.world(2.75, 0.0, -0.75), 0.9, 12, 3)
+    s
+}
+
+pub fn terraces_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i {
+        0 => k.tr_laundry(t)
+        1 => k.tr_mill_vanes(t)
+        2 | 3 | 4 | 5 => k.tr_soak(stage, i - 2, t)
+        6 => k.tr_pour(stage, t)
+        7 | 8 | 9 | 10 => k.tr_steam(i - 7, t)
+        11 => k.tr_soak(stage, 4, t)
+        12 | 13 => k.tr_sort(stage, i - 12, t)
+        _ => {}
+    }
+}

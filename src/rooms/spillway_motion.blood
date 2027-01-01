@@ -1,0 +1,72 @@
+namespace town
+
+const SW_REACH: f32 = 0.30
+const SW_HANDWHEEL: f32 = 0.70
+
+const SW_M_CRANK: u64 = 0
+const SW_M_VANE: u64 = 1
+const SW_M_SPRAY: u64 = 2
+const SW_M_FOLK: u64 = 3
+
+fn sw_vane_at() -> V3 { sw_rear(v3(SW_TX, SW_MAST, SW_TZ)) }
+
+fn sw_moves() -> Vec<Moving> {
+    let out: Vec<Moving> = [
+        Moving { name: "crank", frames: 16, hold: 2, at: SW_FLY, ppm: 180.0 },
+        Moving { name: "vane", frames: 12, hold: 2, at: sw_vane_at(), ppm: 140.0 },
+        Moving { name: "distributor", frames: 20, hold: 3, at: sw_rear(v3(SW_AIR_X, SW_ARMS, SW_HEAD_Z)), ppm: 130.0 }]
+    for i in 0..SW_HANDS { let h = sw_hand(i); out.push(Moving { name: h.name, frames: 16, hold: 3, at: h.at, ppm: 200.0 }) }
+    for i in 0..SW_TIPPERS { out.push(Moving { name: "tipper", frames: 24, hold: 3, at: sw_rear(sw_pivot(i)), ppm: 140.0 }) }
+    out
+}
+
+fn Kit.sw_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let first = SW_M_FOLK + SW_HANDS
+    if i == SW_M_CRANK { k.sw_crank(t) }
+    else if i == SW_M_VANE { k.sw_vane(t) }
+    else if i == SW_M_SPRAY { k.sw_distributor(t) }
+    else if i < first { k.sw_worker(i - SW_M_FOLK, t, stage) }
+    else if i < first + SW_TIPPERS { k.sw_tipper(i - first, t) }
+    else if i == SW_M_CAGE { k.sw_cage(stage.folk[SW_HANDS + 1], t) }
+    else if i == SW_M_BALLAST { k.sw_ballast() }
+    else if i == SW_M_CARRIER || i == SW_M_CARRIER + 1 { k.sw_carrier(stage.folk[SW_HANDS], if i == SW_M_CARRIER { 1.0 } else { -1.0 }, t) }
+}
+
+fn Kit.sw_crank(mut k: Kit, t: f32) {
+    let c = SW_FLY
+    let a = -t * TAU
+    let r: f32 = 0.32
+    k.use(ENAMEL, VERDIGRIS)
+    k.sw_hoop(c, r, 0.035)
+    for i in 0..6 { let q = a + f(i) / 6.0 * TAU; k.tube([c, c.add(v3(cos(q + 0.15) * r * 0.5, sin(q + 0.15) * r * 0.5, 0.0)), c.add(v3(cos(q) * r, sin(q) * r, 0.0))], [0.018], 5) }
+    k.use(COPPER, 0)
+    k.rod(c.add(v3(0.0, 0.0, -0.04)), c.add(v3(0.0, 0.0, 0.06)), 0.07, 12)
+    let throw_: f32 = 0.09
+    let len: f32 = 0.30
+    let z = SW_PISTON.z - c.z
+    let pin = c.add(v3(cos(a) * throw_, sin(a) * throw_, z))
+    let head = v3(pin.x + sqrt(len * len - (pin.y - c.y) * (pin.y - c.y)), c.y, c.z + z)
+    k.rod(c.add(v3(0.0, 0.0, z - 0.03)), pin.add(v3(0.0, 0.0, -0.03)), 0.028, 6)
+    k.use(STEEL, SILVER)
+    k.rod(pin, head, 0.02, 6)
+    k.rod(head, v3(SW_PISTON.x, c.y, c.z + z), 0.016, 6)
+    k.use(COPPER, 0)
+    k.block(head.x, head.y - 0.05, head.z, 0.08, 0.10, 0.07)
+    k.ball(pin, v3(0.03, 0.03, 0.03), 8)
+}
+
+fn Kit.sw_vane(mut k: Kit, t: f32) {
+    let c = sw_vane_at()
+    k.use(STEEL, CHARCOAL)
+    k.ball(c, v3(0.07, 0.07, 0.07), 8)
+    for i in 0..3 {
+        let a = (f(i) + t) / 3.0 * TAU
+        let p = sw_round(c.x, c.z, 0.42, a, c.y)
+        k.use(STEEL, CHARCOAL)
+        k.rod(c, p, 0.015, 5)
+        k.use(COPPER, 0)
+        let b = k.put(sw_at(p).then(turn_y(a + PI * 0.5)).then(turn_x(PI * 0.5)))
+        k.lathe([v2(0.0, -0.10), v2(0.07, -0.07), v2(0.11, 0.0), v2(0.11, 0.03)], 12)
+        k.at = b
+    }
+}

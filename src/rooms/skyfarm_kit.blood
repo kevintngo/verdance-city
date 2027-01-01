@@ -1,0 +1,315 @@
+namespace town
+
+fn Kit.sf_cyl(mut k: Kit, a: V3, b: V3, r: f32, sides: u64) {
+    let e = b.sub(a)
+    let l = e.len()
+    let y = e.mul(1.0 / max(l, 0.0001))
+    let x = any_square(y)
+    let z = x.cross(y)
+    let back = k.put(Xf { x, y, z, o: a })
+    k.lathe([v2(0.0, 0.0), v2(r, 0.0), v2(r, l), v2(0.0, l)], sides)
+    k.at = back
+}
+
+fn Kit.sf_disc(mut k: Kit, x: f32, y: f32, z: f32, r: f32, t: f32) { k.prism(ring2(x, y, r, 20), z - t, z) }
+
+fn Kit.sf_ring(mut k: Kit, c: V3, r: f32, t: f32) {
+    k.tube([c.add(v3(cos(f(i) / 24.0 * TAU) * r, sin(f(i) / 24.0 * TAU) * r, 0.0)) for i in 0..25], [t], 6)
+}
+
+fn Kit.sf_hoop(mut k: Kit, x: f32, y: f32, z: f32, r: f32, t: f32) {
+    k.tube([v3(x + cos(f(i) / 28.0 * TAU) * r, y, z + sin(f(i) / 28.0 * TAU) * r) for i in 0..29], [t], 5)
+}
+
+fn Kit.sf_rib(mut k: Kit, path: [V2], w0: f32, w1: f32, z0: f32, z1: f32) {
+    let line = curve([v3(q.x, q.y, 0.0) for q in path], 6)
+    let out: Vec<V2> = []
+    let back: Vec<V2> = []
+    let n = line.len()
+    for i in 0..n {
+        let q = line[umin(i + 1, n - 1)].sub(line[if i > 0 { i - 1 } else { 0 }])
+        let w = mix(w0, w1, f(i) / f(n - 1))
+        let s = v3(-q.y, q.x, 0.0).norm().mul(w * 0.5)
+        out.push(v2(line[i].x - s.x, line[i].y - s.y))
+        back.push(v2(line[i].x + s.x, line[i].y + s.y))
+    }
+    for i in 0..n { out.push(back[n - 1 - i]) }
+    k.prism(out, z0, z1)
+}
+
+fn Kit.sf_bar(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, z: f32, t: f32) { k.timber(v2(x0, y0), v2(x1, y1), w, z, t) }
+
+fn Kit.sf_xpanel(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, w: f32) {
+    let t: f32 = 0.035
+    k.box(x0, y0, z, x1, y0 + w, z + t)
+    k.box(x0, y1 - w, z, x1, y1, z + t)
+    k.box(x0, y0 + w, z, x0 + w, y1 - w, z + t)
+    k.box(x1 - w, y0 + w, z, x1, y1 - w, z + t)
+    k.sf_bar(x0 + w, y0 + w, x1 - w, y1 - w, w * 0.85, z, t * 0.8)
+    k.sf_bar(x0 + w, y1 - w, x1 - w, y0 + w, w * 0.85, z, t * 0.7)
+}
+
+fn sf_produce(kind: u64) -> [u32; 3] {
+    match kind % 8 {
+        0 => [SCARLET, BARNRED, SCARLET]
+        1 => [MARIGOLD, ORANGE, OCHRE]
+        2 => [CLOVER, LICHEN, FERN]
+        3 => [PLUM, WINE, PLUM]
+        4 => [MUSTARD, OCHRE, SUNLEAF]
+        5 => [RUST, TERRACOTTA, ORANGE]
+        6 => [KHAKI, OCHRE, LOAM]
+        _ => [BRICKRED, LICHEN, MUSTARD]
+    }
+}
+
+fn Kit.sf_crate(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, turn: f32, kind: u64) {
+    let back = k.put(stand_at(x, y, z, turn))
+    let a = w * 0.5
+    let b = d * 0.5
+    k.use(OAK, WALNUT)
+    k.box(-a + 0.02, 0.0, -b + 0.02, a - 0.02, h * 0.9, b - 0.02)
+    k.use(OAK, ASHWOOD)
+    let n: u64 = if h > 0.2 { 3 } else { 2 }
+    for i in 0..n {
+        let y0 = h * f(i) / f(n) + 0.01
+        let y1 = h * (f(i) + 0.78) / f(n)
+        k.box(-a, y0, b - 0.02, a, y1, b)
+        k.box(-a, y0, -b, a, y1, -b + 0.02)
+        k.box(-a, y0, -b, -a + 0.02, y1, b)
+        k.box(a - 0.02, y0, -b, a, y1, b)
+    }
+    k.use(OAK, CEDAR)
+    for s in [-1.0f32, 1.0] { k.box(s * (a - 0.02) - 0.022, 0.0, b - 0.01, s * (a - 0.02) + 0.022, h, b + 0.012) }
+    if kind < 9 { k.sf_fill(-a + 0.03, -b + 0.03, a - 0.03, b - 0.03, h * 0.9, kind) }
+    k.at = back
+}
+
+fn Kit.sf_fill(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, kind: u64) {
+    let c = sf_produce(kind)
+    let what = kind % 8
+    if what == 2 {
+        let n = umax(((x1 - x0) / 0.13).to_u64(), 1)
+        for i in 0..n {
+            let p = v3(mix(x0, x1, (f(i) + 0.5) / f(n)), y, mix(z0, z1, 0.5 + 0.2 * sin(f(i) * 2.0)))
+            k.use(PETAL, c[i % 3])
+            k.ball(p.add(v3(0.0, 0.03, 0.0)), v3(0.07, 0.06, 0.07), 8)
+            k.use(BLADE, if i % 2 == 0 { LICHEN } else { CLOVER })
+            for q in 0..5 { let g = f(q) * 1.26 + f(i); k.leaf(p, v3(cos(g), 0.7, sin(g)).norm(), v3(0.0, 1.0, 0.3).norm(), 0.11, 0.08) }
+        }
+        return
+    }
+    if what == 5 {
+        let n = umax(((x1 - x0) / 0.06).to_u64(), 2)
+        for i in 0..n {
+            let px = mix(x0 + 0.02, x1 - 0.02, f(i) / f(n - 1))
+            let py = y + 0.025 + 0.03 * f(i % 2)
+            k.use(PETAL, if i % 3 == 0 { MARIGOLD } else { ORANGE })
+            k.tube([v3(px, py, z1 + 0.02), v3(px + 0.01, py + 0.02, z0 + 0.06)], [0.006, 0.024], 6)
+            k.use(BLADE, CLOVER)
+            k.leaf(v3(px + 0.01, py + 0.02, z0 + 0.06), v3(0.2 * sin(f(i)), 0.6, -0.8).norm(), v3(0.0, 1.0, 0.5).norm(), 0.12, 0.04)
+        }
+        return
+    }
+    let r: f32 = if what == 3 { 0.045 } else { 0.04 }
+    let nx = umax(((x1 - x0) / (r * 1.9)).to_u64(), 1)
+    let nz = umax(((z1 - z0) / (r * 1.9)).to_u64(), 1)
+    k.use(PETAL, c[1])
+    k.box(x0, y - 0.02, z0, x1, y + 0.01, z1)
+    for j in 0..nz { for i in 0..nx {
+        let u = (f(i) + 0.5) / f(nx)
+        let v = (f(j) + 0.5) / f(nz)
+        let lift_ = 0.05 * sin(u * PI) * sin(v * PI)
+        k.use(PETAL, c[(i * 7 + j * 3 + kind) % 3])
+        let p = v3(mix(x0, x1, u) + 0.008 * sin(f(i * 5 + j)), y + r * 0.6 + lift_, mix(z0, z1, v))
+        if what == 3 { k.ball(p, v3(r * 0.8, r * 0.8, r * 1.6), 8) } else { k.ball(p, v3(r, r * 0.92, r), 8) }
+    } }
+}
+
+fn Kit.sf_stack(mut k: Kit, x: f32, y: f32, z: f32, n: u64, kind: u64) {
+    for i in 0..n {
+        let o = 0.03 * sin(f(i * 3 + kind) * 1.7)
+        k.sf_crate(x + o, y + 0.26 * f(i), z, 0.46, 0.26, 0.34, 0.12 * sin(f(i + kind) * 2.3), if i + 1 == n { kind } else { 9 })
+    }
+}
+
+fn Kit.sf_bale(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32) {
+    let back = k.put(stand_at(x, y, z, turn).then(scale(s, s, s)))
+    k.use(SF_HAY, 0)
+    k.prism(rounded2(-0.36, 0.0, 0.36, 0.36, 0.05), -0.22, 0.22)
+    k.use(OAK, LOAM)
+    for q in [-0.17f32, 0.17] { k.box(q - 0.008, -0.003, -0.225, q + 0.008, 0.364, 0.225) }
+    for i in 0..10 {
+        let px = -0.33 + 0.066 * f(i)
+        let py = 0.05 + 0.27 * unit(hash(i.to_u32() * 13 + 5))
+        k.touch([v3(px, py, 0.226), v3(px + 0.07, py + 0.03 * sin(f(i) * 3.0), 0.226)], 1.4, 19, 1, 0.8)
+    }
+    k.at = back
+}
+
+fn Kit.sf_round_bale(mut k: Kit, x: f32, y: f32, z: f32, r: f32, turn: f32) {
+    let back = k.put(stand_at(x, y + r * 0.95, z, turn))
+    k.use(SF_HAY, 0)
+    k.sf_cyl(v3(0.0, 0.0, -r * 0.9), v3(0.0, 0.0, r * 0.9), r, 20)
+    for i in 0..26 {
+        let a = f(i) * 2.4
+        let q = r * 0.85 * sqrt((f(i) + 0.5) / 26.0)
+        let p = v3(cos(a) * q, sin(a) * q, r * 0.9 + 0.006)
+        let g = a * 1.7
+        k.faint_mark([p, p.add(v3(cos(g) * 0.09, sin(g) * 0.09, 0.0))], 1.5, 7, 0.7)
+    }
+    k.at = back
+}
+
+fn Kit.sf_pail(mut k: Kit, x: f32, y: f32, z: f32, s: f32, paint: u32) {
+    k.use(STEEL, paint)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.10 * s, 0.0), v2(0.135 * s, 0.24 * s), v2(0.125 * s, 0.24 * s), v2(0.10 * s, 0.05 * s), v2(0.0, 0.05 * s)], 16)
+    k.mark([v3(x + cos(f(i) / 10.0 * PI) * 0.13 * s, y + 0.23 * s + sin(f(i) / 10.0 * PI) * 0.12 * s, z) for i in 0..11], 1.4, 0)
+}
+
+fn Kit.sf_readout(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(STEEL, CHARCOAL)
+    k.box(x - w * 0.5, y - h * 0.5, z - 0.06, x + w * 0.5, y + h * 0.5, z)
+    k.use(SCREEN, 0)
+    k.flat([v3(x - w * 0.4, y - h * 0.05, z + 0.004), v3(x + w * 0.4, y - h * 0.05, z + 0.004), v3(x + w * 0.4, y + h * 0.36, z + 0.004), v3(x - w * 0.4, y + h * 0.36, z + 0.004)])
+    for i in 0..3 {
+        k.use(ENAMEL, [VERMILION, SAFFRON, MALACHITE][i])
+        let q = x + (f(i) - 1.0) * w * 0.26
+        k.box(q - w * 0.08, y - h * 0.36, z, q + w * 0.08, y - h * 0.18, z + 0.012)
+    }
+}
+
+fn Kit.sf_valve(mut k: Kit, x: f32, y: f32, z: f32, r: f32, paint: u32) {
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(x, y, z - 0.12), v3(x, y, z), r * 0.18, 6)
+    k.use(ENAMEL, paint)
+    k.sf_ring(v3(x, y, z), r, r * 0.14)
+    for i in 0..4 { let a = f(i) * PI * 0.5 + 0.4; k.rod(v3(x, y, z), v3(x + cos(a) * r, y + sin(a) * r, z), r * 0.09, 5) }
+}
+
+fn Kit.sf_tool(mut k: Kit, foot: V3, top: V3, kind: u64) {
+    let e = top.sub(foot).norm()
+    let side = v3(e.y, -e.x, 0.0).norm()
+    k.use(OAK, ASHWOOD)
+    let neck = if kind == 1 { top.go(e, -0.05) } else { foot.go(e, 0.26) }
+    if kind == 1 { k.rod(foot, top, 0.016, 6) } else { k.rod(neck, top, 0.016, 6) }
+    k.use(STEEL, CHARCOAL)
+    match kind % 4 {
+        0 => {
+            k.rod(neck.go(side, -0.09), neck.go(side, 0.09), 0.012, 5)
+            for i in 0..4 { let o = (f(i) - 1.5) * 0.058; k.rod(neck.go(side, o), foot.go(side, o), 0.008, 4) }
+        }
+        1 => {
+            k.rod(top.go(side, -0.18), top.go(side, 0.18), 0.014, 5)
+            for i in 0..8 { let p = top.go(side, (f(i) - 3.5) * 0.05); k.rod(p, p.add(v3(0.0, 0.0, 0.07)).go(e, 0.02), 0.007, 4) }
+        }
+        2 => {
+            let b = k.put(Xf { x: side, y: e, z: side.cross(e), o: foot })
+            k.prism([v2(0.0, 0.0), v2(0.09, 0.07), v2(0.09, 0.26), v2(-0.09, 0.26), v2(-0.09, 0.07)], -0.01, 0.01)
+            k.at = b
+        }
+        _ => {
+            let b = k.put(Xf { x: side, y: e, z: side.cross(e), o: foot.go(e, 0.18) })
+            k.box(-0.08, 0.0, 0.0, 0.08, 0.08, 0.02)
+            k.at = b
+            k.use(OAK, ASHWOOD)
+            k.rod(foot.go(e, 0.2), neck, 0.016, 6)
+        }
+    }
+}
+
+fn Kit.sf_bench(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, h: f32, wood_: u32) {
+    k.use(OAK, wood_)
+    k.box(x0, y + h - 0.05, z0, x1, y + h, z1)
+    k.use(OAK, CEDAR)
+    for x in [x0 + 0.06, x1 - 0.06] { for z in [z0 + 0.06, z1 - 0.06] { k.block(x, y, z, 0.055, h - 0.05, 0.055) } }
+    k.box(x0 + 0.06, y + h - 0.12, z1 - 0.08, x1 - 0.06, y + h - 0.05, z1 - 0.05)
+    k.box(x0 + 0.05, y + 0.12, z0 + 0.05, x1 - 0.05, y + 0.15, z1 - 0.05)
+}
+
+fn Kit.sf_shelf(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, d: f32) {
+    k.use(OAK, CEDAR)
+    k.box(x0, y - 0.035, z, x1, y, z + d)
+    k.use(STEEL, CHARCOAL)
+    for x in [x0 + 0.12, x1 - 0.12] { k.strut(v3(x, y - 0.2, z + 0.01), v3(x, y - 0.04, z + d * 0.8), 0.025, 0.025) }
+}
+
+fn Kit.sf_fill_light(mut k: Kit, x: f32, y: f32, z: f32, power_: f32) { k.lamp(v3(x, y, z), power_, 0.5, 3.8, v3(1.0, 0.92, 0.82)) }
+
+fn sf_spow(v: f32, p: f32) -> f32 { if v < 0.0 { -power(-v, p) } else { power(v, p) } }
+
+fn Kit.sf_hanger(mut k: Kit, x: f32, y: f32, z: f32, drop: f32, s: f32) {
+    let c = y - drop
+    for o in [-0.12f32, 0.0, 0.12] { k.mark([v3(x, y, z), v3(x + o * s, c, z + 0.03)], 1.2, 7) }
+    k.use(PAINTED, TERRACOTTA)
+    k.turned(x, c - 0.16 * s, z, [v2(0.0, 0.0), v2(0.08 * s, 0.0), v2(0.14 * s, 0.16 * s), v2(0.0, 0.15 * s)], 14)
+    k.foliage(v3(x, c + 0.03, z), v3(0.17, 0.11, 0.14).mul(s), GREENS, 0.09)
+    k.spill(x - 0.12 * s, x + 0.12 * s, c, z + 0.13 * s, 0.45 * s, 2.0, 0)
+}
+
+fn Kit.sf_sack(mut k: Kit, x: f32, y: f32, z: f32, s: f32, paint: u32) {
+    k.use(CANVAS, paint)
+    k.ball(v3(x, y + 0.17 * s, z), v3(0.2 * s, 0.19 * s, 0.15 * s), 12)
+    k.ball(v3(x + 0.01, y + 0.30 * s, z), v3(0.13 * s, 0.12 * s, 0.11 * s), 10)
+    k.turned(x + 0.01, y + 0.39 * s, z, [v2(0.04 * s, 0.0), v2(0.03 * s, 0.04 * s), v2(0.07 * s, 0.10 * s), v2(0.0, 0.09 * s)], 10)
+    k.use(PAINTED, BARNRED)
+    k.spot2(x, y + 0.18 * s, z + 0.152 * s, 0.06 * s, 0.05 * s)
+}
+
+fn Kit.sf_board(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(OAK, CEDAR)
+    k.box(x - w * 0.5 - 0.04, y - h * 0.5 - 0.04, z, x + w * 0.5 + 0.04, y + h * 0.5 + 0.04, z + 0.03)
+    k.use(PAINTED, SPRUCE)
+    k.box(x - w * 0.5, y - h * 0.5, z + 0.03, x + w * 0.5, y + h * 0.5, z + 0.035)
+    let n = umax((h / 0.11).to_u64(), 2)
+    for i in 0..n {
+        let ly = y + h * 0.5 - 0.09 - f(i) * (h - 0.14) / f(n)
+        let l = w * (0.35 + 0.3 * unit(hash(i.to_u32() * 7 + 3)))
+        let x0 = x - w * 0.4
+        k.faint_mark([v3(x0 + l * f(j) / 8.0, ly + 0.012 * sin(f(j) * 2.7 + f(i)), z + 0.04) for j in 0..9], if i == 0 { 2.4 } else { 1.5 }, if i == 0 { 19 } else { 1 }, 0.85)
+        if i > 0 { k.faint_mark([v3(x + w * 0.26, ly, z + 0.04), v3(x + w * 0.38, ly, z + 0.04)], 1.5, 1, 0.8) }
+    }
+}
+
+fn Stage.sf_who(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    s.stay(who, at, turn, what, 16, 3)
+}
+
+fn Kit.sf_seat(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(OAK, CEDAR)
+    k.box(x - w * 0.5, y + h - 0.05, z - 0.15, x + w * 0.5, y + h, z + 0.15)
+    k.use(OAK, WALNUT)
+    for s in [-1.0f32, 1.0] { k.box(x + s * (w * 0.5 - 0.1) - 0.03, y, z - 0.12, x + s * (w * 0.5 - 0.1) + 0.03, y + h - 0.05, z + 0.12) }
+}
+
+fn Kit.sf_backframe(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, posts: [f32]) {
+    let z = -SF_DEEP
+    k.use(SF_WHITEWOOD, 0)
+    k.box(x0, y1 - 0.24, z, x1, y1, z + 0.14)
+    k.use(SF_WHITEWOOD, 0)
+    for x in posts { k.box(x - 0.1, y0, z, x + 0.1, y1 - 0.24, z + 0.12) }
+}
+
+fn sf_wall(x: f32, y: f32, z: f32, side: f32) -> Xf { stand_at(x, y, z, -side * PI * 0.5) }
+
+fn Kit.sf_side_poster(mut k: Kit, x: f32, y: f32, z: f32, side: f32, w: f32, h: f32, kind: u64, color: u32) {
+    let b = k.put(sf_wall(x, y, z, side))
+    k.poster(0.0, 0.0, 0.0, w, h, kind, color)
+    k.at = b
+}
+
+fn Kit.sf_side_shelves(mut k: Kit, x: f32, y: f32, z: f32, side: f32, w: f32, rows: u64, kind: u64) {
+    let b = k.put(sf_wall(x, y, z, side))
+    for i in 0..rows {
+        let sy = 0.42 * f(i)
+        k.sf_shelf(-w * 0.5, w * 0.5, sy, 0.0, 0.24)
+        k.stock(-w * 0.5, w * 0.5, sy, 0.12, 0.32, (kind + i) % 5)
+    }
+    k.at = b
+}
+
+fn Kit.sf_side_door(mut k: Kit, x: f32, y: f32, z: f32, side: f32, paint: u32) {
+    let b = k.put(sf_wall(x, y, z, side))
+    k.door(0.0, 0.0, 0.0, 0.95, 1.95, paint)
+    k.at = b
+}

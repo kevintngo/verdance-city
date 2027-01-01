@@ -1,0 +1,212 @@
+namespace town
+
+fn deci(x: f32) -> str {
+    let n = (abs(x) * 10000.0 + 0.5).to_u64()
+    let part = n % 10000
+    let pad = if part < 10 { "000" } else if part < 100 { "00" } else if part < 1000 { "0" } else { "" }
+    let sign = if x < 0.0 { "-" } else { "" }
+    "$sign${n / 10000}.$pad$part"
+}
+pub fn hex(c: u32) -> V3 { v3(((c >> 16) & 255).to_f32() / 255.0, ((c >> 8) & 255).to_f32() / 255.0, (c & 255).to_f32() / 255.0) }
+pub fn unbent(x: f32) -> f32 { if x <= 0.04045 { x / 12.92 } else { std.f32.pow((x + 0.055) / 1.055, 2.4) } }
+fn root3(x: f32) -> f32 { std.f32.pow(max(x, 0.0), 0.33333333) }
+
+fn lab_of(c: u32) -> V3 {
+    let s = hex(c)
+    let q = v3(unbent(s.x), unbent(s.y), unbent(s.z))
+    let l = root3(q.dot(v3(0.41222147, 0.53633254, 0.05144599)))
+    let m = root3(q.dot(v3(0.21190350, 0.68069955, 0.10739696)))
+    let n = root3(q.dot(v3(0.08830246, 0.28171884, 0.62997870)))
+    v3(0.21045426 * l + 0.79361779 * m - 0.00407205 * n, 1.97799850 * l - 2.42859221 * m + 0.45059371 * n, 0.02590404 * l + 0.78277177 * m - 0.80867577 * n)
+}
+
+pub fn whole_glsl() -> str {
+    """
+    #version 300 es
+    uniform float hung;
+    out vec2 at;
+    void main() {
+        vec2 p = vec2(float(gl_VertexID << 1 & 2), float(gl_VertexID & 2));
+        at = vec2(p.x, mix(p.y, 1. - p.y, hung));
+        gl_Position = vec4(p * 2. - 1., 0., 1.);
+    }
+    """
+}
+
+pub fn part_glsl() -> str {
+    """
+    #version 300 es
+    uniform vec4 place;
+    out vec2 at;
+    void main() {
+        at = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+        gl_Position = vec4(mix(place.xy, place.zw, at) * 2. - 1., 0., 1.);
+    }
+    """
+}
+
+pub fn head_glsl() -> str {
+    """
+    #version 300 es
+    precision highp float;
+    precision highp int;
+    precision highp sampler2D;
+    in vec2 at;
+    out vec4 ink;
+    uniform sampler2D sheet, folk, fair, calm, tooth, fill, dusk, air, ridge, chart, was;
+    uniform vec3 here;
+    uniform vec2 size;
+    uniform float reach, strength, weather, pens, now, lit, dots;
+    float light(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+    vec3 page(vec2 u) { vec4 f = texture(folk, u); return texture(sheet, u).rgb * (1. - f.a) + f.rgb; }
+
+    """
+}
+
+fn dice_glsl() -> str {
+    """
+    uint stir(uvec2 q) {
+        uint h = q.x * 0x9E3779B1u ^ (q.y + 0x7F4A7C15u) * 0x85EBCA77u;
+        h = (h ^ h >> 15) * 0xC2B2AE3Du;
+        h = (h ^ h >> 13) * 0x27D4EB2Fu;
+        return h ^ h >> 16;
+    }
+    float roll(vec2 cell, uint seed) { return float(stir(uvec2(ivec2(cell)) + seed * 7919u) >> 8) / 16777215.; }
+
+    """
+}
+
+pub fn tooth_glsl() -> str {
+    """
+    ${head_glsl()}${dice_glsl()}
+    float lump(vec2 p, float wrap, uint seed) {
+        vec2 i = floor(p), f = p - i;
+        f = f * f * f * (f * (f * 6. - 15.) + 10.);
+        vec2 j = mod(i + 1., wrap);
+        i = mod(i, wrap);
+        return mix(mix(roll(i, seed), roll(vec2(j.x, i.y), seed), f.x), mix(roll(vec2(i.x, j.y), seed), roll(j, seed), f.x), f.y);
+    }
+    float cloud(vec2 p, float wrap, uint seed) {
+        float sum = 0., part = .5;
+        for (int i = 0; i < 4; i++) { sum += lump(p, wrap, seed + uint(i)) * part; p *= 2.; wrap *= 2.; part *= .5; }
+        return clamp((sum / .9375 - .5) * 1.7 + .5, 0., 1.);
+    }
+    void main() {
+        vec2 p = at * 512.;
+        float grain = lump(p / 4., 128., 3u) * .34 + lump(p / 2., 256., 5u) * .42 + roll(floor(p), 7u) * .24;
+        ink = vec4(clamp((grain - .5) * 1.75 + .5, 0., 1.), cloud(p / 32., 16., 11u), cloud(p / 32., 16., 23u), roll(floor(p), 31u));
+    }
+    """
+}
+
+fn gather_glsl(from: str, pull: str, last: str) -> str {
+    """
+    ${head_glsl()}${colors_glsl()}
+    vec3 bright(vec2 u) { return texture(fair, u).rgb; }
+    void main() {
+        vec2 u = reach / size;
+        vec4 sum = vec4(0.);
+        for (int i = 0; i < 17; i++) {
+            float a = float(i) * 2.399963, r = sqrt(float(i) / 16.);
+            vec3 c = ${from}(at + vec2(cos(a), sin(a)) * r * u);
+            float w = exp(light(c) * ${pull});
+            sum += vec4(c * w, w);
+        }
+        ink = vec4($last(sum.rgb / sum.a), 1.);
+    }
+    """
+}
+pub fn fair_glsl() -> str { gather_glsl("page", "15.", "turned") }
+pub fn calm_glsl() -> str { gather_glsl("bright", "-11.", "vec3") }
+
+pub fn hang_glsl() -> str {
+    """
+    ${head_glsl()}
+    void main() { ink = vec4(texture(chart, at).rgb, 1.) * lit; }
+    """
+}
+
+fn colors_glsl() -> str {
+    """
+    vec3 lab(vec3 c) {
+        c = mix(c / 12.92, pow((max(c, 0.) + .055) / 1.055, vec3(2.4)), step(.04045, c));
+        vec3 q = pow(max(mat3(.41222147, .21190350, .08830246, .53633254, .68069955, .28171884, .05144599, .10739696, .62997870) * c, 0.), vec3(1. / 3.));
+        return mat3(.21045426, 1.97799850, .02590404, .79361779, -2.42859221, .78277177, -.00407205, .45059371, -.80867577) * q;
+    }
+    vec3 shown(vec3 l) {
+        vec3 q = mat3(1., 1., 1., .39633778, -.10556135, -.08948418, .21580376, -.06385417, -1.29148555) * l;
+        vec3 c = max(mat3(4.07674166, -1.26843800, -.00419609, -3.30771159, 2.60975740, -.70341861, .23096993, -.34131940, 1.70761470) * (q * q * q), 0.);
+        return clamp(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 0., 1.);
+    }
+    uniform float leaf;
+    vec3 turned(vec3 c) {
+        if (leaf <= 0.) return c;
+        vec3 l = lab(c);
+        float far = length(l.yz), green = smoothstep(.004, .030, -l.y) * smoothstep(.5, 1., l.z / max(-l.y, .004)) * step(here.y + (at.y - .5) * size.y / here.z, 180.), way = mix(.34, 1.02, clamp(l.x * 1.5 - .55 + l.z, 0., 1.));
+        l.yz = mix(l.yz, vec2(cos(way), sin(way)) * min(far * 1.35 + .012, .17), green * leaf);
+        l.x += .02 * green * leaf;
+        return shown(l);
+    }
+
+    """
+}
+
+fn grade_glsl() -> str {
+    """
+    uniform vec4 low, high, turn;
+    vec3 graded(vec3 c) {
+        vec3 l = lab(c);
+        float t = clamp(l.x, 0., 1.);
+        l.yz = l.yz * high.w * turn.w + mix(low.yz, high.yz, smoothstep(.15, .95, t)) + vec2(.012, .045) * turn.x * (.35 + .65 * t);
+        t = mix(low.x, high.x, pow(t, exp2(-turn.y)));
+        t = .62 + (t - .62) * low.w * turn.z;
+        return shown(vec3(t, l.yz));
+    }
+
+    """
+}
+
+fn pens_glsl() -> str {
+    """
+    vec3 lined(vec3 c, vec2 u) {
+        if (abs(pens - 1.) < .01) return c;
+        vec3 b = max(texture(calm, u).rgb, .02);
+        return clamp(b * pow(clamp(c / b, .02, 1.15), vec3(pens)), 0., 1.);
+    }
+    vec3 drew(vec2 u) { return lined(turned(page(u)), u); }
+
+    """
+}
+
+fn arrival_glsl(way: [f32; 2]) -> str {
+    let far = if way[0] == 0.0 && way[1] == 0.0 { "length(v) / length(vec2(size.x / size.y, 1.)) * 2. - 1." } else { "dot(v / vec2(size.x / size.y, 1.), vec2(${deci(way[0])}, ${deci(way[1])}))" }
+    """
+    uniform float come;
+    uniform vec3 whence;
+    vec3 arriving(vec3 c, vec2 m) {
+        if (come >= 1.) return c;
+        float wide = size.y / (here.z * 180.) / 14.;
+        vec2 v = (at - .5) * 2. * vec2(size.x / size.y, -1.);
+        vec3 old = texture(was, (m * vec2(180., -180.) - whence.xy) * whence.z / size + .5).rgb;
+        float far = ${far};
+        float d = come * 3.1 - 1.55 - far + (texture(tooth, m * .016 / wide).g - .5) * .62 + (texture(tooth, m * .071 / wide).b - .5) * .20;
+        float wet = smoothstep(0., .34, d);
+        c = mix(old, c, wet) * (1. - .16 * smoothstep(.05, .0, abs(d - .03)));
+        return c;
+    }
+
+    """
+}
+
+pub fn style_glsl(own: str, way: [f32; 2]) -> str {
+    """
+    ${head_glsl()}${dice_glsl()}${colors_glsl()}${grade_glsl()}${pens_glsl()}${arrival_glsl(way)}${own}
+
+    void main() {
+        vec2 m = (here.xy + (at - .5) * size / here.z) / vec2(180., -180.);
+        vec3 c = strength < 1. ? drew(at) : vec3(0.);
+        if (strength > 0.) c = mix(c, drawn(m), strength);
+        ink = vec4(arriving(graded(c), m), 1.);
+    }
+    """
+}

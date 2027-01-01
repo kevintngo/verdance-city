@@ -1,0 +1,128 @@
+namespace town
+
+fn Kit.wf_ear(mut k: Kit, neck: V3, e: V3, l: f32, tone: u32, fine: bool) {
+    let side = v3(e.y, -e.x, 0.0).norm()
+    let n = v3(0.0, 0.5, 1.0).norm()
+    k.use(STRAW, tone)
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    let tip = neck.go(e, l)
+    let w = l * 0.13
+    let a = neck.go(e, l * 0.3)
+    let b = neck.go(e, l * 0.75)
+    k.tri(neck, a.go(side, w), a.go(side, -w), n, n, n, o, o, o)
+    k.tri(a.go(side, w), b.go(side, w * 0.8), a.go(side, -w), n, n, n, o, o, o)
+    k.tri(a.go(side, -w), b.go(side, w * 0.8), b.go(side, -w * 0.8), n, n, n, o, o, o)
+    k.tri(b.go(side, w * 0.8), tip, b.go(side, -w * 0.8), n, n, n, o, o, o)
+    if fine {
+        let z = v3(0.0, 0.0, 0.012)
+        for i in 0..4 {
+            let p = neck.go(e, l * (0.15 + 0.2 * f(i))).add(z)
+            for s in [-1.0f32, 1.0] {
+                let g = p.go(e, l * 0.12 * s * 0.5)
+                k.dye = if (i + if s > 0.0 { 1 } else { 0 }) % 2 == 0 { tone } else { BUTTER }
+                let q = g.go(e, l * 0.24).go(side, s * w * 1.5)
+                k.tri(g, g.go(side, s * w * 1.4).go(e, l * 0.08), q, n, n, n, o, o, o)
+                k.tri(g, q, g.go(e, l * 0.18), n, n, n, o, o, o)
+            }
+        }
+        for s in [-1.0f32, 1.0] { k.faint_mark([b.add(z), tip.go(e, l * 0.6).go(side, s * w * 1.6)], 0.9, 19, 0.7) }
+    } else { k.faint_mark([a.add(v3(0.0, 0.0, 0.01)), neck.go(e, l * 1.5)], 1.0, 19, 0.75) }
+}
+
+fn Kit.wf_stalk(mut k: Kit, p: V3, h: f32, bend: f32, tone: u32) { k.wf_stalk_as(p, h, bend, tone, false) }
+fn Kit.wf_stalk_as(mut k: Kit, p: V3, h: f32, bend: f32, tone: u32, fine: bool) {
+    let dz = k.dice.sway(0.06)
+    let mid = p.add(v3(bend * 0.3 * h, h * 0.6, dz * 0.5))
+    let neck = p.add(v3(bend * h, h, dz))
+    if fine { k.use(STRAW, OCHRE); k.tube([p, mid, neck], [0.009, 0.008, 0.006], 3) } else { k.touch([p, mid, neck], 1.6, 19, 1, 0.9) }
+    let e = v3(0.30 + bend * 1.8 + k.dice.sway(0.25), 1.0 - bend * 0.8, dz * 2.0).norm()
+    k.wf_ear(neck, e, 0.14 + 0.05 * h, tone, fine)
+}
+
+const WF_EARS: [u32; 5] = [SAFFRON, GINKGO, AMBER, MUSTARD, BUTTER]
+
+fn Kit.wf_wheat(mut k: Kit, cx: f32, cz: f32, rx: f32, rz: f32, h: f32, n: u64, seed: u32, fine: bool) {
+    let d = dice(seed)
+    let core: f32 = if fine { 0.55 } else { 0.75 }
+    k.skin(48, 10, { u, v => if noise2(u * 40.0, v * 2.0, seed) > 0.0 { (WF_WHEAT2, 0) } else { (WF_WHEATFIELD, 0) } }, { u, v => v2(v * 3.0, u * 8.0) }, { u, v =>
+        let a = -u * TAU
+        let w = 1.0 + 0.18 * noise2(cos(a) * 1.5 + 3.0, sin(a) * 1.5, seed)
+        let q = sat((v - 0.3) / 0.7)
+        let x = cx + cos(a) * rx * w * 0.85 * (1.0 - q * 0.97)
+        let z = cz + sin(a) * rz * w * 0.85 * (1.0 - q * 0.97)
+        let rag = 0.75 + 0.35 * abs(sin(a * 23.0 + f(seed.to_u64())))
+        v3(x, wf_land(x, z) - 0.05 + h * core * rag * min(v / 0.3, 1.0), z)
+    })
+    for i in 0..n {
+        let a = d.roll() * TAU
+        let q = sqrt(d.roll())
+        let w = 1.0 + 0.18 * noise2(cos(a) * 1.5 + 3.0, sin(a) * 1.5, seed)
+        let x = cx + cos(a) * rx * w * q
+        let z = cz + sin(a) * rz * w * q
+        let gust = 0.12 + 0.08 * sin(x * 1.7 + z * 0.8) + d.sway(0.06)
+        let p = wf_on(x, z)
+        let hh = h * d.span(0.85, 1.12) * mix(1.0, 0.85, step(0.75, 1.0, q))
+        let tone = d.pick(WF_EARS)
+        let front = q > 0.7 && sin(a) > -0.3
+        if front || (fine && i % 3 == 0) {
+            k.wf_stalk_as(p, hh, gust, tone, fine)
+            if i % 2 == 0 { k.use(BLADE, if i % 4 == 0 { OCHRE } else { SUNLEAF }); k.leaf(p.add(v3(0.0, hh * d.span(0.15, 0.5), 0.03)), v3(d.span(-0.3, 1.0), 0.7, 0.2).norm(), v3(0.0, 0.4, 1.0).norm(), 0.28, 0.03) }
+        } else {
+            let top = p.add(v3(gust * hh, hh, 0.0))
+            k.faint_mark([top.add(v3(-0.05, -0.3, 0.0)), top], 1.4, 19, 0.85)
+            k.wf_ear(top, v3(0.30 + gust * 1.8 + d.sway(0.25), 0.9, 0.1).norm(), 0.14 + 0.05 * h, tone, fine)
+        }
+        if i % 29 == 0 { k.bloom(p.add(v3(0.1, hh * 0.95, 0.1)), v3(0.0, 0.5, 1.0).norm(), 0.12, if i % 2 == 0 { CREAM } else { HEATHER }, MARIGOLD, 5) }
+    }
+    k.dye = 0
+}
+
+fn Kit.wf_sheaf(mut k: Kit, p: V3, lean: V3, h: f32) {
+    let b = k.put(bone(p, p.add(lean), v3(0.0, 0.0, 1.0), 1.0))
+    k.use(WF_HAY, 0)
+    k.lathe([v2(0.0, 0.0), v2(0.13 * h, 0.0), v2(0.07 * h, 0.5 * h), v2(0.06 * h, 0.58 * h), v2(0.13 * h, 0.85 * h), v2(0.0, 0.9 * h)], 10)
+    k.use(FABRIC, MADDER)
+    k.lathe([v2(0.072 * h, 0.50 * h), v2(0.07 * h, 0.56 * h)], 10)
+    for i in 0..9 {
+        let a = f(i) * 2.4
+        let o = v3(cos(a) * 0.10 * h, 0.80 * h, sin(a) * 0.10 * h)
+        let e = v3(cos(a) * 0.6, 1.0, sin(a) * 0.6).norm()
+        k.use(STRAW, WF_EARS[i % 5])
+        k.tube([o, o.go(e, 0.10 * h), o.go(e, 0.22 * h)], [0.012, 0.028 * h + 0.006, 0.004], 5)
+    }
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.wf_stook(mut k: Kit, p: V3, h: f32) {
+    for i in 0..5 {
+        let a = f(i) / 5.0 * TAU + 0.3
+        let o = v3(cos(a) * 0.26 * h, -0.03, sin(a) * 0.22 * h)
+        k.wf_sheaf(p.add(o), v3(-o.x * 0.9, h, -o.z * 0.9), h)
+    }
+}
+
+fn Kit.wf_harvest_fields(mut k: Kit) {
+    k.wf_wheat(-3.9, -11.5, 1.3, 1.2, 1.0, 400, 5, false)
+    k.wf_wheat(-2.1, -11.8, 0.9, 1.0, 0.95, 240, 6, false)
+        k.wf_wheat(-5.1, -3.2, 0.65, 0.40, 0.80, 110, 8, true)
+    k.wf_wheat(-2.55, -6.9, 0.55, 0.55, 0.75, 100, 9, true)
+    let d = dice(44)
+    for i in 0..320 {
+        let u = d.span(0.22, 0.72)
+        let v = min(d.span(0.52, 1.0) - 0.10 * sin(u * 5.0), 0.99)
+        k.wf_ear(wf_far(u, v), v3(0.6, 1.0, 0.1).norm(), d.span(0.14, 0.2), d.pick(WF_EARS), false)
+    }
+    k.wf_stook(wf_on(-1.75, -6.3), 0.9)
+    k.wf_stook(wf_on(-2.05, -9.3), 0.95)
+    let g = wf_gable()
+    for i in 0..70 {
+        let x = WF_CX + d.span(-1.2, 1.1)
+        let z = -d.span(0.0, 3.4)
+        if abs(x - WF_FLUE.x) < 0.6 && z < -2.3 { continue }
+        let y = wf_height(g, x) + 0.62
+        k.wf_stalk(v3(x, y - 0.15, z), d.span(0.35, 0.55), 0.2, d.pick(WF_EARS))
+    }
+    k.dye = 0
+}

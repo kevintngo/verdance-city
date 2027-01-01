@@ -1,0 +1,161 @@
+namespace town
+
+const DM_LOW_EYE: V3 = V3 { x: 0.0, y: -3.3, z: 9.5 }
+const DM_SEA: f32 = -6.85
+const DM_PIT_X: f32 = -0.70
+const DM_GAP_X: f32 = -1.35
+const DM_LIP: f32 = -2.25
+const DM_BED: f32 = -8.22
+const DM_DEEPER: f32 = 1.12
+
+fn dm_sq2(x: f32) -> f32 { x * x }
+fn dm_bump(a: f32, wa: f32, b: f32, wb: f32) -> f32 { std.f32.exp(-dm_sq2(a / wa) - dm_sq2(b / wb)) }
+fn dm_low_seen(p: V3) -> V2 { seen_at(DM_LOW_EYE, p) }
+fn dm_low_at(x: f32, y: f32, z: f32) -> V3 { placed_at(DM_LOW_EYE, x, y, z) }
+
+fn dm_pit_r(y: f32) -> f32 {
+    through([v2(-8.22, 0.0), v2(-8.18, 1.1), v2(-8.02, 2.15), v2(-7.65, 2.85), v2(-7.05, 3.12), v2(-6.3, 3.16), v2(-5.5, 3.10),
+        v2(-4.7, 2.98), v2(-4.05, 2.68), v2(-3.55, 2.10), v2(-3.22, 1.45), v2(-2.90, 1.14), v2(-2.55, 1.14), v2(-2.25, 1.42)], y)
+}
+
+fn dm_pit_c(y: f32) -> f32 { mix(DM_PIT_X, DM_GAP_X, step(-4.5, -2.9, y)) }
+
+fn dm_dip(a: f32) -> f32 { 1.0 * power(sin(a), 1.8) + 0.12 * step(0.0, 1.0, cos(a)) }
+fn dm_warp(a: f32, y: f32) -> f32 { y - dm_dip(a) * power(sat((y + 4.3) / (DM_LIP + 4.3)), 1.3) }
+
+fn dm_recess(a: f32, y: f32) -> f32 {
+    dm_bump(a - 0.62, 0.34, y + 5.55, 0.75) + 0.9 * dm_bump(a - 2.62, 0.32, y + 5.05, 0.65) + 0.7 * dm_bump(a - 2.2, 0.22, y + 6.3, 0.4)
+}
+
+fn dm_pit_push(a: f32, y: f32) -> f32 {
+    let ca = cos(a)
+    let sa = sin(a)
+    let body = step(-2.8, -3.8, y) * step(-8.15, -7.2, y)
+    let n = 0.20 * noise2(ca * 1.5 + sa * 1.2 + 3.0, y * 0.8, 61) + 0.08 * noise2(ca * 4.0 + sa * 3.0, y * 2.4, 62)
+    let lop = (0.30 * std.f32.exp(-dm_sq2((y + 5.0) / 0.6)) - 0.18 * std.f32.exp(-dm_sq2((y + 6.5) / 0.45))) * sat(-ca)
+        + (0.38 * std.f32.exp(-dm_sq2((y + 5.4) / 0.7)) - 0.12 * std.f32.exp(-dm_sq2((y + 4.1) / 0.4))) * sat(ca)
+    n * (0.25 + 0.75 * body) + lop + 0.55 * dm_recess(a, y) * sat(sa * 2.5)
+}
+
+fn dm_pit_rad(a: f32, y: f32) -> f32 { let r = dm_pit_r(y); max(r + dm_pit_push(a, y) * sat(r / 1.6), 0.0) }
+fn dm_polar(a: f32, r: f32, y: f32) -> V3 { v3(dm_pit_c(y) + cos(a) * r, dm_warp(a, y), -sin(a) * r * DM_DEEPER) }
+fn dm_pit_at(a: f32, y: f32) -> V3 { dm_polar(a, dm_pit_rad(a, y), y) }
+
+fn dm_wall(a: f32, y: f32, inset: f32) -> V3 { dm_polar(a, max(dm_pit_rad(a, y) - inset, 0.0), y) }
+
+fn dm_roof_at(a: f32, r: f32) -> V3 {
+    let y: f32 = -2.8
+    while y > -6.0 && dm_pit_rad(a, y) < r { y -= 0.02 }
+    dm_polar(a, r, y)
+}
+
+fn dm_row(v: f32) -> f32 { mix(DM_LIP, DM_BED, v) }
+
+const DM_SUN0: V2 = V2 { x: -1.30, y: -2.30 }
+const DM_SUN1: V2 = V2 { x: -0.35, y: -6.45 }
+const DM_POOL: V3 = V3 { x: -0.40, y: -6.85, z: -1.45 }
+
+fn dm_sun_x(sy: f32) -> f32 { mix(DM_SUN0.x, DM_SUN1.x, (sy - DM_SUN0.y) / (DM_SUN1.y - DM_SUN0.y)) }
+
+fn dm_beams() -> [(f32, f32, f32, f32); 7] {
+    [(-0.60, -1.10, 0.14, 0.7), (-0.34, -0.60, 0.24, 1.0), (-0.10, -0.16, 0.10, 0.8), (0.14, 0.28, 0.28, 1.0), (0.42, 0.80, 0.12, 0.75), (0.62, 1.20, 0.20, 0.6), (0.0, 0.05, 0.9, 0.12)]
+}
+fn dm_beam_at(q: V2) -> f32 {
+    let t = (q.y - DM_SUN0.y) / (DM_SUN1.y - DM_SUN0.y)
+    if t < -0.2 || t > 1.15 { return 0.0 }
+    let ax = dm_sun_x(q.y)
+    let sum: f32 = 0.0
+    for b in dm_beams() {
+        let c = ax + mix(b.0, b.1, t)
+        let w = b.2 * mix(0.55, 1.0, sat(t))
+        sum += b.3 * step(w * 1.1, w * 0.7, abs(q.x - c))
+    }
+    min(sum, 1.3) * mix(1.0, 0.7, sat(t))
+}
+
+fn dm_ambient(q: V2) -> f32 {
+    let t = sat((q.y - DM_SUN0.y) / (DM_SUN1.y - DM_SUN0.y))
+    let dx = abs(q.x - dm_sun_x(q.y))
+    let spread_ = mix(0.9, 1.7, t)
+    let core = std.f32.exp(-dm_sq2(dx / spread_))
+    let bounce = std.f32.exp(-dm_sq2((q.x - DM_SUN1.x) / 2.8) - dm_sq2((q.y + 6.0) / 1.2))
+    0.21 + 0.24 * core + 0.16 * bounce
+}
+
+fn dm_cave_light(p: V3, n: V3) -> f32 {
+    let q = dm_low_seen(p)
+    let to = v3(clamp_(dm_sun_x(q.y) - q.x, -1.2, 1.2), 0.9, 0.5).norm()
+    let face = n.dot(to)
+    let amb = dm_ambient(q)
+    amb * (0.8 + 0.6 * face) + 0.14 * face + 0.30 * dm_beam_at(q) * (0.6 + 0.5 * max(face, 0.0))
+}
+
+fn Kit.dm_cave_paint(mut k: Kit, from: u64, look: u32, ramp: u32, bias: f32, gain: f32) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        let p = t.a.add(t.b).add(t.c).mul(1.0 / 3.0)
+        let n = t.na.add(t.nb).add(t.nc).norm()
+        k.tris[i] = Tri { look, dye: dm_tone(ramp, bias + gain * dm_cave_light(p, n)), ..t }
+    }
+}
+fn Kit.dm_cave_leaf(mut k: Kit, from: u64, look: u32, ramp: u32, bias: f32, gain: f32) {
+    let part: u32 = 0
+    let dye: u32 = ramp
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if t.part != part {
+            part = t.part
+            let n = if t.na.z < 0.0 { t.na.mul(-1.0) } else { t.na }
+            dye = dm_tone(ramp, bias + gain * dm_cave_light(t.a, n) + 0.10 * sway(hash(part)))
+        }
+        k.tris[i] = Tri { look, dye, ..t }
+    }
+}
+
+fn Kit.dm_grid(mut k: Kit, nu: u64, nv: u64, look: u32, at: (f32, f32) -> V3, paint: (V3, V3, f32, f32) -> u32) {
+    let _ = k.fresh()
+    let w = nu + 1
+    let pts = Vec.with_capacity<V3>(w * (nv + 1))
+    for j in 0..nv + 1 { for i in 0..w { pts.push(at(f(i) / f(nu), f(j) / f(nv))) } }
+    let o = v2(0.0, 0.0)
+    k.look = look
+    for j in 0..nv { for i in 0..nu {
+        let a = pts[j * w + i]
+        let b = pts[j * w + i + 1]
+        let c = pts[(j + 1) * w + i + 1]
+        let d = pts[(j + 1) * w + i]
+        let n = c.sub(a).cross(d.sub(b))
+        if n.dot(n) < 1.0e-12 { continue }
+        n = n.norm()
+        let mid = a.add(b).add(c).add(d).mul(0.25)
+        let dye = paint(mid, n, (f(i) + 0.5) / f(nu), (f(j) + 0.5) / f(nv))
+        if dye == 0 { continue }
+        k.dye = dye
+        k.tri(a, b, c, n, n, n, o, o, o)
+        k.tri(a, c, d, n, n, n, o, o, o)
+    } }
+    k.dye = 0
+}
+
+fn dm_wall_tone(p: V3, n0: V3, a: f32, y: f32) -> u32 {
+    let inward = v3(dm_pit_c(y) - p.x, -5.2 - p.y, -p.z).norm()
+    let n = if n0.dot(inward) < 0.0 { n0.mul(-1.0) } else { n0 }
+    let q = dm_low_seen(p)
+    let s = a * 3.0
+    let g = (y + 12.0 + 0.22 * noise2(s * 0.5, y * 0.6, 63) + 0.05 * noise2(s * 3.0, y, 64)) / 0.55
+    let bed = g - std.f32.floor(g)
+    let course = sway(hash(cell(g))) * 0.05
+    let relief = 0.10 * step(0.7, 1.0, bed) - 0.10 * step(0.25, 0.0, bed) + course
+    let flute = 0.07 * noise2(s * 4.5, y * 0.5, 65) + 0.05 * noise2(s * 1.3, y * 1.3, 66)
+    let recess = sat(dm_recess(a, y) * 1.3)
+    let under = step(-4.6, -3.5, y) * step(0.3, 0.9, abs(cos(a)))
+    let amb = dm_ambient(q) * (1.0 - 0.4 * recess) * (1.0 - 0.35 * under)
+    let to = v3(dm_sun_x(q.y) - q.x, 1.0, 0.6).norm()
+    let l = amb * (0.8 + 0.4 * n.dot(to)) + relief + flute
+    let beam = dm_beam_at(q)
+    l += 0.50 * beam
+    l += 0.25 * step(-3.4, -2.4, y)
+    let moss = noise2(s * 1.6, y * 1.8, 68) + 0.9 * step(-4.3, -2.6, y) - 0.45 + 0.5 * step(0.8, 1.0, bed) * step(-5.5, -4.0, y) * 0.6
+    if moss > 0.35 && beam < 0.4 { return dm_tone(DM_R_FERN, l * 1.05) }
+    dm_tone(DM_R_CAVE, l)
+}

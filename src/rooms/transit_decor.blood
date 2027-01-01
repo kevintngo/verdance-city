@@ -1,0 +1,152 @@
+namespace town
+
+const TN_U_BENCH: V3 = V3 { x: 0.15, y: -7.65, z: -7.75 }
+const TN_U_BENCH_T: f32 = 0.55
+
+fn Kit.tn_mural(mut k: Kit, m: TnLooks, w: f32, h: f32, flip: f32) {
+    let a = w * 0.5
+    k.use(m.teal, 0)
+    k.prism(tn_arch_pts(a + 0.08, h - a * 0.6, a * 0.6 + 0.08, 16), -0.1, 0.03)
+    k.use(m.cream, 0)
+    let inner: Vec<V2> = [v2(q.x, q.y + 0.08) for q in tn_arch_pts(a, h - a * 0.6 - 0.08, a * 0.6, 16)]
+    k.tn_shape(inner, 0.035)
+    let sx = a * 0.3 * flip
+    let sy = h * 0.66
+    k.use(m.red, 0)
+    k.tn_disc(sx, sy, 0.04, h * 0.13, 24)
+    for i in 0..12 { let g = f(i) / 12.0 * TAU; k.tn_swash([v2(sx + cos(g) * h * 0.16, sy + sin(g) * h * 0.16), v2(sx + cos(g) * h * 0.22, sy + sin(g) * h * 0.22)], 0.03, 0.01, 0.04) }
+    k.use(ENAMEL, CELADON)
+    k.ridge(-a, a, 0.08, 0.045, 20, { u => h * (0.40 + 0.10 * sin(u * 5.0 + flip)) })
+    k.use(ENAMEL, MALACHITE)
+    k.ridge(-a, a, 0.08, 0.05, 20, { u => h * (0.27 + 0.08 * sin(u * 7.0 + 3.0 * flip)) })
+    k.use(m.teal, 0)
+    k.ridge(-a, a, 0.08, 0.055, 20, { u => h * (0.16 + 0.025 * sin(u * 22.0)) })
+}
+
+fn Kit.tn_nameboard(mut k: Kit, m: TnLooks, w: f32, seed: u32) {
+    k.use(m.red, 0)
+    k.prism(rounded2(-w * 0.5 - 0.05, -0.05, w * 0.5 + 0.05, 0.41, 0.07), -0.1, 0.03)
+    k.use(m.teal, 0)
+    k.prism(rounded2(-w * 0.5, 0.0, w * 0.5, 0.36, 0.05), 0.0, 0.04)
+    k.use(ENAMEL, IVORY)
+    k.tn_words(-w * 0.5 + 0.36, w * 0.5 - 0.1, 0.12, 0.12, 0.045, seed)
+    k.tn_disc(-w * 0.5 + 0.19, 0.18, 0.045, 0.11, 16)
+    k.use(m.red, 0)
+    k.tn_leafmark(-w * 0.5 + 0.19, 0.18, 0.05, 0.17, 0.8)
+}
+
+fn Kit.tn_tub(mut k: Kit, m: TnLooks, x: f32, y: f32, z: f32, r: f32) {
+    k.use(m.teal, 0)
+    k.turned(x, y, z, [v2(r * 0.8, 0.0), v2(r, 0.36), v2(r * 1.06, 0.38), v2(r * 1.06, 0.44), v2(r * 0.9, 0.44)], 20)
+    k.use(m.red, 0)
+    k.turned(x, y + 0.24, z, [v2(r * 0.95, 0.0), v2(r * 0.99, 0.07)], 20)
+    k.shrub(x, y + 0.36, z, r * 1.05, GREENS, VERMILION)
+}
+
+fn Kit.tn_chevrons(mut k: Kit, m: TnLooks, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    let a = w * 0.5
+    let b = h * 0.5
+    k.use(m.teal, 0)
+    k.box(x - a - 0.05, y - b - 0.05, z, x + a + 0.05, y + b + 0.05, z + 0.03)
+    k.use(m.cream, 0)
+    k.tn_rect(x - a, y - b, x + a, y + b, z + 0.034)
+    let rows: u64 = 4
+    let rh = (h - 0.16) / f(rows)
+    for j in 0..rows {
+        k.use(if j % 2 == 0 { m.red } else { m.teal }, 0)
+        let base = y - b + 0.04 + rh * f(j)
+        let n: u64 = 6
+        for i in 0..n {
+            let x0 = x - a + 0.04 + (w - 0.08) * f(i) / f(n)
+            let x1 = x - a + 0.04 + (w - 0.08) * f(i + 1) / f(n)
+            let u0: f32 = if i % 2 == 0 { 0.0 } else { 0.08 }
+            let u1 = 0.08 - u0
+            k.tn_shape([v2(x0, base + u0), v2(x1, base + u1), v2(x1, base + u1 + rh * 0.6), v2(x0, base + u0 + rh * 0.6)], z + 0.04)
+        }
+    }
+}
+
+fn Kit.tn_basket(mut k: Kit, m: TnLooks, p: V3, drop: f32) {
+    let c = p.sub(v3(0.0, drop, 0.0))
+    for i in 0..3 { let a = f(i) * 2.1; k.mark([p, c.add(v3(cos(a) * 0.25, 0.0, sin(a) * 0.25))], 1.2, 0) }
+    k.use(m.red, 0)
+    k.turned(c.x, c.y - 0.2, c.z, [v2(0.0, 0.0), v2(0.16, 0.04), v2(0.27, 0.2), v2(0.0, 0.2)], 16)
+    k.shrub(c.x, c.y - 0.08, c.z, 0.3, GREENS, IVORY)
+    k.spill(c.x - 0.25, c.x + 0.25, c.y, c.z + 0.22, 0.7, 1.6, VERMILION)
+}
+
+fn Kit.tn_decor(mut k: Kit, m: TnLooks) {
+    let bays: [f32; 6] = [2.5, 3.5, 7.5, 8.5, 9.5, 10.5]
+    for i in 0..6 {
+        let a = tn_rib_a(bays[i])
+        let b = k.put(tn_on_apse(a, TN_LOW_FL + if i >= 4 { 2.75 } else { 1.35 }, if i >= 4 { 0.12 } else { 0.06 }))
+        if i == 4 { k.tn_mural(m, 1.2, 1.3, 1.0) }
+        else if i == 1 || i == 2 { k.tn_mural(m, 1.3, 1.5, if i == 1 { 1.0 } else { -1.0 }) }
+        else {
+            if i == 3 { k.tn_chevrons(m, 0.0, 0.55, 0.0, 1.2, 0.75) } else { k.tn_wayfind(m, 0.0, 0.55, 0.0, 1.2, 0.75, i) }
+            let c = k.put(shift(0.0, 1.08, 0.0)); k.tn_nameboard(m, 1.3, 11 + i.to_u32()); k.at = c
+        }
+        k.at = b
+    }
+    for i in 0..2 {
+        let b = k.put(tn_on_apse(0.875 + 0.085 * f(i), TN_LOW_FL + 1.55, 0.08))
+        k.poster(0.0, 0.0, 0.0, 0.6, 0.8, i * 3, if i == 0 { TN_RED } else { TN_TEAL })
+        k.at = b
+    }
+    let b = Xf {}
+
+    b = k.put(stand_at(TN_U_BENCH.x, TN_U_BENCH.y, TN_U_BENCH.z, TN_U_BENCH_T))
+    k.park_bench(1.4)
+    k.at = b
+    k.tn_tub(m, -0.9, TN_LOW_FL, -8.3, 0.4)
+    k.tn_tub(m, 5.0, TN_LOW_FL, -8.4, 0.45)
+    k.tn_freight(4.1, TN_LOW_FL, -7.6, 0.4, 1)
+
+    k.tn_tub(m, -1.25, TN_LOW_FL, -0.55, 0.36)
+    k.tn_tub(m, 4.4, TN_LOW_FL, -1.9, 0.36)
+    k.tn_bin(5.9, TN_LOW_FL, -2.0, TN_TEAL)
+    b = k.put(stand_at(TN_BUSKER.x - 0.55, TN_LOW_FL, TN_BUSKER.z + 0.35, 0.5))
+    k.use(WICKER, 0)
+    k.turned(0.0, 0.0, 0.0, [v2(0.0, 0.0), v2(0.16, 0.0), v2(0.22, 0.10), v2(0.20, 0.10), v2(0.0, 0.03)], 18)
+    k.use(FABRIC, TN_RED)
+    k.turned(0.0, 0.04, 0.0, [v2(0.17, 0.02), v2(0.0, 0.0)], 16)
+    k.at = b
+
+    k.tn_freight(0.12, TN_LOW_FL, -1.95, -0.2, 2)
+    for s in [TN_X_HI - TN_SPAN - 0.22] {
+        let p = tn_on(1, s, 1.25, -0.55)
+        k.use(STEEL, CHARCOAL)
+        k.rod(tn_on(1, s, 1.0, -0.55), p, 0.02, 5)
+        k.tn_basket(m, p, 0.35)
+    }
+}
+
+fn Kit.tn_flank(mut k: Kit, m: TnLooks) {
+    let x = TN_JAMB_R + 0.30
+    k.use(m.stone, 0)
+    k.prism([v2(x, -8.2), v2(6.88, -8.2), v2(6.88, -7.42), v2(6.80, -7.34), v2(x, -7.34)], -1.4, -0.06)
+    k.use(m.rock2, 0)
+    let sweep_: Vec<V2> = [v2(mix(6.76, x + 0.14, sin(f(i) / 12.0 * PI * 0.5)), mix(-7.34, -6.1, 1.0 - cos(f(i) / 12.0 * PI * 0.5))) for i in 0..13]
+    let body: Vec<V2> = [v2(x, -7.4)]
+    for q in sweep_ { body.push(q) }
+    body.push(v2(x, -6.1))
+    k.prism(body, -1.3, -0.14)
+    k.use(m.teal, 0)
+    k.tube([v3(q.x, q.y, -0.14) for q in sweep_], [0.045], 8)
+    k.shrub(6.72, -7.40, -0.75, 0.22, GREENS, VERMILION)
+    k.spill(x + 0.14, x + 0.36, -7.36, -0.04, 0.4, 2.0, 0)
+}
+
+fn Kit.tn_footing(mut k: Kit, m: TnLooks) {
+    let y = TN_LOW_FL - 0.42
+    let x0 = TN_JAMB_L - 0.2
+    let x1 = TN_JAMB_R + 0.2
+    k.use(m.dark, 0)
+    k.tn_rect(x0, y - 0.13, x1, y + 0.13, 0.0)
+    k.use(STEEL, TN_TEAL)
+    k.rod(v3(x0, y + 0.05, 0.02), v3(x1, y + 0.05, 0.02), 0.05, 8)
+    k.use(COPPER, 0)
+    k.rod(v3(x0, y - 0.06, 0.02), v3(x1, y - 0.06, 0.02), 0.03, 8)
+    k.use(STEEL, CHARCOAL)
+    for i in 0..6 { let x = mix(x0 + 0.5, x1 - 0.5, f(i) / 5.0); k.box(x - 0.04, y - 0.15, 0.0, x + 0.04, y + 0.15, 0.08) }
+}

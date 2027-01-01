@@ -1,0 +1,244 @@
+namespace town
+
+const GR_DRY_W: f32 = 1.5
+const GR_DRY_D: f32 = 1.05
+const GR_DRY_F0: f32 = 0.24
+const GR_DRY_F1: f32 = 2.75
+const GR_DRY_F2: f32 = 5.3
+const GR_DRY_EAVE: f32 = 7.75
+const GR_DRY_TURN: f32 = -0.22
+
+fn gr_dryer_frame() -> Xf { gr_place(v3(4.3, GR_YARD_Y, -3.75), GR_DRY_TURN) }
+fn gr_dry(x: f32, y: f32, z: f32) -> V3 { gr_dryer_frame().point(v3(x, y, z)) }
+fn gr_storey(i: u64) -> f32 { [GR_DRY_F0, GR_DRY_F1, GR_DRY_F2, GR_DRY_EAVE][umin(i, 3)] }
+fn gr_jetty(i: u64) -> f32 { 0.14 * f(i) }
+
+fn Kit.gr_peeled(mut k: Kit, p: V3, r: f32, look_: u32, c: u32) {
+    k.use(look_, c)
+    k.turned(p.x, p.y, p.z, [v2(0.0, -r * 1.4), v2(r * 0.5, -r * 1.1), v2(r * 0.88, -r * 0.45), v2(r, r * 0.15), v2(r * 0.84, r * 0.7), v2(r * 0.4, r * 0.98), v2(0.0, r)], 13)
+}
+
+fn Kit.gr_string(mut k: Kit, p: V3, n: u64, r: f32, cure: f32) {
+    let gap = r * 3.0
+    let long = gap * f(n) + 0.1
+    k.mark([p, p.add(v3(0.0, -long, -0.01))], 1.5, 1)
+    for i in 0..n {
+        let q = p.add(v3(0.012 * gr_sign(i), -0.14 - gap * f(i) - r, 0.0))
+        let c = if cure > 0.8 && k.dice.roll() < 0.35 { GR_SUGAR2 } else { gr_tone(GR_DRIED, cure + k.dice.sway(0.14)) }
+        k.gr_peeled(q, r * k.dice.span(0.93, 1.06), GR_RIPE, c)
+        k.use(GR_TWIG, 0)
+        k.rod(q.add(v3(-r * 0.5, r * 1.05, 0.02)), q.add(v3(r * 0.5, r * 1.05, 0.02)), r * 0.14, 4)
+    }
+}
+
+fn Kit.gr_curtain(mut k: Kit, a: V3, b: V3, n: u64, cure: f32) {
+    k.use(BAMBOO, 0)
+    let e = b.sub(a).norm()
+    k.rod(a.go(e, -0.12), b.go(e, 0.12), 0.035, 7)
+    for p in [a.lerp(b, 0.08), a.lerp(b, 0.92)] { k.mark([p, p.add(v3(0.0, 0.3, 0.0))], 1.4, 7) }
+    let m = umax((b.sub(a).len() / 0.2).to_u64(), 1)
+    for i in 0..m {
+        let p = a.lerp(b, (f(i) + 0.5) / f(m))
+        let less: u64 = if k.dice.roll() < 0.3 { 1 } else { 0 }
+        k.gr_string(p, n - less, 0.072, cure + 0.12 * sin(f(i) * 0.8))
+    }
+}
+
+fn gr_roof_pt(a: V3, b: V3, c: V3, d: V3, u: f32, v: f32) -> V3 {
+    let p = a.lerp(b, u).lerp(d.lerp(c, u), v)
+    let lift = (c.y - b.y)
+    v3(p.x, a.y + lift * (0.25 * v + 0.75 * v * v) * 0.55 + lift * v * 0.45, p.z)
+}
+fn Kit.gr_roofing(mut k: Kit, a: V3, b: V3, c: V3, d: V3, look_: u32) {
+    let w = b.sub(a).len()
+    let l = d.sub(a).len()
+    let t = v3(0.0, -0.13, 0.0)
+    k.skin(8, 8, { _, _ => (look_, 0) }, { u, v => v2(u * w, v * l) }, { u, v => gr_roof_pt(a, b, c, d, u, v) })
+    k.skin(4, 6, { _, _ => (GR_PALEW, NUT) }, { u, v => v2(u * w, v * l) }, { u, v => gr_roof_pt(a, b, c, d, u, v).add(t) })
+    k.use(GR_TIMBER, 0)
+    k.strut(a.add(t.mul(0.5)), b.add(t.mul(0.5)), 0.15, 0.08)
+    for u in [0.0f32, 1.0] { k.tube([gr_roof_pt(a, b, c, d, u, f(i) / 8.0).add(v3(0.0, -0.02, 0.0)) for i in 0..9], [0.07], 6) }
+}
+
+fn Kit.gr_dry_tray(mut k: Kit, p: V3, w: f32, d: f32, c: u32) {
+    k.use(GR_PALEW, 0)
+    k.box(p.x - w * 0.5, p.y, p.z - d * 0.5, p.x + w * 0.5, p.y + 0.04, p.z + d * 0.5)
+    k.use(GR_WEAVE, 0)
+    k.box(p.x - w * 0.5 + 0.03, p.y + 0.04, p.z - d * 0.5 + 0.03, p.x + w * 0.5 - 0.03, p.y + 0.05, p.z + d * 0.5 - 0.03)
+    let nx = (w / 0.11).to_u64()
+    let nz = (d / 0.11).to_u64()
+    k.use(GR_RIPE, c)
+    for i in 0..nx { for j in 0..nz { k.ball(v3(p.x - w * 0.5 + 0.08 + 0.11 * f(i), p.y + 0.065, p.z - d * 0.5 + 0.08 + 0.11 * f(j)), v3(0.045, 0.018, 0.045), 6) } }
+}
+
+fn Kit.gr_dryer(mut k: Kit) {
+    let b = k.put(gr_dryer_frame())
+    let w = GR_DRY_W
+    let d = GR_DRY_D
+    k.use(GR_RUBBLEW, 0)
+    k.box(-w - 0.18, -0.3, -d - 0.18, w + 0.18, GR_DRY_F0 - 0.1, d + 0.18)
+    k.use(GR_COPE, GR_ASHLAR[2])
+    k.box(-0.9, -0.3, d + 0.18, 0.5, 0.11, d + 0.52)
+
+    for i in 0..3 {
+        let y0 = gr_storey(i)
+        let y1 = gr_storey(i + 1)
+        let o = gr_jetty(i)
+        let o1 = gr_jetty(i + 1)
+        let W = w + o
+        let D = d + o
+        k.use(GR_PLANK, 0)
+        k.box(-W - 0.08, y0 - 0.12, -d - 0.08, W + 0.08, y0, D + 0.08)
+        k.use(GR_TIMBER, 0)
+        k.box(-W - 0.16, y0 - 0.30, D - 0.08, W + 0.16, y0 - 0.10, D + 0.09)
+        for s in [-1.0f32, 1.0] { k.box(s * W - 0.08, y0 - 0.30, -d - 0.1, s * W + 0.08, y0 - 0.10, D + 0.09) }
+        if i > 0 { for j in 0..11 { let x = mix(-W, W, f(j) / 10.0); k.box(x - 0.035, y0 - 0.22, D, x + 0.035, y0 - 0.12, D + 0.2) } }
+        k.use(GR_DARKW, 0)
+        k.box(-W, y0, -d - 0.06, W, y1 - 0.1, -d)
+        for j in 0..3 {
+            let x = mix(-W, W, f(j) / 2.0)
+            for s in 0..2 {
+                let z = if s == 0 { D } else { -d + 0.06 }
+                if j == 1 && s == 0 && i == 0 { continue }
+                k.use(GR_OAKW, 0)
+                k.block(x, y0, z, 0.17, y1 - y0 - 0.25, 0.17)
+                k.use(GR_IRONW, 0)
+                k.block(x, y0, z, 0.19, 0.12, 0.19)
+                if s == 0 {
+                    k.use(GR_OAKW, 0)
+                    for m in [-1.0f32, 1.0] {
+                        if (j == 0 && m < 0.0) || (j == 2 && m > 0.0) { continue }
+                        let reach_: f32 = if i == 0 { 0.8 } else { 0.55 }
+                        k.tube(curve([v3(x, y1 - 0.35 - reach_, z), v3(x + m * reach_ * 0.25, y1 - 0.35 - reach_ * 0.3, z), v3(x + m * reach_, y1 - 0.32, z)], 4), [0.05], 6)
+                    }
+                }
+            }
+        }
+        for s in [-1.0f32, 1.0] {
+            k.use(GR_OAKW, 0)
+            k.block(s * W, y0, 0.05, 0.14, y1 - y0 - 0.25, 0.14)
+            k.strut(v3(s * W, y1 - 0.85, D), v3(s * W, y1 - 0.32, D - 0.5), 0.08, 0.08)
+            k.strut(v3(s * W, y1 - 0.85, 0.05), v3(s * W, y1 - 0.32, -0.45), 0.08, 0.08)
+            if i > 0 {
+                k.use(GR_BOARD, 0)
+                for j in 0..9 {
+                    let y = y0 + 0.75 + 0.17 * f(j)
+                    if y > y1 - 0.5 { continue }
+                    k.face4(v3(s * (W + 0.05), y, 0.0), v3(s * (W + 0.05), y, -d), v3(s * (W - 0.03), y + 0.14, -d), v3(s * (W - 0.03), y + 0.14, 0.0))
+                }
+            }
+        }
+        k.use(GR_TIMBER, 0)
+        k.box(-w - o1 - 0.2, y1 - 0.36, d + o1 - 0.1, w + o1 + 0.2, y1 - (if i == 2 { 0.12 } else { 0.28 }), d + o1 + 0.08)
+        if i > 0 {
+            k.use(GR_OAKW, 0)
+            k.box(-W, y0 + 0.58, D - 0.04, W, y0 + 0.64, D + 0.04)
+            for j in 0..16 { let x = mix(-W, W, (f(j) + 0.5) / 16.0); k.box(x - 0.016, y0, D - 0.016, x + 0.016, y0 + 0.58, D + 0.016) }
+            for s in [-1.0f32, 1.0] {
+                k.box(s * W - 0.04, y0 + 0.58, 0.05, s * W + 0.04, y0 + 0.64, D)
+                for j in 0..5 { let z = mix(0.05, D, (f(j) + 0.5) / 5.0); k.box(s * W - 0.016, y0, z - 0.016, s * W + 0.016, y0 + 0.58, z + 0.016) }
+            }
+        }
+    }
+
+    let o = gr_jetty(3)
+    let ex = w + o + 0.08
+    let ezf = d + o + 0.5
+    let ezb = -d - 0.55
+    let ey = GR_DRY_EAVE - 0.28
+    let ry = GR_DRY_EAVE + 1.75
+    let rx = w - 0.55
+    let rz: f32 = 0.15
+    k.use(GR_TIMBER, 0)
+    for s in [-1.0f32, 1.0] { k.box(s * (w + o) - 0.09, GR_DRY_EAVE - 0.36, -d - 0.3, s * (w + o) + 0.09, GR_DRY_EAVE - 0.12, d + o + 0.5) }
+    k.use(GR_OAKW, 0)
+    for j in 0..12 { let x = mix(-ex + 0.3, ex - 0.3, f(j) / 11.0); k.strut(v3(x, ey - 0.16, ezf - 0.05), v3(x * 0.9, GR_DRY_EAVE + 0.1, d), 0.07, 0.06) }
+    let A = v3(-ex, ey, ezf)
+    let B = v3(ex, ey, ezf)
+    let C = v3(ex, ey, ezb)
+    let D = v3(-ex, ey, ezb)
+    let a2 = v3(-rx, ry, rz + 0.3)
+    let b2 = v3(rx, ry, rz + 0.3)
+    let c2 = v3(rx, ry, rz - 0.3)
+    let d2 = v3(-rx, ry, rz - 0.3)
+    k.gr_roofing(A, B, b2, a2, GR_SHAKE)
+    k.gr_roofing(C, D, d2, c2, GR_SHAKE)
+    k.gr_roofing(D, A, a2, d2, GR_SHAKE)
+    k.gr_roofing(B, C, c2, b2, GR_SHAKE)
+    k.use(GR_DARKW, 0)
+    k.box(-rx + 0.1, ry - 0.1, rz - 0.25, rx - 0.1, ry + 0.6, rz + 0.25)
+    k.use(GR_PALEW, 0)
+    for j in 0..4 { let y = ry + 0.08 + 0.13 * f(j); k.face4(v3(-rx + 0.12, y, rz + 0.32), v3(rx - 0.12, y, rz + 0.32), v3(rx - 0.12, y + 0.1, rz + 0.25), v3(-rx + 0.12, y + 0.1, rz + 0.25)) }
+    k.use(GR_TIMBER, 0)
+    for s in [-1.0f32, 0.0, 1.0] { k.block(s * (rx - 0.12), ry - 0.1, rz + 0.28, 0.08, 0.72, 0.08) }
+    let vy = ry + 0.6
+    k.gr_roofing(v3(-rx - 0.3, vy, rz + 0.75), v3(rx + 0.3, vy, rz + 0.75), v3(rx + 0.3, vy + 0.6, rz), v3(-rx - 0.3, vy + 0.6, rz), GR_SHAKE)
+    k.gr_roofing(v3(rx + 0.3, vy, rz - 0.75), v3(-rx - 0.3, vy, rz - 0.75), v3(-rx - 0.3, vy + 0.6, rz), v3(rx + 0.3, vy + 0.6, rz), GR_SHAKE)
+    k.use(GR_DARKW, 0)
+    for s in [-1.0f32, 1.0] { k.flat([v3(s * rx, vy, rz + 0.6), v3(s * rx, vy, rz - 0.6), v3(s * rx, vy + 0.5, rz)]) }
+    k.use(GR_TIMBER, 0)
+    k.strut(v3(-rx - 0.38, vy + 0.62, rz), v3(rx + 0.38, vy + 0.62, rz), 0.14, 0.16)
+
+    let cz = ezf - 0.22
+    k.gr_curtain(v3(-ex + 0.25, ey - 0.32, cz), v3(-0.5, ey - 0.32, cz), 8, 0.72)
+    k.gr_curtain(v3(-ex + 0.2, ey - 0.32, cz - 0.3), v3(-ex + 0.2, ey - 0.32, -0.6), 8, 0.65)
+    k.gr_curtain(v3(-w, GR_DRY_EAVE - 0.5, -0.55), v3(w, GR_DRY_EAVE - 0.5, -0.55), 8, 0.6)
+    k.gr_curtain(v3(0.2, GR_DRY_F2 - 0.62, d + 0.62), v3(0.95, GR_DRY_F2 - 0.62, d + 0.62), 7, 0.4)
+    k.gr_curtain(v3(-w, GR_DRY_F2 - 0.55, -0.6), v3(w, GR_DRY_F2 - 0.55, -0.6), 8, 0.45)
+    k.gr_curtain(v3(-w, GR_DRY_F2 - 0.55, -0.1), v3(-0.5, GR_DRY_F2 - 0.55, -0.1), 7, 0.35)
+    k.gr_curtain(v3(0.75, GR_DRY_F1 - 0.6, d + 0.4), v3(w + 0.1, GR_DRY_F1 - 0.6, d + 0.4), 5, 0.12)
+    k.gr_curtain(v3(-w + 0.15, GR_DRY_F1 - 0.55, -0.7), v3(w - 0.15, GR_DRY_F1 - 0.55, -0.7), 6, 0.25)
+    for i in 0..2 {
+        let (a, e) = gr_sway_pole(i)
+        k.use(BAMBOO, 0)
+        k.rod(a.add(v3(-0.1, 0.0, 0.0)), e.add(v3(0.12, 0.0, 0.0)), 0.035, 7)
+        k.mark([e, e.add(v3(0.0, 0.3, 0.0))], 1.4, 7)
+    }
+    for i in 0..2 {
+        let m = gr_tender(i)
+        let top = m.point(v3(0.0, gr_tender_top(i), 0.29))
+        let side = m.dir(v3(1.0, 0.0, 0.0))
+        let dirn = gr_sign(i)
+        let a = top.go(side, -0.72 * dirn)
+        let e = top.go(side, 0.08 * dirn)
+        k.use(BAMBOO, 0)
+        k.rod(a, e, 0.03, 7)
+        let ceil = gr_storey(i + 2) - 0.3
+        for q in [a.lerp(e, 0.06), a.lerp(e, 0.94)] { k.mark([q, v3(q.x, ceil, q.z)], 1.4, 7) }
+        for j in 0..3 { k.gr_string(top.go(side, (-0.28 - 0.19 * f(j)) * dirn), 5, 0.066, 0.15 + 0.3 * f(i)) }
+    }
+    k.use(GR_TIMBER, 0)
+    for x in [0.3f32, w + 0.15] { k.strut(v3(x, GR_DRY_F2 - 0.3, d + 0.2), v3(x, GR_DRY_F2 - 0.3, d + 0.7), 0.07, 0.07) }
+    for x in [0.85f32, w] { k.strut(v3(x, GR_DRY_F1 - 0.3, d), v3(x, GR_DRY_F1 - 0.3, d + 0.48), 0.07, 0.07) }
+
+    let t = k.put(shift(GR_PEEL.x, GR_DRY_F0, GR_PEEL.z))
+    k.gr_trestle(1.5, 0.6, 0.62)
+    k.gr_fruit_heap(v3(-0.45, 0.62, -0.05), 0.22, 0.18, 0.1, 5, 5)
+    k.use(GR_HEARTWOOD, 0)
+    k.box(0.0, 0.62, -0.15, 0.4, 0.645, 0.12)
+    for i in 0..4 { k.gr_peeled(v3(0.5 + 0.0 * f(i) - 0.1 * f(i % 2), 0.70, -0.15 + 0.12 * f(i)), 0.055, GR_RIPE, GR_DRIED[0]) }
+    k.use(GR_RIPE, GR_KAKI[3])
+    for i in 0..6 { let p = v3(0.1 + 0.05 * f(i), 0.65, 0.18 + 0.02 * f(i % 2)); k.tube([p, p.add(v3(0.05, 0.02, 0.03)), p.add(v3(0.1, 0.0, 0.0)), p.add(v3(0.13, 0.01, 0.05))], [0.012], 4) }
+    k.at = t
+    k.gr_crate_stack(v3(1.05, GR_DRY_F0, -0.3), 0.2, 3, 5)
+    k.gr_crate_stack(v3(-1.15, GR_DRY_F0, -0.45), -0.1, 2, 5)
+    k.use(GR_OAKW, 0)
+    for i in 0..4 { k.block(0.55 + 0.8 * f(i % 2), GR_DRY_F1, -0.35 + 0.5 * f(i / 2), 0.05, 1.3, 0.05) }
+    for i in 0..4 { k.gr_dry_tray(v3(0.95, GR_DRY_F1 + 0.3 + 0.3 * f(i), -0.1), 0.85, 0.55, [GR_DRIED[1], GR_PEARS[1], GR_APPLES[1], GR_DRIED[3]][i]) }
+    k.gr_crop_crate(v3(-1.25, GR_DRY_F1, 0.85), 0.3, 5)
+    k.gr_crate_stack(v3(1.45, GR_DRY_F2, 0.15), -0.2, 2, 5)
+    k.at = b
+    k.lamp(gr_dry(0.0, 2.0, 1.6), 2.5, 0.5, 4.0, v3(1.0, 0.92, 0.82))
+    k.lamp(gr_dry(0.0, 4.6, 1.8), 2.5, 0.5, 4.0, v3(1.0, 0.92, 0.82))
+    k.lamp(gr_dry(0.3, 7.0, 1.8), 2.0, 0.5, 4.0, v3(1.0, 0.92, 0.82))
+}
+const GR_PEEL: V3 = V3 { x: -0.35, y: 0.0, z: 0.55 }
+
+fn gr_sway_pole(i: u64) -> (V3, V3) {
+    if i == 0 { let y = GR_DRY_EAVE - 0.6; let z = GR_DRY_D + gr_jetty(3) + 0.28; (v3(-0.5, y, z), v3(0.3, y, z)) }
+    else { (v3(0.95, GR_DRY_F2 - 0.62, GR_DRY_D + 0.62), v3(GR_DRY_W + 0.25, GR_DRY_F2 - 0.62, GR_DRY_D + 0.62)) }
+}
+fn gr_tender(i: u64) -> Xf {
+    if i == 0 { gr_place(v3(-0.5, GR_DRY_F1, 0.6), -0.8) } else { gr_place(v3(0.7, GR_DRY_F2, 0.7), 0.85) }
+}
+fn gr_tender_top(i: u64) -> f32 { if i == 0 { 1.62 } else { 1.75 } }

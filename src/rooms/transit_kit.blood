@@ -1,0 +1,267 @@
+namespace town
+
+const TN_DECK: f32 = 3.4
+const TN_RAIL: f32 = 3.12
+const TN_TRACK: f32 = -2.9
+const TN_EDGE: f32 = -2.0
+const TN_MAST_X: f32 = 5.5
+const TN_MAST_Z: f32 = -1.0
+const TN_TRAM_X: f32 = -0.3
+const TN_TOP: f32 = 19.5
+
+const TN_RED: u32 = VERMILION
+const TN_TEAL: u32 = PEACOCK
+const TN_CREAM: u32 = CREAM
+
+@derive(Copy)
+pub struct TnLooks {
+    pub lam: u32
+    pub lam2: u32
+    pub glass: u32
+    pub glass2: u32
+    pub cells: u32
+    pub tile: u32
+    pub tile2: u32
+    pub tile3: u32
+    pub floor: u32
+    pub amber: u32
+    pub pane: u32
+    pub letter: u32
+    pub dark: u32
+    pub stone: u32
+    pub green_led: u32
+    pub red_led: u32
+    pub dim: u32
+    pub shade: u32
+    pub mosaic: u32
+    pub cab: u32
+    pub board: u32
+    pub cut: u32
+    pub rock: u32
+    pub rock2: u32
+    pub coffer: u32
+    pub red: u32
+    pub teal: u32
+    pub screen: u32
+    pub skylight: u32
+    pub scales: u32
+    pub cream: u32
+    pub rock3: u32
+    pub rock4: u32
+}
+
+fn tn_looks(mut k: Kit) -> TnLooks {
+    TnLooks {
+        lam: k.stuff(Look { lay: .Plank, w: 7.0, h: 0.06, bevel: 0.004, pale: 1.0, mixed: 0.08, motley: 0.15, wash: hex(0xd9482c), pitch: 7.0, ink: 10, line: 0.85, most: 0.4 }),
+        lam2: k.stuff(Look { lay: .Plank, w: 7.0, h: 0.06, bevel: 0.004, pale: 1.0, mixed: 0.10, motley: 0.15, wash: hex(0x1d6f80), pitch: 7.0, ink: 9, line: 0.85, most: 0.45 }),
+        glass: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, clear: true, thin: 0.9, wash: hex(0xb9dcd6), ink: 9, edge: 9, line: 0.6, motley: 0.0 }),
+        glass2: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, clear: true, thin: 0.9, wash: hex(0xd8e8dc), ink: 9, edge: 9, line: 0.6 }),
+        cells: k.stuff(Look { lay: .Hexes, w: 0.20, h: 0.20, bevel: 0.010, rough: 0.0, pale: 1.0, mixed: 0.12, motley: 0.2, wash: hex(0x0c3f55), pair: PEACOCK, net: ABYSSAL, spot: PEACOCK, pitch: 8.0, ink: 9, edge: 0, line: 0.8, most: 0.30 }),
+        tile: k.stuff(Look { lay: .Subway, w: 0.28, h: 0.14, bevel: 0.012, rough: 0.0, pale: 1.0, mixed: 0.08, motley: 0.2, wash: hex(0xf1e4c8), pitch: 8.0, ink: 16, most: 0.35 }),
+        tile2: k.stuff(Look { lay: .Subway, w: 0.28, h: 0.14, bevel: 0.012, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.3, wash: hex(0x17697a), pitch: 8.0, ink: 9, most: 0.45 }),
+        tile3: k.stuff(Look { lay: .Subway, w: 0.18, h: 0.09, bevel: 0.010, rough: 0.0, pale: 1.0, mixed: 0.08, motley: 0.25, wash: hex(0xd8452c), pitch: 8.0, ink: 10, most: 0.4 }),
+        floor: k.stuff(Look { lay: .Tiles, w: 0.40, h: 0.40, bevel: 0.012, rough: 0.02, pale: 0.97, mixed: 0.08, motley: 0.2, wash: hex(0xe2d6bc), pair: CHALK, pitch: 8.0, ink: 7, most: 0.4 }),
+        amber: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(1.0, 0.74, 0.30), lined: false, edge: 7, line: 0.3 }),
+        pane: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0x8fb4b8), lined: false, ink: 9, edge: 9, line: 0.4 }),
+        letter: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0xf6ecd4), lined: false, edge: 7, line: 0.4 }),
+        dark: k.stuff(Look { pale: 0.6, rough: 0.0, wash: hex(0x1c2a30), pitch: 7.0, ink: 8, line: 0.8, most: 0.5 }),
+        stone: k.stuff(Look { rough: 0.06, pale: 0.97, wash: hex(0xe6dcc6), pitch: 8.0, ink: 11, most: 0.45 }),
+        green_led: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(0.36, 0.90, 0.60), lined: false, edge: 6, line: 0.5 }),
+        red_led: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.15, wash: v3(0.98, 0.32, 0.18), lined: false, edge: 10, line: 0.5 }),
+        dim: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0x2a3034), lined: false, edge: 0, line: 0.4 }),
+        shade: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.52, 0.52, 0.50), lined: false, edge: 7, line: 0.4 }),
+        mosaic: k.tiling(.Harlequin, 0.22, 0.22, CREAM, PEACOCK, VERMILION, VERMILION),
+        cab: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0x1f3c4a), lined: false, ink: 8, edge: 0, line: 0.6 }),
+        board: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0x10262e), lined: false, edge: 0, line: 0.6 }),
+        cut: k.stuff(Look { lay: .Ashlar, w: 0.7, h: 0.2, bevel: 0.01, pale: 0.9, rough: 0.05, mixed: 0.1, motley: 0.3, wash: hex(0x8a8478), pitch: 8.0, ink: 11, most: 0.4 }),
+        rock: k.stuff(Look { pale: 0.97, rough: 0.12, wash: hex(0xb8a58a), pitch: 12.0, ink: 16, most: 0.32 }),
+        rock3: k.stuff(Look { pale: 0.97, rough: 0.12, wash: hex(0xa08e7a), pitch: 12.0, ink: 16, most: 0.32 }),
+        rock4: k.stuff(Look { pale: 0.97, rough: 0.12, wash: hex(0xcbb797), pitch: 12.0, ink: 16, most: 0.32 }),
+        rock2: k.stuff(Look { lay: .Ashlar, w: 1.1, h: 0.42, bevel: 0.03, pale: 0.92, rough: 0.15, mixed: 0.12, motley: 0.5, wash: hex(0xbfb09a), pitch: 8.0, ink: 11, most: 0.5 }),
+        coffer: k.stuff(Look { lay: .Octagons, w: 0.55, h: 0.55, bevel: 0.03, rough: 0.0, pale: 1.0, mixed: 0.06, motley: 0.15, wash: hex(0xefe2c6), pair: PEACOCK, net: PEACOCK, spot: VERMILION, pitch: 8.0, ink: 16, most: 0.4 }),
+        red: k.stuff(Look { pale: 1.05, rough: 0.0, wash: hex(0xe0442a), pitch: 7.0, ink: 10, line: 0.9, most: 0.4 }),
+        teal: k.stuff(Look { pale: 1.0, rough: 0.0, wash: hex(0x12606f), pitch: 7.0, ink: 9, line: 0.9, most: 0.45 }),
+        skylight: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0xdcefee), lined: false, ink: 9, edge: 9, line: 0.4 }),
+        scales: k.stuff(Look { lay: .Scale, w: 0.36, h: 0.26, bevel: 0.02, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.35, wash: hex(0x1f6f7c), pitch: 8.0, ink: 9, most: 0.45 }),
+        cream: k.stuff(Look { pale: 1.02, rough: 0.0, wash: hex(0xf3e8cf), pitch: 7.0, ink: 7, line: 0.85, most: 0.4 }),
+        screen: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: hex(0x141c26), lined: false, ink: 8, edge: 0, line: 0.6 }),
+    }
+}
+
+fn Kit.tn_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }
+
+fn tn_bez(a: V3, b: V3, c: V3, d: V3, t: f32) -> V3 {
+    let s = 1.0 - t
+    a.mul(s * s * s).go(b, 3.0 * s * s * t).go(c, 3.0 * s * t * t).go(d, t * t * t)
+}
+
+fn tn_arc(a: V3, b: V3, c: V3, d: V3, n: u64) -> Vec<V3> { [tn_bez(a, b, c, d, f(i) / f(n)) for i in 0..n + 1] }
+
+fn tn_way(p: [V3], i: u64) -> V3 {
+    let n = p.len()
+    p[umin(i + 1, n - 1)].sub(p[if i > 0 { i - 1 } else { 0 }]).norm()
+}
+
+fn Kit.tn_quad(mut k: Kit, a: V3, b: V3, c: V3, d: V3, na: V3, nb: V3, nc: V3, nd: V3, ua: V2, ub: V2, uc: V2, ud: V2) {
+    k.tri(a, b, c, na, nb, nc, ua, ub, uc)
+    k.tri(a, c, d, na, nc, nd, ua, uc, ud)
+}
+
+fn Kit.tn_face(mut k: Kit, a: V3, b: V3, c: V3, d: V3) {
+    let _ = k.fresh()
+    k.flat3(a, b, c)
+    k.flat3(a, c, d)
+}
+
+fn Kit.tn_beam(mut k: Kit, p: [V3], w0: f32, w1: f32, d0: f32, d1: f32, side: V3) {
+    let n = p.len()
+    if n < 2 { return }
+    k.tn_loft(p, [mix(w0, w1, f(i) / f(n - 1)) for i in 0..n], [mix(d0, d1, f(i) / f(n - 1)) for i in 0..n], side)
+}
+
+fn Kit.tn_loft(mut k: Kit, p: [V3], wide: [f32], deep: [f32], side: V3) {
+    let n = p.len()
+    if n < 2 { return }
+    let across: Vec<V3> = []
+    let thick: Vec<V3> = []
+    let run: Vec<f32> = []
+    let ws: Vec<f32> = []
+    let ds: Vec<f32> = []
+    let gone: f32 = 0.0
+    for i in 0..n {
+        let e = tn_way(p, i)
+        let s = side.go(e, -side.dot(e)).norm()
+        thick.push(s)
+        across.push(s.cross(e).norm())
+        if i > 0 { gone += p[i].sub(p[i - 1]).len() }
+        run.push(gone)
+        ws.push(wide[i] * 0.5)
+        ds.push(deep[i] * 0.5)
+    }
+    let sec: [V2; 8] = [v2(1.0, 0.7), v2(0.86, 1.0), v2(-0.86, 1.0), v2(-1.0, 0.7), v2(-1.0, -0.7), v2(-0.86, -1.0), v2(0.86, -1.0), v2(1.0, -0.7)]
+    let around: f32 = 0.0
+    for j in 0..8 {
+        let q0 = sec[j]
+        let q1 = sec[(j + 1) % 8]
+        let edge = q1.sub(q0)
+        let nn = v2(edge.y, -edge.x).norm()
+        let h = n / 2
+        let span_ = sqrt(edge.x * edge.x * ws[h] * ws[h] + edge.y * edge.y * ds[h] * ds[h])
+        let _ = k.fresh()
+        for i in 0..n - 1 {
+            let a = p[i].go(across[i], q0.x * ws[i]).go(thick[i], q0.y * ds[i])
+            let b = p[i + 1].go(across[i + 1], q0.x * ws[i + 1]).go(thick[i + 1], q0.y * ds[i + 1])
+            let c = p[i + 1].go(across[i + 1], q1.x * ws[i + 1]).go(thick[i + 1], q1.y * ds[i + 1])
+            let d = p[i].go(across[i], q1.x * ws[i]).go(thick[i], q1.y * ds[i])
+            let n0 = across[i].mul(nn.x).go(thick[i], nn.y).norm()
+            let n1 = across[i + 1].mul(nn.x).go(thick[i + 1], nn.y).norm()
+            k.tn_quad(a, b, c, d, n0, n1, n1, n0, v2(run[i], around), v2(run[i + 1], around), v2(run[i + 1], around + span_), v2(run[i], around + span_))
+        }
+        around += span_
+    }
+    for e in [0u64, n - 1] {
+        let _ = k.fresh()
+        for j in 0..8 {
+            let q0 = sec[j]
+            let q1 = sec[(j + 1) % 8]
+            k.flat3(p[e], p[e].go(across[e], q0.x * ws[e]).go(thick[e], q0.y * ds[e]), p[e].go(across[e], q1.x * ws[e]).go(thick[e], q1.y * ds[e]))
+        }
+    }
+}
+
+fn Kit.tn_band(mut k: Kit, a: [V2], b: [V2], z: f32) {
+    let _ = k.fresh()
+    let n = v3(0.0, 0.0, 1.0)
+    for i in 0..a.len() - 1 {
+        k.tn_quad(v3(a[i].x, a[i].y, z), v3(a[i + 1].x, a[i + 1].y, z), v3(b[i + 1].x, b[i + 1].y, z), v3(b[i].x, b[i].y, z), n, n, n, n, a[i], a[i + 1], b[i + 1], b[i])
+    }
+}
+
+fn Kit.tn_rect(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    k.flat([v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z)])
+}
+
+fn Kit.tn_disc(mut k: Kit, x: f32, y: f32, z: f32, r: f32, n: u64) {
+    let _ = k.fresh()
+    for i in 0..n {
+        let a = f(i) / f(n) * TAU
+        let b = f(i + 1) / f(n) * TAU
+        k.flat3(v3(x, y, z), v3(x + cos(a) * r, y + sin(a) * r, z), v3(x + cos(b) * r, y + sin(b) * r, z))
+    }
+}
+
+fn Kit.tn_coin(mut k: Kit, x: f32, y: f32, z: f32, r: f32, deep: f32, n: u64) {
+    k.prism(ring2(x, y, r, n), z, z + deep)
+}
+
+fn Kit.tn_hoop(mut k: Kit, c: V3, r: f32, thick: f32, n: u64) {
+    k.tube([v3(c.x + cos(f(i) / f(n) * TAU) * r, c.y, c.z + sin(f(i) / f(n) * TAU) * r) for i in 0..n + 1], [thick], 6)
+}
+
+fn Kit.tn_ring(mut k: Kit, c: V3, r: f32, thick: f32, n: u64) {
+    k.tube([v3(c.x + cos(f(i) / f(n) * TAU) * r, c.y + sin(f(i) / f(n) * TAU) * r, c.z) for i in 0..n + 1], [thick], 6)
+}
+
+fn Kit.tn_post(mut k: Kit, x: f32, y0: f32, y1: f32, z: f32, r: f32) {
+    k.turned(x, y0, z, [v2(r, 0.0), v2(r, y1 - y0), v2(0.0, y1 - y0)], 14)
+}
+
+fn Kit.tn_shape(mut k: Kit, p: [V2], z: f32) {
+    let ring: Vec<V2> = [q for q in p]
+    if area2(ring) < 0.0 { ring.reverse() }
+    let cut = ears(ring)
+    let _ = k.fresh()
+    let i: u64 = 0
+    while i + 2 < cut.len() {
+        let a = ring[cut[i].to_u64()]
+        let b = ring[cut[i + 1].to_u64()]
+        let c = ring[cut[i + 2].to_u64()]
+        k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(c.x, c.y, z))
+        i += 3
+    }
+}
+
+fn Kit.tn_glints(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    k.faint_mark([v3(x, y, z), v3(x + s * 0.6, y + s, z)], 2.6, 1, 0.7)
+    k.faint_mark([v3(x + s * 0.28, y - s * 0.05, z), v3(x + s * 0.62, y + s * 0.52, z)], 1.6, 1, 0.6)
+}
+
+fn Kit.tn_swash(mut k: Kit, line: [V2], w0: f32, w1: f32, z: f32) {
+    let n = line.len()
+    let a: Vec<V2> = []
+    let b: Vec<V2> = []
+    for i in 0..n {
+        let e = line[umin(i + 1, n - 1)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+        let w = mix(w0, w1, f(i) / f(n - 1)) * 0.5
+        a.push(v2(line[i].x - e.y * w, line[i].y + e.x * w))
+        b.push(v2(line[i].x + e.y * w, line[i].y - e.x * w))
+    }
+    k.tn_band(a, b, z)
+}
+
+fn Kit.tn_leafmark(mut k: Kit, x: f32, y: f32, z: f32, s: f32, ang: f32) {
+    let e = v2(cos(ang), sin(ang))
+    let n = v2(-e.y, e.x)
+    let c = v2(x, y).sub(e.mul(s * 0.5))
+    let a: Vec<V2> = []
+    let b: Vec<V2> = []
+    for i in 0..11 {
+        let t = f(i) / 10.0
+        let w = s * 0.26 * power(sin(PI * t), 0.8)
+        let p = c.add(e.mul(s * t)).add(n.mul(s * 0.06 * sin(PI * t)))
+        a.push(p.add(n.mul(w)))
+        b.push(p.sub(n.mul(w)))
+    }
+    k.tn_band(a, b, z)
+}
+
+fn Kit.tn_roundel(mut k: Kit, x: f32, y: f32, z: f32, r: f32, ring: u32, ground: u32, mark_: u32) {
+    k.use(ENAMEL, ring)
+    k.tn_coin(x, y, z, r, 0.03, 32)
+    k.use(ENAMEL, ground)
+    k.tn_disc(x, y, z + 0.035, r * 0.78, 32)
+    k.use(ENAMEL, mark_)
+    k.tn_leafmark(x, y, z + 0.04, r * 1.25, 0.75)
+    k.use(ENAMEL, ring)
+    k.box(x - r * 1.25, y - r * 0.13, z + 0.045, x + r * 1.25, y + r * 0.13, z + 0.06)
+}

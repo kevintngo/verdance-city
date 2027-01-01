@@ -1,0 +1,170 @@
+namespace town
+
+fn Kit.qy_grass(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, n: u64) {
+    k.look = BLADE
+    for i in 0..n {
+        let a = k.dice.roll() * TAU
+        let o = v3(cos(a), 0.0, sin(a))
+        let dir = o.mul(k.dice.span(0.15, 0.7)).add(v3(0.15, 1.0, 0.0)).norm()
+        k.dye = [SAGE, OLIVE, MOSS, KHAKI, CELADON, OLIVE][i % 6]
+        let l = tall * k.dice.span(0.55, 1.2)
+        k.leaf(v3(x, y - 0.01, z).go(o, tall * 0.15), dir, v3(o.x * 0.4, 0.4, 1.0).norm(), l, max(l * 0.1, 0.02))
+    }
+    k.dye = 0
+}
+
+fn Kit.qy_samphire(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    for i in 0..9 {
+        let a = f(i) * 2.4
+        let r = 0.12 * s * sqrt(f(i) / 9.0)
+        let p = v3(x + cos(a) * r, y, z + sin(a) * r * 0.7)
+        let h = s * k.dice.span(0.14, 0.26)
+        let tip = p.add(v3(cos(a) * 0.06 * s, h, 0.0))
+        k.use(BLADE, if i % 2 == 0 { MOSS } else { OLIVE })
+        k.rod(p, p.lerp(tip, 0.65), 0.016 * s, 4)
+        k.use(BLADE, if i % 3 == 0 { MADDER } else { CORALSTONE })
+        k.tube([p.lerp(tip, 0.6), tip], [0.017 * s, 0.008 * s], 4)
+        k.rod(p.lerp(tip, 0.4), p.lerp(tip, 0.75).add(v3(0.05 * s, 0.0, 0.0)), 0.011 * s, 4)
+    }
+}
+
+fn Kit.qy_barn(mut k: Kit, m: QyLooks, cx: f32, z: f32, half: f32, eave: f32, peak: f32, deep: f32) {
+    k.use(m.chalk, 0)
+    k.prism([v2(cx - half, 0.0), v2(cx + half, 0.0), v2(cx + half, eave), v2(cx, peak), v2(cx - half, eave)], z - deep, z)
+    k.use(m.indigo_flat, 0)
+    k.box(cx - half - 0.01, 0.0, z - deep, cx + half + 0.01, 0.5, z + 0.012)
+    let slope = (peak - eave) / half
+    let over: f32 = 0.16
+    for s in [-1.0f32, 1.0] {
+        let ex = cx + s * (half + over)
+        let ey = eave - over * slope
+        k.use(m.roof, 0)
+        k.face4(v3(ex, ey + 0.14, z + 0.2), v3(ex, ey + 0.14, z - deep - 0.15), v3(cx, peak + 0.14, z - deep - 0.15), v3(cx, peak + 0.14, z + 0.2))
+        k.use(m.chalk, 0)
+        k.prism([v2(ex, ey - 0.06), v2(cx, peak - 0.06), v2(cx, peak + 0.22), v2(ex, ey + 0.22)], z + 0.08, z + 0.26)
+        k.use(m.ridge, 0)
+        k.prism([v2(ex, ey + 0.2), v2(cx, peak + 0.2), v2(cx, peak + 0.28), v2(ex, ey + 0.28)], z + 0.06, z + 0.29)
+    }
+    k.use(m.ridge, 0)
+    k.rod(v3(cx, peak + 0.16, z + 0.2), v3(cx, peak + 0.16, z - deep - 0.15), 0.07, 8)
+}
+
+const QY_BARN_X: f32 = 4.5
+const QY_BARN_Z: f32 = -3.6
+const QY_HOIST: V3 = V3 { x: 4.5, y: 4.2, z: -2.85 }
+
+fn Kit.qy_annex(mut k: Kit, m: QyLooks) {
+    let cx = QY_BARN_X
+    let z = QY_BARN_Z
+    let half: f32 = 1.1
+    k.qy_barn(m, cx, z, half, 3.45, 4.65, 3.0)
+    k.qy_doors(m, cx, 0.0, z, 1.25, 2.15)
+    let ly: f32 = 2.68
+    k.use(m.plinth, 0)
+    k.box(cx - 0.44, ly - 0.07, z, cx + 0.44, ly + 1.05, z + 0.04)
+    k.use(m.cut, 0)
+    k.box(cx - 0.36, ly, z, cx + 0.36, ly + 0.97, z + 0.05)
+    for i in 0..3 { k.qy_bag_at(cx - 0.1 + 0.18 * f(i % 2), ly + 0.15 * f(i), z + 0.02, 0.0, 0.85, CHALK, INDIGO) }
+    for s in [-1.0f32, 1.0] { k.qy_shutter(m, cx + s * 0.6, ly, z + 0.02, 0.3, 0.95) }
+    k.qy_beam(m, v3(cx, QY_HOIST.y + 0.1, z), v3(cx, QY_HOIST.y + 0.1, QY_HOIST.z + 0.15), 0.14)
+    k.qy_beam(m, v3(cx, QY_HOIST.y - 0.35, z), v3(cx, QY_HOIST.y + 0.05, QY_HOIST.z - 0.3), 0.08)
+    k.use(STEEL, BASALT)
+    let wb = k.put(shift(cx, QY_HOIST.y - 0.05, QY_HOIST.z).then(turn_y(PI * 0.5)))
+    k.qy_disc(v3(0.0, 0.0, 0.03), 0.1, 0.06)
+    k.at = wb
+    for s in [-1.0f32, 1.0] { k.qy_buttress(m, cx + s * 0.95, z, 2.3, 0.26) }
+    k.use(m.plinth, 0)
+    k.box(cx - half, 2.5, z, cx + half, 2.58, z + 0.05)
+    k.qy_fill(v3(cx + 0.6, 3.0, z + 2.2), 5.0, 7.0)
+}
+
+fn Kit.qy_hoisting(mut k: Kit, t: f32) {
+    let g = step(0.05, 0.45, t) * step(0.95, 0.55, t)
+    let top = QY_HOIST.add(v3(0.0, -0.05, 0.1))
+    let y = mix(2.25, 3.45, g)
+    let hook = v3(top.x + 0.02 * sin(t * TAU * 2.0), y, top.z)
+    k.qy_line(top, hook, 2.2, 7)
+    k.qy_line(top.add(v3(0.0, 0.0, -0.2)), v3(top.x + 0.3, 3.0, QY_BARN_Z + 0.1), 1.8, 7)
+    for s in [-1.0f32, 1.0] { k.qy_line(hook, hook.add(v3(s * 0.2, -0.3, 0.0)), 1.8, 7) }
+    k.use(STEEL, BASALT)
+    k.block(hook.x, hook.y - 0.04, hook.z, 0.08, 0.1, 0.08)
+    let b = k.put(shift(hook.x, hook.y - 0.42, hook.z).then(turn_y(0.3 * sin(t * TAU))))
+    k.qy_bag(0.56, 0.36, 0.2, CHALK, INDIGO)
+    k.at = b
+}
+
+fn Kit.qy_yard(mut k: Kit, m: QyLooks) {
+    let d = dice(515)
+    k.use(m.earth, 0)
+    k.box(-6.5, -0.3, -13.0, 6.6, 0.0, 0.0)
+    k.use(m.walk, 0)
+    k.box(-6.5, -0.1, QY_BASIN_Z, 3.4, 0.004, 0.0)
+    k.box(3.4, -0.1, QY_BARN_Z, 5.3, 0.004, -2.6)
+
+    k.qy_forecourt(m)
+    k.qy_counter(m)
+
+    k.qy_stack(5.45, 0.0, -2.6, 1, 4, INDIGO, 21)
+    let bb = k.put(stand_at(3.85, 0.0, -2.75, 1.3))
+    k.qy_barrow(INDIGO, 1.0, 0.0, 0.0)
+    k.at = bb
+
+    k.use(m.chalk, 0)
+    k.box(5.5, 0.0, -6.2, 6.6, 0.9, -5.9)
+    k.box(-6.5, 0.0, -7.3, -5.0, 1.0, -7.0)
+
+    for i in 0..30 { k.qy_grass(d.span(4.6, 6.3), 0.0, d.span(-12.5, -6.4), d.span(0.5, 1.1), 9) }
+    for i in 0..12 { k.qy_grass(d.span(-6.2, -5.2), 0.0, d.span(-11.0, -7.5), d.span(0.5, 1.0), 9) }
+    for i in 0..12 { k.qy_grass(d.span(5.55, 6.2), 0.0, d.span(-5.8, -2.4), d.span(0.35, 0.7), 9) }
+    for i in 0..5 { k.qy_samphire(d.span(5.5, 5.95), 0.0, d.span(-2.4, -0.2), 1.3) }
+}
+
+fn Kit.qy_forecourt(mut k: Kit, m: QyLooks) {
+    for r in 0..3 { for i in 0..3 - r {
+        let b = k.put(shift(-5.45 + 0.02 * f(r), 0.13 + 0.22 * f(r), -1.55 + 0.27 * f(i) + 0.13 * f(r)).then(turn_y(0.05 * f(i + r))))
+        k.qy_faggot(0.8, 0.13, 70 + (r * 3 + i).to_u32())
+        k.at = b
+    } }
+    let q = qy_binder()
+    let c = q.ahead(0.42, 0.0)
+    let tb = k.put(qy_at(c, q.turn))
+    k.qy_trestle(0.0, 0.0, 0.0, 0.8, 0.4, 0.5, CONCRETE)
+    let fb = k.put(shift(0.0, 0.62, 0.0))
+    k.qy_faggot(0.8, 0.12, 90)
+    k.at = fb
+    k.at = tb
+
+    let t = qy_tester()
+    let p = t.ahead(0.4, 0.0)
+    k.use(m.plinth, 0)
+    k.block(p.x, 0.0, p.z, 0.46, 0.3, 0.44)
+    k.qy_tub(p.x, 0.3, p.z, 0.22, 0.36, ROSEQUARTZ)
+    k.use(CASK, NUT)
+    k.rod(v3(-2.3, 0.48, QY_BASIN_Z), v3(-2.3, 0.48, -1.62), 0.035, 8)
+    k.rod(v3(-2.36, 0.55, -1.75), v3(-2.24, 0.55, -1.75), 0.015, 5)
+    k.rod(v3(-2.3, 0.48, -1.75), v3(-2.3, 0.55, -1.75), 0.015, 5)
+    k.faint_mark([v3(-2.3, 0.46, -1.6), v3(-2.3, 0.38, -1.57), v3(-2.3, 0.3, -1.56)], 2.4, 1, 0.9)
+    k.qy_tub(-2.3, 0.0, -1.55, 0.2, 0.36, ROSEQUARTZ)
+    k.qy_tub(-2.3, 0.0, -0.95, 0.17, 0.3, 0)
+}
+
+fn Kit.qy_counter(mut k: Kit, m: QyLooks) {
+    let q = qy_seller()
+    let cx = q.at.x
+    let cz = q.at.z + 0.48
+    k.use(m.chalk, 0)
+    k.box(cx - 0.62, 0.0, cz - 0.24, cx + 0.62, 0.6, cz + 0.24)
+    k.use(m.tile, 0)
+    k.box(cx - 0.55, 0.14, cz + 0.24, cx + 0.55, 0.46, cz + 0.25)
+    k.use(m.beam, 0)
+    k.box(cx - 0.68, 0.6, cz - 0.3, cx + 0.68, 0.65, cz + 0.3)
+    for i in 0..4 {
+        let x = cx - 0.48 + 0.32 * f(i)
+        k.bowl(x, 0.65, cz + 0.1, 0.12, if i % 2 == 0 { INDIGO } else { CHALK }, qy_grade(i))
+        k.use(PAINTED, qy_grade(i))
+        k.turned(x, 0.72, cz + 0.1, [v2(0.1, 0.0), v2(0.0, 0.09)], 13)
+    }
+    for i in 0..3 { k.qy_crock(cx - 0.45 + 0.45 * f(i), 0.65, cz - 0.16, 0.9, CHALK, INDIGO) }
+    k.qy_open_bag(cx - 0.9, 0.0, cz + 0.55, 0.18, 0.4, OATMEAL, WHITE)
+    k.qy_creel(cx + 0.3, 0.0, cz + 0.62, 0.2, 0.28, true)
+}

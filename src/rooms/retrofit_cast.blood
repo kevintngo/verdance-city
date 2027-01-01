@@ -1,0 +1,105 @@
+namespace town
+
+const RF_P_GUITAR: u32 = 8
+const RF_P_REST: u32 = 9
+
+fn rf_dressed(p: (Body, Wear)) -> (Body, Wear) {
+    let w = p.1
+    (p.0, Wear { main: rf_hue(w.main), under: rf_hue(w.under), vest: rf_hue(w.vest), legs: rf_hue(w.legs), apron: rf_hue(w.apron), band: rf_hue(w.band), hat_dye: if w.hat == Hat.Straw { w.hat_dye } else { rf_hue(w.hat_dye) }, ..w })
+}
+fn rf_hue(c: u32) -> u32 {
+    match c {
+        TERRACOTTA | RUST | CLAY | BRICKRED => RF_CORAL
+        BARNRED | SCARLET | WINE => VERMILION
+        OCHRE | MUSTARD | MARIGOLD | ORANGE => RF_MUSTARD
+        TEAL | INDIGO | NAVY => RF_COBALT
+        DENIM => CERULEAN
+        SAGE | OLIVE | VERDIGRIS | CLOVER => RF_JADE
+        FOREST | PLUM | SLATEBLUE => RF_INK
+        OATMEAL | KHAKI | CEDAR => CHALK
+        _ => c
+    }
+}
+
+fn rf_skate_home() -> V3 { v3(RF_BX - 1.3, RF_BY + 0.6, -0.55) }
+fn rf_carve_home() -> V3 { rf_bowl(1.30, 0.25).add(v3(0.0, 0.7, 0.0)) }
+
+fn Kit.rf_skater(mut k: Kit, stage: Stage, t: f32) {
+    let g = 0.5 + 0.5 * cos(t * TAU + 0.5)
+    let z: f32 = -0.55
+    let x = mix(RF_BX - 0.35, RF_BX - 2.05, g)
+    let e: f32 = 0.12
+    let y = rf_bowl_y(x, z)
+    let ang = std.f32.atan2(rf_bowl_y(x + e, z) - rf_bowl_y(x - e, z), 2.0 * e)
+    let b = k.put(shift(x, y + 0.02, z).then(turn_z(ang)))
+    k.rf_board(RF_CORAL)
+    let _ = k.rf_figure(stage, 2, rf_skate_pose(t, 0.75 - 0.4 * g, -0.9 * sin(t * TAU + 0.5)), shift(0.0, 0.108, 0.0).then(turn_z(-ang * 0.4)))
+    k.at = b
+}
+
+fn Kit.rf_carver(mut k: Kit, stage: Stage, t: f32) {
+    let ph = t * TAU + 0.8
+    let a = 1.30 + 0.45 * sin(ph)
+    let v = 0.10 + 0.16 * (0.5 - 0.5 * cos(ph * 2.0))
+    let p = rf_bowl(a, v)
+    let n = rf_bowl_n(a, v)
+    let along = rf_bowl(a - 0.02, v).sub(rf_bowl(a + 0.02, v)).norm()
+    let ax = along.go(n, -along.dot(n)).norm()
+    let az = ax.cross(n).norm()
+    let b = k.put(Xf { o: p.go(n, 0.04), x: ax, y: n, z: az })
+    k.rf_board(RF_MUSTARD)
+    let up = n.lerp(v3(0.0, 1.0, 0.0), 0.75).norm()
+    let bx = ax.go(up, -ax.dot(up)).norm()
+    let bz = bx.cross(up).norm()
+    k.at = b
+    let _ = k.rf_figure(stage, 4, rf_skate_pose(t, 0.30 + 0.2 * sin(ph * 2.0), -clamp_(cos(ph) * 1.5, -1.0, 1.0)), Xf { o: p.go(n, 0.148), x: bx, y: up, z: bz })
+}
+
+fn Kit.rf_guitarist(mut k: Kit, stage: Stage, t: f32) {
+    let w = sin(t * TAU)
+    let strum = sin(t * TAU * 4.0)
+    let bob = abs(sin(t * TAU * 2.0))
+    let o = RF_GUITAR
+    let place = shift(o.x, o.y, o.z).then(turn_y(0.30 + 0.08 * w))
+    let dip = -0.03 - 0.025 * bob
+    let tail = v3(-0.30, 0.50 + dip, 0.17)
+    let head = v3(0.42, 0.86 + dip + 0.02 * w, 0.20)
+    let gtr = bone(tail, head, v3(0.0, 0.15, 1.0), 1.0)
+    let fret = gtr.point(v3(0.0, 0.56 + 0.05 * w, 0.0))
+    let pick = gtr.point(v3(0.04 * strum, 0.17, 0.07))
+    let pose = Pose {
+        hips: v3(0.02 * w, dip, 0.0), hip_turn: v3(0.1, 0.05, 0.05 * w), chest: v3(0.08 * w, 0.02 + 0.05 * bob, -0.06 * w), head: v3(0.15, 0.10 * bob - 0.05, 0.08 * w),
+        foot_l: v3(0.15, ANKLE, 0.08), foot_r: v3(-0.14, ANKLE, -0.06), knees: v3(0.4, 0.2, 1.0), out_: v2(0.4, 0.4),
+        left: reach(fret.add(v3(0.0, -0.06, -0.02)), v3(0.5, -1.0, -0.2), v3(-0.2, 0.9, 0.3), v3(-0.3, 0.2, -0.9), 1),
+        right: reach(pick.add(v3(-0.05, 0.03, 0.02)), v3(0.9, -0.2, -0.4), v3(0.8, -0.5, 0.0), v3(0.0, 0.0, -1.0), 1),
+        beat: t * TAU, face: if t < 0.5 { .Sing } else { .Laugh },
+    }
+    let _ = k.rf_figure(stage, 6, pose, place)
+    let b = k.put(place.then(gtr))
+    k.use(ENAMEL, RF_CORAL)
+    k.prism(closed_curve_through([v2(0.0, -0.02), v2(0.13, 0.02), v2(0.16, 0.12), v2(0.10, 0.21), v2(0.12, 0.30), v2(0.07, 0.33), v2(0.02, 0.28), v2(-0.04, 0.30), v2(-0.09, 0.38), v2(-0.13, 0.30), v2(-0.11, 0.21), v2(-0.16, 0.12), v2(-0.13, 0.02)], 4), -0.02, 0.025)
+    k.use(ENAMEL, RF_CHALK); k.prism(closed_curve_through([v2(0.0, 0.10), v2(0.09, 0.12), v2(0.07, 0.24), v2(0.0, 0.27), v2(-0.07, 0.25), v2(-0.06, 0.14)], 3), 0.025, 0.03)
+    k.use(RUBBER, 0); for y in [0.13f32, 0.21] { k.box(-0.04, y, 0.03, 0.04, y + 0.025, 0.036) }
+    k.use(OAK, ASHWOOD); k.box(-0.022, 0.26, 0.0, 0.022, 0.74, 0.035)
+    k.use(ENAMEL, RF_CORAL); k.prism([v2(-0.025, 0.73), v2(0.03, 0.73), v2(0.05, 0.86), v2(-0.01, 0.88)], 0.0, 0.03)
+    for i in 0..3 { let x = (f(i) - 1.0) * 0.012; k.touch([v3(x, 0.08, 0.04), v3(x, 0.76, 0.04)], 0.9, 1, 2, 0.9) }
+    k.at = b
+}
+
+fn rf_rest_at() -> V3 { rf_sling(RF_SLING_A, RF_SLING_B, RF_SLING_SAG, 0.52, 0.5) }
+
+fn Kit.rf_rester(mut k: Kit, stage: Stage, t: f32) {
+    let hip = rf_rest_at().add(v3(0.08, 0.14, -0.02))
+    let spine = v3(-0.90, 0.44, 0.0).norm()
+    let place = bone(hip, hip.add(spine), v3(0.0, 0.80, 0.65), 1.0).then(shift(0.0, -HIPS, 0.0))
+    let g = 0.5 - 0.5 * cos(t * TAU)
+    let w = sin(t * TAU)
+    let pose = Pose {
+        face: if t < 0.5 { .Laugh } else { .Glad }, hips: V3 {}, chest: v3(0.0, 0.22 + 0.025 * g, 0.0), head: v3(-0.75 + 0.15 * w, 0.10, 0.05),
+        foot_l: v3(0.08, 0.16, 0.30), foot_r: v3(0.0 + 0.015 * w, 0.30, 0.44), tip: v2(-0.35, -0.30 + 0.2 * w), out_: v2(0.1, 0.2), knees: v3(0.05, 0.1, 1.0),
+        left: reach(v3(0.105, 1.02, -0.055), v3(1.0, 0.25, 0.10), v3(-0.70, 0.35, -0.2), v3(0.0, 0.2, 1.0), 0),
+        right: reach(v3(-0.105, 1.02, -0.055), v3(1.0, 0.25, 0.10), v3(0.70, 0.35, -0.2), v3(0.0, 0.2, 1.0), 0),
+        beat: t * TAU,
+    }
+    let _ = k.rf_figure(stage, 7, pose, place)
+}

@@ -1,0 +1,146 @@
+namespace town
+
+pub struct Place { pub name: str, pub x: f32 }
+
+fn plots() -> Vec<(str, f32, f32)> {
+    [
+        ("windfarm", 6.0, 6.0), ("spillway", 5.5, 5.5), ("terraces", 6.5, 6.5), ("grove", 5.5, 5.5), ("commons", 6.5, 6.5), ("skyfarm", 6.0, 6.0), ("transit", 7.0, 7.0), ("canal", 6.0, 6.0), ("retrofit", 6.0, 6.0), ("bazaar", 5.5, 5.5), ("dome", 5.5, 5.5), ("saltern", 6.0, 6.0)
+    ]
+}
+
+pub fn half_of(name: str) -> f32 {
+    for p in plots() { if p.0 == name { return p.1 } }
+    6.0
+}
+
+pub fn stands(name: str) -> f32 {
+    let all: f32 = 0.0
+    for p in plots() { all += p.1 + p.2 }
+    let x = -all * 0.5
+    for p in plots() {
+        if p.0 == name { return x + p.1 }
+        x += p.1 + p.2
+    }
+    0.0
+}
+
+pub fn places() -> Vec<Place> {
+    [Place { name: q.0.clone(), x: stands(q.0) } for q in plots()]
+}
+
+pub fn make(name: str) -> Option<Room> {
+    match name {
+        "windfarm" => .Some(windfarm())
+        "spillway" => .Some(spillway())
+        "terraces" => .Some(terraces())
+        "grove" => .Some(grove())
+        "commons" => .Some(commons())
+        "skyfarm" => .Some(skyfarm())
+        "transit" => .Some(transit())
+        "canal" => .Some(canal())
+        "retrofit" => .Some(retrofit())
+        "bazaar" => .Some(bazaar())
+        "dome" => .Some(dome())
+        "saltern" => .Some(saltern())
+        "way1" | "way2" | "way3" => .Some(street(way_of(name)))
+        "icon" => .Some(icon())
+        _ => .None
+    }
+}
+
+pub fn move_part(room: str, mut k: Kit, i: u64, t: f32, stage: Stage) needs { std.tasks.Tasks } {
+    k.at = k.home
+    k.look = STONE
+    k.dye = 0
+    match room {
+        "windfarm" => windfarm_part(mut k, i, t, stage)
+        "spillway" => spillway_part(mut k, i, t, stage)
+        "terraces" => terraces_part(mut k, i, t, stage)
+        "grove" => grove_part(mut k, i, t, stage)
+        "commons" => commons_part(mut k, i, t, stage)
+        "skyfarm" => skyfarm_part(mut k, i, t, stage)
+        "transit" => transit_part(mut k, i, t, stage)
+        "canal" => canal_part(mut k, i, t, stage)
+        "retrofit" => retrofit_part(mut k, i, t, stage)
+        "bazaar" => bazaar_part(mut k, i, t, stage)
+        "dome" => dome_part(mut k, i, t, stage)
+        "saltern" => saltern_part(mut k, i, t, stage)
+        "way1" | "way2" | "way3" => street_part(mut k, way_of(room), i, t, stage)
+        _ => {}
+    }
+    k.at = Xf {}
+    k.look = STONE
+    k.dye = 0
+}
+
+pub struct Drawn {
+    pub fr: Frame
+    pub wash: Wash
+    pub lines: Drawing
+    pub kinds: Vec<u64>
+}
+
+@derive(Copy)
+pub enum Country { None, Behind, High }
+
+pub fn draw(move room: Room, ppm: f32, country: Country) -> Drawn needs { std.tasks.Tasks } {
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let fr = Frame { east: room.kit.east * ppm, ..room.frame(ppm) }
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    if room.trim > 0.0 {
+        let left = fr.cx - (room.left - room.trim) * ppm
+        let right = fr.cx + (room.right - room.trim) * ppm
+        let rows = umin(max(fr.cy - 0.16 * ppm, 0.0).to_u64(), fr.h)
+        for y in 0..rows { for x in 0..fr.w { if f(x) < left || f(x) > right { spots[y * fr.w + x] = Spot { deep: -1.0, ..spots[y * fr.w + x] } } } }
+    }
+    join_foot(mut spots, fr)
+    let verge = verge_mask(spots, fr)
+    let plan = join_plan(mut spots, room.looks, fr)
+    let glows = light_all(scene, guest(room.ghosts), fr, spots, 24)
+    let wash = lay_wash(spots, glows, room.looks, room.paints, room.day, fr, room.tint, room.hand)
+    let joining = plan.melt(mut wash, fr)
+    let tone = tones(spots, glows, room.looks, room.hand)
+    let lines = Drawing.new()
+    let kinds: Vec<u64> = [0]
+    lines.append(verge.thin(joining.thin(hatch(spots, tone, room.looks, fr, room.hand))))
+    kinds.push(lines.strokes.len())
+    let edge = edges(spots, fr)
+    lines.append(verge.thin(joining.thin(outline(edge, spots, tone, room.looks, fr))))
+    kinds.push(lines.strokes.len())
+    lines.append(verge.thin(joining.thin(creases(spots, tone, room.looks, fr))))
+    kinds.push(lines.strokes.len())
+    lines.append(verge.thin(joining.thin(loose_marks(room.kit, spots, tone, fr))))
+    plan.ink(joining, mut lines, fr)
+    kinds.push(lines.strokes.len())
+    lines.append(verge.thin(joining.thin(heighten(edge, spots, glows, tone, room.looks, fr, 1.0))))
+    let behind = match country { .None => false, _ => true }
+    let own: Vec<V3> = if behind { verge.open(mut spots, mut wash, fr) } else { [] }
+    let done = Drawn { fr, wash, lines, kinds }
+    match country { .None => {}, .Behind => set_off(mut done, spots, false), .High => set_off(mut done, spots, true) }
+    if behind {
+        let lift = done.fr.h - fr.h
+        verge.close(own, mut done.wash.d, lift)
+        valley_behind(mut done, spots, fr)
+        joining.fill_in(mut done.wash.d, lift)
+    }
+    done
+}
+
+pub fn stage_of(name: str) -> Stage needs { std.tasks.Tasks } {
+    match name {
+        "windfarm" => windfarm_folk()
+        "spillway" => spillway_folk()
+        "terraces" => terraces_folk()
+        "grove" => grove_folk()
+        "commons" => commons_folk()
+        "skyfarm" => skyfarm_folk()
+        "transit" => transit_folk()
+        "canal" => canal_folk()
+        "retrofit" => retrofit_folk()
+        "bazaar" => bazaar_folk()
+        "dome" => dome_folk()
+        "saltern" => saltern_folk()
+        "way1" | "way2" | "way3" => street_folk(way_of(name))
+        _ => Stage.new(1)
+    }
+}

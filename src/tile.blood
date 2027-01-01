@@ -1,0 +1,188 @@
+namespace town
+
+pub fn paper_tile(mut shade: [u8], size: u32, x: f32, y: f32, zoom: f32) {
+    let n = size.to_u64()
+    let near = min(max(zoom * 1.3, 0.35), 1.0)
+    for i in 0..n * n {
+        let sx = (f(i % n) + 0.5) / zoom + x
+        let sy = (f(i / n) + 0.5) / zoom + y
+        let t = tooth(sx, sy) * near
+        shade[i * 2] = (sat((paper_light(sx, sy, t, near) - 0.8) * 2.5) * 255.0 + 0.5).to_u8()
+        shade[i * 2 + 1] = (sat(t * 0.4 + 0.5) * 255.0 + 0.5).to_u8()
+    }
+}
+
+pub fn ground_tile(mut px: [V3], mut grain: [f32], shade: [u8]) {
+    for i in 0..px.len() {
+        px[i] = PAPER.mul(shade[i * 2].to_f32() / 637.5 + 0.8)
+        grain[i] = (shade[i * 2 + 1].to_f32() / 255.0 - 0.5) * 2.5
+    }
+}
+
+@inline
+fn bloomed(late: f32, t: f32) -> f32 { step(late, late + 0.22, t) }
+
+fn blot(wash: [u8], soak: [f32], w: u64, h: u64, u: f32, v: f32) -> V3 {
+    let iu = umin(max(u, 1.0).to_u64(), w - 2)
+    let iv = umin(max(v, 1.0).to_u64(), h - 2)
+    let a = sat(u - f(iu))
+    let b = sat(v - f(iv))
+    let sum = V3 {}
+    for y in 0..3 {
+        let q = if y == 0 { (1.0 - b) * (1.0 - b) * 0.5 } else if y == 1 { 0.75 - (b - 0.5) * (b - 0.5) } else { b * b * 0.5 }
+        for x in 0..3 {
+            let p = q * (if x == 0 { (1.0 - a) * (1.0 - a) * 0.5 } else if x == 1 { 0.75 - (a - 0.5) * (a - 0.5) } else { a * a * 0.5 })
+            let i = ((iv + y - 1) * w + iu + x - 1) * 3
+            sum = sum.go(v3(soak[wash[i].to_u64()], soak[wash[i + 1].to_u64()], soak[wash[i + 2].to_u64()]), p)
+        }
+    }
+    sum
+}
+
+pub fn wash_tile(mut px: [V3], grain: [f32], size: u32, wash: [u8], ww: u32, wh: u32, wx: f32, wy: f32, each: f32, right: f32, x: f32, y: f32, from: f32, to: f32, zoom: f32) {
+    let n = size.to_u64()
+    let w = ww.to_u64()
+    let h = wh.to_u64()
+    if w < 2 || h < 2 { return }
+    let soak = Vec.filled<f32>(256, 0.0)
+    for i in 0..256 { soak[i] = -std.f32.ln(max(from_screen(f(i) / 255.0), 0.004)) }
+    let whole = from <= 0.0 && to >= 1.0
+    let close = each > 2.6
+    let y0 = max(wy, 0.0).to_u64()
+    let y1 = umin(max(wy + f(h) * each, 0.0).to_u64(), n)
+    let x0 = max(wx + 0.37, 0.0).to_u64()
+    let x1 = umin(max(right + 0.37, 0.0).to_u64(), n)
+    for iy in y0..y1 {
+        let v = min(max((f(iy) + 0.5 - wy) / each - 0.5, 0.0), f(h) - 1.001)
+        let jy = v.to_u64()
+        let fv = v - f(jy)
+        for ix in x0..x1 {
+            let u = min(max((f(ix) + 0.5 - wx) / each - 0.5, 0.0), f(w) - 1.001)
+            let jx = u.to_u64()
+            let fu = u - f(jx)
+            let a = (jy * w + jx) * 3
+            let b = a + w * 3
+            if wash[a] & wash[a + 1] & wash[a + 2] & wash[a + 3] & wash[a + 4] & wash[a + 5] & wash[b] & wash[b + 1] & wash[b + 2] & wash[b + 3] & wash[b + 4] & wash[b + 5] == 255 { continue }
+            let q = iy * n + ix
+            let k = 1.0 - grain[q] * 0.32
+            if !whole {
+                let sx = f(ix) / zoom + x
+                let sy = f(iy) / zoom + y
+                let late = 0.40 + 0.20 * noise2(sx * 0.0045, sy * 0.0045, 811) + 0.10 * noise2(sx * 0.016, sy * 0.016, 812) + 0.18 * sat(1.0 - sy / 3400.0)
+                let more = bloomed(late, to) - bloomed(late, from)
+                if more <= 0.0 { continue }
+                k *= more
+            }
+            let p00 = (1.0 - fu) * (1.0 - fv)
+            let p10 = fu * (1.0 - fv)
+            let p01 = (1.0 - fu) * fv
+            let p11 = fu * fv
+            let r = soak[wash[a].to_u64()] * p00 + soak[wash[a + 3].to_u64()] * p10 + soak[wash[b].to_u64()] * p01 + soak[wash[b + 3].to_u64()] * p11
+            let g = soak[wash[a + 1].to_u64()] * p00 + soak[wash[a + 4].to_u64()] * p10 + soak[wash[b + 1].to_u64()] * p01 + soak[wash[b + 4].to_u64()] * p11
+            let l = soak[wash[a + 2].to_u64()] * p00 + soak[wash[a + 5].to_u64()] * p10 + soak[wash[b + 2].to_u64()] * p01 + soak[wash[b + 5].to_u64()] * p11
+            let c = px[q]
+            if close {
+                let e = blot(wash, soak, w, h, (f(ix) + 0.5 - wx) / each, (f(iy) + 0.5 - wy) / each)
+                px[q] = v3(c.x * std.f32.exp(-e.x * k), c.y * std.f32.exp(-e.y * k), c.z * std.f32.exp(-e.z * k))
+                continue
+            }
+            px[q] = v3(c.x * std.f32.exp(-r * k), c.y * std.f32.exp(-g * k), c.z * std.f32.exp(-l * k))
+        }
+    }
+}
+
+fn waver(mut dabs: Vec<Dab>, seed: u32, by: f32) {
+    let ax = sway(seed)
+    let ay = sway(hash(seed))
+    let turn = unit(hash(seed + 5)) * TAU
+    for i in 0..dabs.len() {
+        let d = dabs[i]
+        let s = sin(f(i) * 0.55 + turn)
+        dabs[i] = Dab { x: d.x + (ax * 0.6 + s * 0.5 * ay) * by, y: d.y + (ay * 0.6 - s * 0.5 * ax) * by, w: d.w * (1.0 + s * 0.07) }
+    }
+}
+
+pub fn lines_tile(mut px: [V3], mut wet: [f32], size: u32, lines: [u8], x: f32, y: f32, zoom: f32, from: u32, to: u32, beat: u32) -> u32 {
+    let n = size.to_u64()
+    let win = Window { w: n, h: n, ox: x, oy: y, zoom }
+    let far = f(n) / zoom
+    let step_ = 1.0 / FINE
+    let dabs: Vec<Dab> = []
+    let round: Vec<Dab> = []
+    let count: u32 = 0
+    let at: u64 = 0
+    let lo = from.to_u64()
+    let hi = to.to_u64()
+    while at + PATCH_HEAD <= lines.len() {
+        let len = get32(lines, at)
+        let x0 = f(get16(lines, at + 4)) - EDGE
+        let y0 = f(get16(lines, at + 6)) - EDGE
+        let x1 = f(get16(lines, at + 8)) - EDGE
+        let y1 = f(get16(lines, at + 10)) - EDGE
+        let loose = beat > 0 && get32(lines, at + 12) != 0
+        at += PATCH_HEAD
+        let end = at + len
+        if x1 < x || y1 < y || x0 > x + far || y0 > y + far { at = end; continue }
+        while at < end {
+            let qx = get16(lines, at)
+            let qy = get16(lines, at + 2)
+            let m = lines[at + 4].to_u64()
+            let ink = lines[at + 5].to_u32()
+            let strong = f(lines[at + 6].to_u64()) / 255.0
+            let when = lines[at + 7].to_u64()
+            let steps = at + STROKE_HEAD
+            let wides = steps + (m - 1) * 2
+            at = wides + m
+            if when < lo || when >= hi { continue }
+            dabs.clear()
+            let ax = f(qx) * step_ - EDGE
+            let ay = f(qy) * step_ - EDGE
+            let lx = ax
+            let ly = ay
+            let hx = ax
+            let hy = ay
+            for i in 0..m {
+                if i > 0 {
+                    ax += (f(lines[steps + i * 2 - 2].to_u64()) - 128.0) * step_
+                    ay += (f(lines[steps + i * 2 - 1].to_u64()) - 128.0) * step_
+                    lx = min(lx, ax)
+                    ly = min(ly, ay)
+                    hx = max(hx, ax)
+                    hy = max(hy, ay)
+                }
+                dabs.push(Dab { x: ax, y: ay, w: f(lines[wides + i].to_u64()) / WIDE })
+            }
+            if hx < x - 12.0 || hy < y - 12.0 || lx > x + far + 12.0 || ly > y + far + 12.0 { continue }
+            if loose { waver(mut dabs, hash3(qx.to_u32(), qy.to_u32(), beat), 0.42 / max(zoom, 0.55)) }
+            let s = Stroke { from: 0, count: m.to_u32(), ink, strong, when: 0.0 }
+            if zoom < CLOSE { ink_stroke(mut px, mut wet, win, dabs, s) } else {
+                supple(dabs, s, zoom, mut round)
+                ink_stroke(mut px, mut wet, win, round, Stroke { from: 0, count: round.len().to_u32(), ink, strong, when: 0.0 })
+            }
+            count += 1
+        }
+    }
+    count
+}
+
+pub fn show_tile(px: [V3], mut out: [u8]) {
+    let table = Vec.filled<u8>(4097, 0)
+    for i in 0..4097 { table[i] = (to_screen(f(i) / 4096.0) * 255.0 + 0.5).to_u8() }
+    for i in 0..px.len() {
+        let c = px[i]
+        out[i * 4] = table[(sat(c.x) * 4096.0).to_u64()]
+        out[i * 4 + 1] = table[(sat(c.y) * 4096.0).to_u64()]
+        out[i * 4 + 2] = table[(sat(c.z) * 4096.0).to_u64()]
+        out[i * 4 + 3] = 255
+    }
+}
+
+pub fn halve_wash(a: [u8], w: u32, h: u32, mut out: [u8]) {
+    let hw = w.to_u64() / 2
+    let hh = h.to_u64() / 2
+    let row = w.to_u64() * 3
+    for y in 0..hh { for x in 0..hw { for c in 0..3 {
+        let i = y * 2 * row + x * 6 + c
+        out[(y * hw + x) * 3 + c] = ((a[i].to_u32() + a[i + 3].to_u32() + a[i + row].to_u32() + a[i + row + 3].to_u32() + 2) / 4).to_u8()
+    } } }
+}

@@ -1,0 +1,321 @@
+namespace town
+
+const BZ_SPICES: [u32; 8] = [SAFFRON, MADDER, GINKGO, PERSIMMON, OLIVE, VERMILION, MULBERRY, SIENNA]
+const BZ_GLAZES: [u32; 8] = [INDIGO, TERRACOTTA, OATMEAL, MULBERRY, SAFFRON, PERSIMMON, MADDER, GLOAM]
+const BZ_CLOTHS: [u32; 8] = [MADDER, INDIGO, SAFFRON, MULBERRY, PERSIMMON, PLUM, VERMILION, GLOAM]
+
+fn Kit.bz_crate(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, wood_: u32) {
+    k.use(OAK, wood_)
+    let a = w * 0.5
+    let b = d * 0.5
+    k.box(x - a, y, z - b, x + a, y + 0.02, z + b)
+    let rows = umax((h / 0.09).to_u64(), 1)
+    let each = h / f(rows)
+    for i in 0..rows {
+        let y0 = y + each * f(i) + 0.008
+        let y1 = y0 + each * 0.78
+        k.box(x - a, y0, z + b - 0.018, x + a, y1, z + b)
+        k.box(x - a, y0, z - b, x + a, y1, z - b + 0.018)
+        k.box(x - a, y0, z - b, x - a + 0.018, y1, z + b)
+        k.box(x + a - 0.018, y0, z - b, x + a, y1, z + b)
+    }
+    k.use(OAK, WALNUT)
+    for s in [-1.0f32, 1.0] { k.box(x + s * (a - 0.03) - 0.02, y, z + b - 0.005, x + s * (a - 0.03) + 0.02, y + h, z + b + 0.012) }
+    k.use(OAK, LOAM)
+    k.box(x - a + 0.02, y + 0.02, z - b + 0.02, x + a - 0.02, y + h * 0.8, z + b - 0.02)
+}
+
+fn bz_fruit_colors(kind: u64) -> Vec<u32> {
+    match kind % 10 {
+        0 => [VERMILION, CRIMSON, MADDER, MAPLE]
+        1 => [PERSIMMON, MARIGOLD, ORANGE]
+        2 => [GINKGO, SAFFRON, MUSTARD]
+        3 => [CLOVER, LICHEN, GREEN]
+        4 => [MULBERRY, WINE, PLUM]
+        5 => [AUBERGINE, PLUM]
+        6 => [PERSIMMON, ORANGE]
+        7 => [FERN, DEEP_GREEN, CLOVER]
+        8 => [KHAKI, NUT, OCHRE]
+        _ => [MADDER, SAFFRON, PERSIMMON]
+    }
+}
+
+fn Kit.bz_fruit(mut k: Kit, m: BzLooks, p: V3, r: f32, kind: u64, c: u32) {
+    k.use(m.fruit, c)
+    match kind % 10 {
+        5 => {
+            let e = v3(k.dice.sway(0.5), 0.1, 1.0).norm()
+            k.tube([p.go(e, -r * 1.6), p.go(e, -r * 0.6), p.go(e, r * 0.8), p.go(e, r * 1.5)], [r * 0.35, r * 0.7, r * 0.95, r * 0.4], 8)
+            k.use(BLADE, FERN)
+            k.ball(p.go(e, -r * 1.5), v3(r * 0.5, r * 0.5, r * 0.5), 6)
+        }
+        6 => {
+            let e = v3(k.dice.sway(0.3), -0.1, 1.0).norm()
+            k.tube([p.go(e, -r * 1.8), p.go(e, r * 2.4)], [r * 0.55, r * 0.08], 6)
+            k.use(BLADE, CLOVER)
+            for i in 0..2 { k.leaf(p.go(e, -r * 1.8), e.mul(-1.0).add(v3(k.dice.sway(0.5), 0.4, 0.0)).norm(), v3(0.0, 1.0, 0.3).norm(), r * 2.2, r * 0.8) }
+        }
+        7 => {
+            let e = v3(k.dice.sway(0.6), 0.05, 1.0).norm()
+            k.tube([p.go(e, -r * 2.0), p.go(e, -r * 1.7), p.go(e, r * 1.7), p.go(e, r * 2.0)], [r * 0.3, r * 0.6, r * 0.65, r * 0.3], 7)
+        }
+        _ => k.ball(p, v3(r, r * 0.92, r), 9)
+    }
+}
+
+fn Kit.bz_heap(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, w: f32, d: f32, r: f32, kind: u64) {
+    let colors = bz_fruit_colors(kind)
+    let long = kind % 10 >= 5 && kind % 10 <= 7
+    k.use(m.fruit, colors[colors.len() - 1])
+    k.ball(v3(x, y, z), v3(w * 0.48, r * 1.3, d * 0.46), 10)
+    let gx = r * if long { 1.7 } else { 1.85 }
+    let gz = r * if long { 3.0 } else { 1.7 }
+    let nx = umax((w / gx).to_u64(), 1)
+    let nz = umax((d / gz).to_u64(), 1)
+    for j in 0..nz { for i in 0..nx {
+        let u = (f(i) + 0.5 + 0.2 * (f(j % 2) * 2.0 - 1.0)) / f(nx) * 2.0 - 1.0
+        let v = (f(j) + 0.5) / f(nz) * 2.0 - 1.0
+        let h = r * (0.5 + 1.6 * (1.0 - u * u) * (1.0 - v * v))
+        let c = colors[k.dice.among(colors.len())]
+        k.bz_fruit(m, v3(x + u * w * 0.46, y + h, z + v * d * 0.44), r * k.dice.span(0.9, 1.1), kind, c)
+    } }
+}
+
+fn Kit.bz_tray(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, w: f32, d: f32, tip: f32, kind: u64) {
+    let b = k.put(shift(x, y + d * 0.5 * sin(tip), z).then(turn_y(k.dice.sway(0.06))).then(turn_x(tip)))
+    k.bz_crate(0.0, 0.0, 0.0, w, 0.12, d, if kind % 2 == 0 { CEDAR } else { SIENNA })
+    let r: f32 = match kind % 10 { 4 => 0.036, 3 => 0.05, 8 => 0.045, _ => 0.048 }
+    k.bz_heap(m, 0.0, 0.09, 0.0, w - 0.05, d - 0.05, r, kind)
+    k.use(PAINTED, CHARCOAL)
+    k.box(-0.06, 0.03, d * 0.5 + 0.012, 0.06, 0.11, d * 0.5 + 0.02)
+    k.faint_mark([v3(-0.035, 0.07, d * 0.5 + 0.024), v3(0.0, 0.08, d * 0.5 + 0.024), v3(0.035, 0.065, d * 0.5 + 0.024)], 1.4, 1, 0.9)
+    k.at = b
+}
+
+fn Kit.bz_basket(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    k.use(WICKER, 0)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.75, 0.0), v2(r * 0.95, h * 0.5), v2(r, h), v2(r * 0.92, h), v2(r * 0.85, h * 0.7), v2(0.0, h * 0.7)], 18)
+    k.use(CASK, NUT)
+    k.tube([v3(x + cos(f(i) / 20.0 * TAU) * r, y + h, z + sin(f(i) / 20.0 * TAU) * r) for i in 0..21], [max(r * 0.07, 0.01)], 5)
+}
+
+fn Kit.bz_fruit_basket(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, r: f32, kind: u64) {
+    k.bz_basket(x, y, z, r, r * 0.9)
+    let colors = bz_fruit_colors(kind)
+    k.heaped(x, y + r * 0.85, z, r * 0.95, r * 0.27, colors, m.fruit)
+}
+
+fn Kit.bz_melon(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, r: f32) {
+    k.use(m.fruit, FERN)
+    k.ball(v3(x, y + r * 0.85, z), v3(r * 1.25, r * 0.88, r * 0.9), 16)
+    for i in 0..5 {
+        let a = -0.9 + 0.45 * f(i)
+        k.faint_mark([v3(x + cos(t) * r * 1.26, y + r * 0.85 + sin(t) * sin(a) * r * 0.9, z + sin(t) * cos(a) * r * 0.92) for t in [0.2 + 0.34 * f(j) for j in 0..9]], 2.4, 6, 0.9)
+    }
+}
+
+fn Kit.bz_cabbage(mut k: Kit, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.use(PAINTED, c)
+    k.ball(v3(x, y + r * 0.8, z), v3(r * 0.8, r * 0.75, r * 0.8), 12)
+    k.use(BLADE, if c == PLUM { WINE } else { CLOVER })
+    for i in 0..7 { let a = f(i) * 0.9; let o = v3(cos(a), 0.0, sin(a)); k.leaf(v3(x, y + r * 0.2, z).go(o, r * 0.5), o.add(v3(0.0, 1.1, 0.0)).norm(), o.add(v3(0.0, 0.3, 0.0)).norm(), r * 1.5, r * 1.3) }
+}
+
+fn Kit.bz_spice(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.use(OAK, WALNUT)
+    k.turned(x, y, z, [v2(r * 0.6, 0.0), v2(r * 0.95, r * 0.25), v2(r * 1.05, r * 0.4), v2(r * 0.98, r * 0.42)], 18)
+    k.use(m.powder, c)
+    k.turned(x, y + r * 0.36, z, [v2(r, 0.0), v2(r * 0.72, r * 0.35), v2(r * 0.38, r * 0.78), v2(r * 0.1, r * 1.08), v2(0.0, r * 1.12)], 18)
+    for i in 0..3 { let a = 0.9 + 0.6 * f(i); k.faint_mark([v3(x + cos(a) * r * 0.2, y + r * 1.32, z + sin(a) * r * 0.2), v3(x + cos(a) * r * 0.85, y + r * 0.55, z + sin(a) * r * 0.85)], 1.2, 7, 0.5) }
+}
+
+fn Kit.bz_sack_of(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, r: f32, h: f32, c: u32) {
+    k.open_sack(x, y, z, r, h, if k.dice.roll() < 0.5 { KHAKI } else { OATMEAL }, c)
+    k.use(m.powder, c)
+    k.turned(x, y + h * 0.98, z, [v2(r * 0.95, 0.0), v2(r * 0.6, r * 0.35), v2(r * 0.2, r * 0.68), v2(0.0, r * 0.75)], 16)
+    k.use(STEEL, SILVER)
+    k.rod(v3(x + r * 0.3, y + h + r * 0.3, z + r * 0.3), v3(x + r * 0.8, y + h + r * 0.9, z + r * 0.5), 0.012, 5)
+}
+
+fn Kit.bz_ristra(mut k: Kit, m: BzLooks, p: V3, long: f32, c: u32) {
+    k.mark([p, p.add(v3(0.0, -long, 0.0))], 1.4, 7)
+    let n = (long / 0.05).to_u64()
+    k.use(m.fruit, c)
+    for i in 1..n {
+        let q = p.add(v3(if i % 2 == 0 { 0.025 } else { -0.025 }, -long * f(i) / f(n), 0.01 * f(i % 3)))
+        if c == IVORY || c == OATMEAL { k.ball(q, v3(0.035, 0.032, 0.035), 8) }
+        else { let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }; k.tube([q, q.add(v3(s * 0.04, -0.05, 0.01)), q.add(v3(s * 0.05, -0.11, 0.01))], [0.02, 0.017, 0.003], 6) }
+    }
+}
+
+fn Kit.bz_pot(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, s: f32, kind: u64, c: u32) {
+    let prof: Vec<V2> = match kind % 5 {
+        0 => [v2(0.22, 0.0), v2(0.36, 0.15), v2(0.44, 0.42), v2(0.38, 0.68), v2(0.22, 0.86), v2(0.27, 1.0), v2(0.22, 1.0)]
+        1 => [v2(0.18, 0.0), v2(0.30, 0.2), v2(0.30, 0.45), v2(0.14, 0.75), v2(0.10, 1.1), v2(0.15, 1.25), v2(0.11, 1.25)]
+        2 => [v2(0.24, 0.0), v2(0.34, 0.25), v2(0.32, 0.55), v2(0.22, 0.8), v2(0.26, 1.0), v2(0.22, 1.0)]
+        3 => [v2(0.25, 0.0), v2(0.5, 0.2), v2(0.62, 0.42), v2(0.56, 0.42), v2(0.0, 0.12)]
+        _ => [v2(0.28, 0.0), v2(0.40, 0.2), v2(0.42, 0.6), v2(0.32, 0.8), v2(0.34, 0.88), v2(0.0, 0.98)]
+    }
+    let look_ = if c == TERRACOTTA || c == RUST || c == SIENNA { m.clay } else { m.glaze }
+    k.use(look_, c)
+    let stack: u64 = if kind % 5 == 3 { 3 } else { 1 }
+    for i in 0..stack { k.turned(x, y + 0.16 * s * f(i), z, [q.mul(s) for q in prof], 18) }
+    let band = if c == OATMEAL || c == SAFFRON { MADDER } else if c == INDIGO || c == GLOAM || c == MULBERRY { SAFFRON } else { OATMEAL }
+    if kind % 5 != 3 {
+        let r = prof[2].x * s * 1.02
+        let yy = prof[2].y * s
+        k.use(m.glaze, band)
+        k.turned(x, y + yy - 0.04 * s, z, [v2(r, 0.0), v2(r * 0.99, 0.08 * s)], 18)
+        if kind % 5 == 2 { k.use(look_, c); k.tube(curve([v3(x + 0.22 * s, y + 0.88 * s, z), v3(x + 0.48 * s, y + 0.8 * s, z), v3(x + 0.46 * s, y + 0.55 * s, z), v3(x + 0.32 * s, y + 0.4 * s, z)], 4), [0.035 * s], 6) }
+        if kind % 5 == 0 { k.use(look_, c); for e in [-1.0f32, 1.0] { k.tube([v3(x + e * 0.24 * s, y + 0.84 * s, z), v3(x + e * 0.46 * s, y + 0.86 * s, z), v3(x + e * 0.40 * s, y + 0.64 * s, z)], [0.03 * s], 5) } }
+    }
+}
+
+fn Kit.bz_hanging(mut k: Kit, x: f32, y: f32, z: f32, w: f32, long: f32, look_: u32, c: u32, border_: u32) {
+    let ph = k.dice.roll() * 6.0
+    let folds = max(w * 9.0, 2.0)
+    k.skin(16, 14, { u, v => if u < 0.07 || u > 0.93 || v > 0.92 { (FABRIC, border_) } else { (look_, c) } }, { u, v => v2(u * w, v * long) }, { u, v =>
+        v3(x + (u - 0.5) * w * (1.0 + 0.06 * v), y - long * v - 0.02 * sin(u * PI) * v, z + 0.025 * sin(u * folds * 2.0 + ph) * (0.3 + v) + 0.03 * v)
+    })
+    let n = (w / 0.04).to_u64()
+    for i in 0..n { let u = (f(i) + 0.5) / f(n); let p = v3(x + (u - 0.5) * w * 1.06, y - long - 0.02 * sin(u * PI), z + 0.03 + 0.03 * sin(u * folds * 2.0 + ph)); k.faint_mark([p, p.add(v3(0.004, -0.06, 0.0))], 1.4, 16, 0.9) }
+}
+
+fn bz_weave(m: BzLooks, i: u64) -> u32 { [m.kilim, m.ikat, m.stripe, m.bloom, m.check][i % 5] }
+
+fn Kit.bz_roll(mut k: Kit, a: V3, b: V3, r: f32, c: u32, band: u32) {
+    k.use(FABRIC, c)
+    k.rod(a, b, r, 12)
+    k.use(FABRIC, band)
+    let e = b.sub(a)
+    for t in [0.2f32, 0.5, 0.8] { k.rod(a.go(e, t - 0.03), a.go(e, t + 0.03), r * 1.04, 12) }
+    let d = e.norm()
+    let s1 = any_square(d)
+    let s2 = d.cross(s1)
+    k.use(FABRIC, c)
+    for e in [a, b] { k.flat([e.go(s1, cos(f(i) / 12.0 * TAU) * r).go(s2, sin(f(i) / 12.0 * TAU) * r) for i in 0..12]) }
+    for e in [a.go(d, -0.005), b.go(d, 0.005)] { k.faint_mark([e.go(s1, cos(f(i) * 0.6) * r * (0.1 + 0.045 * f(i))).go(s2, sin(f(i) * 0.6) * r * (0.1 + 0.045 * f(i))) for i in 0..18], 1.3, 7, 0.9) }
+}
+
+fn Kit.bz_seedling(mut k: Kit, x: f32, y: f32, z: f32, s: f32, kind: u64) {
+    k.use(PAINTED, if kind % 2 == 0 { TERRACOTTA } else { LOAM })
+    k.turned(x, y, z, [v2(0.036 * s, 0.0), v2(0.05 * s, 0.08 * s), v2(0.0, 0.075 * s)], 8)
+    let top = v3(x, y + 0.075 * s, z)
+    let h = s * k.dice.span(0.07, 0.13)
+    k.mark([top, top.add(v3(0.0, h, 0.0))], 1.6, 6)
+    for i in 0..6 {
+        let a = f(i) * 2.4 + f(kind)
+        let c = match kind % 4 { 0 => [CLOVER, LICHEN][i % 2], 1 => [FERN, JADE][i % 2], 2 => [LICHEN, SUNLEAF][i % 2], _ => [MULBERRY, PLUM][i % 2] }
+        k.use(BLADE, c)
+        let o = v3(cos(a), 0.35 + 0.12 * f(i), sin(a)).norm()
+        k.leaf(top.add(v3(0.0, h * (0.3 + 0.7 * f(i) / 6.0), 0.0)), o, v3(o.x * 0.3, 0.8, 0.6).norm(), 0.11 * s, 0.075 * s)
+    }
+}
+
+fn Kit.bz_seed_tray(mut k: Kit, x: f32, y: f32, z: f32, n: u64, kind: u64) {
+    let w = 0.13 * f(n)
+    k.use(OAK, CEDAR)
+    k.box(x - w * 0.5 - 0.02, y, z - 0.14, x + w * 0.5 + 0.02, y + 0.04, z + 0.14)
+    for j in 0..2 { for i in 0..n { k.bz_seedling(x - w * 0.5 + 0.13 * (f(i) + 0.5), y + 0.03, z - 0.065 + 0.13 * f(j), k.dice.span(1.0, 1.25), kind) } }
+    k.use(PAGE, 0)
+    k.box(x - 0.02, y + 0.04, z + 0.14, x + 0.03, y + 0.16, z + 0.145)
+}
+
+fn Kit.bz_trestle(mut k: Kit, w: f32, d: f32, h: f32, wood_: u32) {
+    let a = w * 0.5
+    k.use(OAK, wood_)
+    k.box(-a, h - 0.05, -d, a, h, 0.0)
+    k.use(OAK, WALNUT)
+    for s in [-1.0f32, 1.0] {
+        let x = s * (a - 0.15)
+        k.strut(v3(x, 0.0, -0.04), v3(x, h - 0.05, -d * 0.5 + 0.06), 0.05, 0.05)
+        k.strut(v3(x, 0.0, -d + 0.04), v3(x, h - 0.05, -d * 0.5 - 0.06), 0.05, 0.05)
+        k.box(x - 0.025, h - 0.1, -d + 0.05, x + 0.025, h - 0.05, -0.05)
+    }
+    k.box(-a + 0.15, h * 0.35, -d * 0.5 - 0.02, a - 0.15, h * 0.35 + 0.05, -d * 0.5 + 0.02)
+}
+
+fn Kit.bz_runner(mut k: Kit, x0: f32, x1: f32, h: f32, d: f32, drop: f32, look_: u32, c: u32) {
+    let w = x1 - x0
+    let total = d + drop
+    let ph = k.dice.roll() * 5.0
+    k.skin(umax((w * 20.0).to_u64(), 6), 12, { _, _ => (look_, c) }, { u, v => v2(u * w, v * total) }, { u, v =>
+        let g = v * total
+        let x = mix(x0, x1, u)
+        if g < d { v3(x, h + 0.008, -d + g) } else { let q = (g - d) / drop; v3(x, h + 0.008 - (g - d) - 0.015 * sin(u * 9.0 + ph) * q, 0.012 + 0.018 * sin(u * w * 22.0 + ph) * q) }
+    })
+}
+
+fn Kit.bz_counter(mut k: Kit, w: f32, d: f32, h: f32, paint: u32) {
+    let a = w * 0.5
+    k.use(SLATS, paint)
+    k.box(-a + 0.03, 0.0, -d, a - 0.03, h - 0.05, -0.03)
+    k.use(OAK, CEDAR)
+    k.box(-a - 0.03, h - 0.05, -d - 0.02, a + 0.03, h, 0.04)
+    k.use(OAK, WALNUT)
+    k.box(-a + 0.02, 0.0, -0.04, a - 0.02, 0.08, -0.01)
+    for s in [-1.0f32, 1.0] { k.box(s * (a - 0.05) - 0.035, 0.0, -0.05, s * (a - 0.05) + 0.035, h - 0.05, 0.0) }
+}
+
+fn Kit.bz_frame(mut k: Kit, w: f32, z: f32, h: f32) {
+    let a = w * 0.5
+    k.use(OAK, SIENNA)
+    for s in [-1.0f32, 1.0] { k.rod(v3(s * a, 0.0, z), v3(s * a + s * 0.03, h + 0.08, z), 0.035, 8) }
+    k.rod(v3(-a - 0.12, h, z), v3(a + 0.12, h + 0.02, z), 0.028, 8)
+    k.use(CASK, KHAKI)
+    for s in [-1.0f32, 1.0] { k.ball(v3(s * (a + 0.03), h, z), v3(0.05, 0.05, 0.05), 8) }
+}
+
+fn Kit.bz_sign(mut k: Kit, x: f32, y: f32, z: f32, w: f32, board: u32) {
+    let b = k.put(shift(x, y, z).then(turn_z(k.dice.sway(0.05))))
+    let h = w * 0.5
+    for s in [-0.35f32, 0.35] { k.mark([v3(s * w, 0.0, 0.0), v3(s * w, -0.1, 0.0)], 1.5, 0) }
+    k.use(PAINTED, board)
+    k.prism(rounded2(-w * 0.5, -0.1 - h, w * 0.5, -0.1, 0.04), -0.015, 0.015)
+    let cy = -0.1 - h * 0.5
+    let r = h * 0.32
+    for i in 0..3 {
+        let x0 = (f(i) - 1.0) * w * 0.29
+        k.use(PAINTED, [SAFFRON, OATMEAL, PERSIMMON][i])
+        k.flat([v3(x0 + (f(j) / 6.0 - 0.5) * r * 1.7, cy - r * 0.7 + r * 1.6 * (1.0 - power(abs(f(j) / 3.0 - 1.0), 1.3)), 0.02) for j in 0..7])
+    }
+    k.use(PAINTED, OATMEAL)
+    k.box(-w * 0.42, cy - r * 1.0, 0.015, w * 0.42, cy - r * 0.75, 0.022)
+    k.at = b
+}
+
+fn Kit.bz_noodles(mut k: Kit, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.bowl(x, y, z, r, c, OCHRE)
+    k.use(PAINTED, BUTTER)
+    k.ball(v3(x, y + r * 0.72, z), v3(r * 0.6, r * 0.18, r * 0.6), 10)
+    k.use(PAINTED, IVORY)
+    k.ball(v3(x + r * 0.35, y + r * 0.82, z + r * 0.2), v3(r * 0.22, r * 0.1, r * 0.18), 8)
+    k.use(BLADE, CLOVER)
+    for i in 0..3 { k.leaf(v3(x - r * 0.3, y + r * 0.86, z), v3(cos(f(i) * 2.0), 0.2, sin(f(i) * 2.0)).norm(), v3(0.0, 1.0, 0.0), r * 0.5, r * 0.25) }
+    k.use(OAK, WALNUT)
+    for o in [-0.012f32, 0.012] { k.rod(v3(x - r * 1.2, y + r * 0.85, z + o), v3(x + r * 1.3, y + r * 1.0, z + o + 0.03), 0.005, 4) }
+}
+
+fn Kit.bz_steamer(mut k: Kit, x: f32, y: f32, z: f32, r: f32, n: u64) {
+    for i in 0..n {
+        let yy = y + 0.09 * f(i)
+        k.use(WICKER, if i % 2 == 0 { 0 } else { ASHWOOD })
+        k.turned(x, yy, z, [v2(r, 0.0), v2(r, 0.085)], 18)
+        k.use(CASK, NUT)
+        k.turned(x, yy + 0.075, z, [v2(r * 1.03, 0.0), v2(r * 1.03, 0.015)], 18)
+    }
+    k.use(WICKER, 0)
+    k.turned(x, y + 0.09 * f(n), z, [v2(r * 1.02, 0.0), v2(r * 0.8, 0.04), v2(0.0, 0.07)], 18)
+}
+
+fn Kit.bz_flour(mut k: Kit, x: f32, y: f32, z: f32, s: f32, turn: f32, c: u32) {
+    let b = k.put(shift(x, y, z).then(turn_y(turn)).then(scale(s, s, s)))
+    k.skin(16, 10, { u, _ => (FABRIC, if u > 0.42 && u < 0.56 { RUST } else { c }) }, { u, v => v2(u, v) }, { u, v =>
+        let a = v * TAU
+        let e = power(sin(PI * clamp_(u, 0.02, 0.98)), 0.35)
+        let cx = cos(a)
+        let cy = sin(a)
+        v3((u - 0.5) * 0.62, 0.11 + 0.11 * e * cy * (1.0 + 0.3 * abs(cx)), 0.2 * e * cx * (1.0 + 0.2 * abs(cy)))
+    })
+    k.at = b
+}

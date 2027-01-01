@@ -1,0 +1,233 @@
+namespace town
+
+const DM_MAST: V3 = V3 { x: 4.65, y: 12.0, z: -3.3 }
+const DM_ARRAY: V3 = V3 { x: 4.25, y: 16.4, z: -3.3 }
+const DM_TRACKER: u64 = 8
+const DM_LIFT: u64 = 9
+
+fn dm_mast_w(y: f32) -> f32 { mix(0.62, 0.30, sat((y - 4.0) / (DM_MAST.y - 4.0))) }
+fn dm_chord(i: u64, y: f32) -> V3 {
+    let w = dm_mast_w(y)
+    v3(DM_MAST.x + (if i == 0 || i == 3 { -w } else { w }), y, DM_MAST.z + (if i < 2 { w } else { -w }))
+}
+
+fn Kit.dm_module(mut k: Kit, w: f32, h: f32, look: u32, frame_: u32) {
+    let a = w * 0.5
+    let b = h * 0.5
+    k.use(look, 0)
+    k.face4(v3(-a, -b, 0.02), v3(a, -b, 0.02), v3(a, b, 0.02), v3(-a, b, 0.02))
+    k.use(STEEL, DM_STEEL)
+    k.box(-a, -b, -0.03, a, b, 0.015)
+    k.use(ENAMEL, frame_)
+    let t: f32 = 0.035
+    k.box(-a - t * 0.5, -b - t * 0.5, -0.035, a + t * 0.5, -b + t * 0.5, 0.035)
+    k.box(-a - t * 0.5, b - t * 0.5, -0.035, a + t * 0.5, b + t * 0.5, 0.035)
+    k.box(-a - t * 0.5, -b, -0.035, -a + t * 0.5, b, 0.035)
+    k.box(a - t * 0.5, -b, -0.035, a + t * 0.5, b, 0.035)
+    k.faint_mark([v3(-a * 0.6, b * 0.5, 0.03), v3(-a * 0.1, b * 0.85, 0.03)], 2.5, 1, 0.5)
+}
+
+fn Kit.dm_mast(mut k: Kit, m: DmLooks) {
+    let top = DM_MAST.y
+    let c = DM_MAST
+    let bays: u64 = 9
+    let y0: f32 = 3.0
+    for i in 0..4 {
+        k.use(PAINTED, DM_LEAF3)
+        k.tube([dm_chord(i, DM_FLOOR), dm_chord(i, 4.0), dm_chord(i, top)], [0.075, 0.075, 0.055], 8)
+    }
+    for j in 0..bays {
+        let ya = mix(y0, top - 0.2, f(j) / f(bays))
+        let yb = mix(y0, top - 0.2, f(j + 1) / f(bays))
+        for i in 0..4 {
+            let n = (i + 1) % 4
+            k.use(PAINTED, DM_LEAF2)
+            k.rod(dm_chord(i, yb), dm_chord(n, yb), 0.035, 6)
+            if j % 2 == 0 { k.rod(dm_chord(i, ya), dm_chord(n, yb), 0.022, 5) } else { k.rod(dm_chord(n, ya), dm_chord(i, yb), 0.022, 5) }
+        }
+        k.use(m.iron, 0)
+        for i in 0..2 { k.block(dm_chord(i, yb).x, yb - 0.07, dm_chord(i, yb).z, 0.17, 0.14, 0.17) }
+    }
+    k.pipe([v3(c.x + 0.12, 5.0, c.z - 0.1), v3(c.x + 0.12, top, c.z - 0.1)], 0.05, DM_GOLD)
+    k.pipe([v3(c.x + 0.0, 5.0, c.z - 0.15), v3(c.x + 0.0, top, c.z - 0.15)], 0.035, DM_GRAPE)
+    k.use(STEEL, DM_STEEL)
+    for s in [-0.16f32, 0.16] { k.rod(v3(c.x + s - 0.05, 5.5, c.z + 0.12), v3(c.x + s - 0.05, top, c.z + 0.12), 0.018, 5) }
+    for i in 0..21 { let y = 5.6 + 0.3 * f(i); k.rod(v3(c.x - 0.21, y, c.z + 0.12), v3(c.x + 0.11, y, c.z + 0.12), 0.012, 4) }
+
+    let lz = dm_lift_z()
+    k.use(STEEL, CHARCOAL)
+    for s in [-0.3f32, 0.3] {
+        k.rod(v3(c.x + s, 6.5, lz - 0.36), v3(c.x + s, top, lz - 0.36), 0.03, 6)
+        for y in [7.0f32, 8.6, 10.2] { k.rod(v3(c.x + s, y, lz - 0.36), v3(c.x + s, y, c.z + dm_mast_w(y)), 0.03, 5) }
+    }
+
+    k.dm_outrigger(10.0, -1.0, 1.15, m)
+    k.dm_outrigger(8.6, 1.0, 0.85, m)
+
+    let x0 = c.x - 1.40
+    let x1 = c.x + 1.40
+    let z0 = c.z - 0.85
+    let z1 = c.z + 0.85
+    k.use(PAINTED, DM_LEAF3)
+    for i in 0..4 {
+        let e = v3(if i == 0 || i == 3 { x0 + 0.15 } else { x1 - 0.15 }, top - 0.15, if i < 2 { z1 - 0.15 } else { z0 + 0.15 })
+        k.strut(dm_chord(i, top - 1.7), e, 0.09, 0.09)
+        k.strut(dm_chord(i, top - 0.9), v3(mix(c.x, e.x, 0.55), top - 0.15, e.z), 0.06, 0.06)
+    }
+    k.use(m.iron, 0)
+    k.box(x0, top - 0.2, z0, x1, top - 0.04, z1)
+    k.use(m.plank, 0)
+    k.box(x0 + 0.03, top - 0.04, z0 + 0.03, x1 - 0.03, top, z1 - 0.03)
+    k.use(ENAMEL, DM_MAGENTA)
+    k.box(x0 - 0.02, top - 0.17, z1, x1 + 0.02, top - 0.05, z1 + 0.03)
+    for seg in [(v3(x0, top, z1), v3(x1, top, z1)), (v3(x1, top, z1), v3(x1, top, z0)), (v3(x1, top, z0), v3(x0, top, z0)), (v3(x0, top, z0), v3(x0, top, z1))] {
+        k.railing(seg.0, seg.1, 0.68, 1, DM_LEAF4)
+    }
+
+    for i in 0..2 {
+        let x = c.x + 0.55 + 0.42 * f(i)
+        k.use(ENAMEL, DM_IVORY)
+        k.box(x, top, z0 + 0.1, x + 0.38, top + 1.05, z0 + 0.42)
+        k.use(STEEL, CHARCOAL)
+        for v in 0..4 { k.box(x + 0.07, top + 0.15 + 0.07 * f(v), z0 + 0.42, x + 0.31, top + 0.18 + 0.07 * f(v), z0 + 0.43) }
+        k.screen_face(x + 0.09, top + 0.68, x + 0.29, top + 0.86, z0 + 0.425, 0)
+    }
+    k.use(ENAMEL, DM_RED)
+    k.block(c.x + 1.05, top, c.z + 0.45, 0.42, 0.24, 0.24)
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(c.x + 0.95, top + 0.28, c.z + 0.45), v3(c.x + 1.15, top + 0.28, c.z + 0.45), 0.015, 5)
+
+    let a = DM_ARRAY
+    let neck = a.y - DM_YOKE
+    k.use(ENAMEL, DM_IVORY)
+    k.turned(a.x, top, a.z - 0.2, [v2(0.30, 0.0), v2(0.30, 0.12), v2(0.20, 0.2), v2(0.16, neck - top - 0.3)], 16)
+    k.use(m.iron, 0)
+    k.turned(a.x, neck - 0.32, a.z - 0.2, [v2(0.16, 0.0), v2(0.34, 0.04), v2(0.34, 0.22), v2(0.2, 0.28)], 18)
+    k.use(ENAMEL, DM_GOLD)
+    k.block(a.x + 0.42, neck - 0.30, a.z - 0.2, 0.26, 0.2, 0.22)
+    k.use(STEEL, CHARCOAL)
+    k.block(a.x - 0.24, top + 0.75, a.z - 0.12, 0.16, 0.26, 0.2)
+    k.use(ENAMEL, DM_GOLD)
+    k.ball(v3(a.x - 0.30, top + 0.88, a.z - 0.02), v3(0.05, 0.05, 0.05), 8)
+}
+
+fn dm_lift_z() -> f32 { DM_MAST.z + 1.25 }
+const DM_YOKE: f32 = 1.55
+
+fn Kit.dm_outrigger(mut k: Kit, y: f32, side: f32, far: f32, m: DmLooks) {
+    let o = v3(DM_MAST.x + side * dm_mast_w(y), y, DM_MAST.z)
+    let hub = o.add(v3(side * far, 0.25, 0.1))
+    k.use(PAINTED, DM_LEAF3)
+    k.strut(o, hub, 0.07, 0.07)
+    k.strut(o.add(v3(0.0, -0.7, 0.0)), o.lerp(hub, 0.8), 0.05, 0.05)
+    k.use(m.iron, 0)
+    k.block(hub.x, hub.y - 0.08, hub.z, 0.16, 0.16, 0.16)
+    let b = k.put(shift(hub.x, hub.y + 0.1, hub.z + 0.15).then(turn_y(-0.3)).then(turn_x(-0.35)))
+    for s in [-1.0f32, 1.0] {
+        let e = k.put(shift(s * 0.31, 0.0, 0.0))
+        k.dm_module(0.56, 0.95, m.pv, DM_IVORY)
+        k.at = e
+    }
+    k.at = b
+}
+
+fn Kit.dm_lift(mut k: Kit, t: f32) {
+    let g = step(0.05, 0.45, t) - step(0.55, 0.95, t)
+    let y = mix(7.4, DM_MAST.y - 1.9, g)
+    let x = DM_MAST.x
+    let z = dm_lift_z()
+    k.mark([v3(x, y + 1.6, z), v3(x, DM_MAST.y - 0.2, z)], 2.0, 0)
+    k.use(ENAMEL, DM_GOLD)
+    k.box(x - 0.38, y - 0.1, z - 0.32, x + 0.38, y, z + 0.32)
+    k.box(x - 0.38, y + 1.55, z - 0.32, x + 0.38, y + 1.63, z + 0.32)
+    for sx in [-0.36f32, 0.36] { for sz in [-0.30f32, 0.30] { k.box(x + sx - 0.025, y, z + sz - 0.025, x + sx + 0.025, y + 1.6, z + sz + 0.025) } }
+    k.use(ENAMEL, DM_TEAL)
+    k.box(x - 0.38, y, z + 0.29, x + 0.38, y + 0.5, z + 0.33)
+    for sx in [-0.38f32, 0.34] { k.box(x + sx, y, z - 0.32, x + sx + 0.04, y + 0.5, z + 0.32) }
+    let b = k.put(shift(x, y + 0.85, z - 0.05).then(turn_z(0.1)))
+    k.dm_module(0.5, 0.9, SOLAR, DM_IVORY)
+    k.at = b
+}
+
+fn Kit.dm_tracker(mut k: Kit, t: f32) {
+    let a = DM_ARRAY
+    let g = heave(t)
+    let neck = v3(a.x, a.y - DM_YOKE, a.z - 0.2)
+    let yaw = mix(-0.42, -0.18, g)
+    let pitch = mix(-0.30, -0.16, g)
+    let root = k.put(shift(neck.x, neck.y, neck.z).then(turn_y(yaw)))
+    k.use(ENAMEL, DM_IVORY)
+    k.turned(0.0, -0.05, 0.0, [v2(0.2, 0.0), v2(0.2, 0.15), v2(0.0, 0.15)], 14)
+    for s in [-0.30f32, 0.30] { k.strut(v3(s * 0.5, 0.1, 0.0), v3(s, DM_YOKE, 0.05), 0.13, 0.14) }
+    let fr = shift(0.0, DM_YOKE, 0.2).then(turn_x(pitch))
+    let ram = fr.point(v3(0.0, -1.0, -0.3))
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(0.0, 0.1, 0.05), v3(0.0, 0.1, 0.05).lerp(ram, 0.55), 0.06, 8)
+    k.use(STEEL, SILVER)
+    k.rod(v3(0.0, 0.1, 0.05).lerp(ram, 0.5), ram, 0.03, 6)
+    let _ = k.put(fr)
+    k.use(ENAMEL, DM_LEAF3)
+    k.rod(v3(-2.0, 0.0, -0.25), v3(2.0, 0.0, -0.25), 0.10, 10)
+    k.strut(v3(0.0, -1.5, -0.25), v3(0.0, 1.75, -0.25), 0.16, 0.14)
+    k.use(STEEL, DM_STEEL)
+    k.rod(v3(-1.8, -0.35, -0.45), v3(1.8, -0.35, -0.45), 0.04, 6)
+    for i in 0..12 {
+        let x = -1.8 + 0.3 * f(i)
+        if i % 2 == 0 { k.rod(v3(x, -0.35, -0.45), v3(x + 0.3, 0.0, -0.25), 0.025, 4) } else { k.rod(v3(x, 0.0, -0.25), v3(x + 0.3, -0.35, -0.45), 0.025, 4) }
+    }
+    let w: f32 = 0.58
+    let h: f32 = 0.56
+    for i in 0..6 {
+        let x = dm_cell_x(i)
+        let rows: u64 = if i == 0 || i == 5 { 3 } else if i == 1 || i == 4 { 4 } else { 5 }
+        let span_ = f(rows) * (h + 0.06)
+        k.use(STEEL, DM_STEEL)
+        k.rod(v3(x, -span_ * 0.5 - 0.08, -0.16), v3(x, span_ * 0.5 + 0.08, -0.16), 0.035, 6)
+        k.use(ENAMEL, DM_GOLD)
+        k.block(x, -0.08, -0.2, 0.14, 0.16, 0.14)
+        let col = k.put(shift(x, 0.0, -0.12).then(turn_y(0.12 + 0.10 * sin(t * TAU + f(i) * 0.5))))
+        for j in 0..rows {
+            let y = (f(j) - f(rows - 1) * 0.5) * (h + 0.06)
+            let e = k.put(shift(0.0, y, 0.06).then(turn_x(-0.12)))
+            k.dm_cells(w, h, (i * 8 + j).to_u32())
+            k.at = e
+        }
+        k.at = col
+    }
+    k.use(ENAMEL, DM_MAGENTA)
+    k.box(-0.12, -0.14, -0.3, 0.12, 0.14, -0.05)
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(0.0, 1.7, -0.25), v3(0.0, 2.05, -0.25), 0.025, 5)
+    k.use(ENAMEL, DM_GOLD)
+    k.block(0.0, 2.03, -0.25, 0.26, 0.09, 0.14)
+    k.at = root
+}
+
+fn dm_cell_x(i: u64) -> f32 {
+    let q = f(i) - 2.5
+    q * 0.66 + (if q > 0.0 { 0.10 } else { -0.10 })
+}
+
+fn Kit.dm_cells(mut k: Kit, w: f32, h: f32, seed: u32) {
+    let a = w * 0.5
+    let b = h * 0.5
+    k.skin(4, 4, { u, v =>
+        let n = hash2(seed, (u * 4.0).to_u32() * 7 + (v * 4.0).to_u32())
+        let q = unit(n)
+        (ENAMEL, if q < 0.55 { DM_PV } else if q < 0.85 { DM_PV2 } else { DM_PV3 })
+    }, { u, v => v2(u, v) }, { u, v => v3(mix(-a, a, u), mix(-b, b, v), 0.02) })
+    for i in 1..4 {
+        let x = mix(-a, a, f(i) / 4.0)
+        let y = mix(-b, b, f(i) / 4.0)
+        k.faint_mark([v3(x, -b, 0.025), v3(x, b, 0.025)], 1.0, 17, 0.6)
+        k.faint_mark([v3(-a, y, 0.025), v3(a, y, 0.025)], 1.0, 17, 0.6)
+    }
+    k.use(STEEL, DM_STEEL)
+    k.box(-a, -b, -0.04, a, b, 0.01)
+    k.use(ENAMEL, DM_IVORY)
+    let t: f32 = 0.022
+    k.box(-a - t, -b - t, -0.04, a + t, -b + t, 0.04)
+    k.box(-a - t, b - t, -0.04, a + t, b + t, 0.04)
+    k.box(-a - t, -b, -0.04, -a + t, b, 0.04)
+    k.box(a - t, -b, -0.04, a + t, b, 0.04)
+}

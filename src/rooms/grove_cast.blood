@@ -1,0 +1,128 @@
+namespace town
+
+const GR_P_GEESE: u64 = 30
+const GR_P_WHEEL: u64 = 31
+const GR_P_SWAY: u64 = 32
+const GR_P_RIDE: u64 = 36
+const GR_P_LEAF: u64 = 40
+
+fn gr_flight_rise(i: u64) -> f32 { let h = gr_top(i) - gr_foot(i); h / f(gr_steps_n(h)) }
+fn gr_flight_run(i: u64) -> f32 { GR_CUT_RUN / f(gr_steps_n(gr_top(i) - gr_foot(i))) }
+
+fn gr_live_dyes(i: u64) -> Vec<u32> {
+    if i >= GR_P_LEAF { return [gr_tumble_dye(i - GR_P_LEAF)] }
+    if i >= GR_P_RIDE { return [gr_rider_dye(i - GR_P_RIDE)] }
+    if i == GR_P_SWAY { return [GR_DRIED[3], GR_DRIED[4]] }
+    if i == GR_P_SWAY + 1 { return [GR_DRIED[1], GR_DRIED[2], GR_DRIED[3]] }
+    match i {
+        GR_C_LADDER | GR_C_LADDER2 | GR_C_GLEAN | GR_C_TIP => [GR_APPLES[1]]
+        GR_C_PICK | GR_C_PICK2 => [GR_PEARS[1]]
+        GR_C_POLE | GR_C_PORTER => [GR_KAKI[1]]
+        GR_C_PEEL => [GR_DRIED[0]]
+        GR_C_HANG => [GR_DRIED[0], GR_DRIED[1]]
+        GR_C_KNEAD => [GR_DRIED[1], GR_DRIED[2], GR_DRIED[3]]
+        GR_C_SORT => [GR_APPLES[1], GR_APPLES[0]]
+        GR_C_SORT2 => [GR_QUINCE[2], GR_PEARS[1]]
+        GR_C_SORT3 => [GR_PEARS[1], GR_APPLES[1]]
+        17 => [GR_POMACE[2], GR_APPLES[1], GR_PEARS[1]]
+        _ => { let none: Vec<u32> = []; none }
+    }
+}
+
+fn Kit.gr_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let from = k.tris.len()
+    if i < GR_CAST {
+        let who = stage.folk[i]
+        let m = gr_cast_at(i)
+        match i {
+            GR_C_LADDER => k.gr_picker(who, t, m, gr_pick_to(i), GR_APPLES[1], false, OATMEAL)
+            GR_C_LADDER2 => k.gr_picker(who, gr_fract(t + 0.85), m, gr_pick_to(i), GR_APPLES[1], false, DENIM)
+            GR_C_PICK => k.gr_picker(who, gr_fract(t + 0.1), m, gr_pick_to(i), GR_PEARS[1], true, FOREST)
+            GR_C_PICK2 => k.gr_picker(who, gr_fract(t + 0.95), m, gr_pick_to(i), GR_PEARS[1], true, OATMEAL)
+            GR_C_POLE => k.gr_poler(who, t, m, gr_pole_goal())
+            GR_C_PORTER => k.gr_porter(who, t, m, gr_flight_rise(0), gr_flight_run(0), GR_KAKI[1], 0.6)
+            GR_C_GLEAN => k.gr_gleaner(who, t, m, GR_APPLES[1])
+            GR_C_DANGLE => k.gr_dangler(who, t, m)
+            GR_C_PEEL => k.gr_peeler(who, t, m, 0.62)
+            GR_C_HANG => k.gr_hanger(who, t, m, gr_tender_top(0), false)
+            GR_C_KNEAD => k.gr_hanger(who, t, m, gr_tender_top(1), true)
+            GR_C_SMALL => k.gr_presser(who, t, m, gr_small_pivot(), 0.3, 1.0)
+            GR_C_SCREW => k.gr_presser(who, t, m, gr_screw_pivot(), 0.6, 1.6)
+            GR_C_SORT => k.gr_sorter(who, t, m, GR_TABLE_H, GR_APPLES[1], GR_APPLES[0])
+            GR_C_SORT2 => k.gr_sorter(who, gr_fract(t + 0.5), m, GR_TABLE_H, GR_QUINCE[2], GR_PEARS[1])
+            GR_C_SORT3 => k.gr_sorter(who, gr_fract(t + 0.25), m, GR_TABLE_H, GR_PEARS[1], GR_APPLES[1])
+            GR_C_TIP => k.gr_tipper(who, t, m, GR_APPLES[1])
+            _ => k.gr_stacker(who, t, m, 0.11 + GR_CAKE_H * f(GR_POMACE_N))
+        }
+        k.gr_ripened(from, gr_live_dyes(i))
+    } else if i == GR_P_GEESE {
+        let pelt = k.stuff(gr_pelt())
+        k.gr_gaggle(t)
+        k.gr_pelted(from, pelt)
+    } else if i == GR_P_WHEEL { k.gr_flywheel(t) }
+    else {
+        if i < GR_P_RIDE { k.gr_swaying(i - GR_P_SWAY, t) }
+        else if i < GR_P_LEAF { k.gr_rider(i - GR_P_RIDE, t) }
+        else { k.gr_tumble(i - GR_P_LEAF, t) }
+        k.gr_ripened(from, gr_live_dyes(i))
+    }
+    k.use(STONE, 0)
+}
+
+fn gr_flight_y(i: u64, z: f32) -> f32 {
+    let u = sat((gr_cut_z0(i) - z + 0.1) / GR_CUT_RUN)
+    mix(gr_foot(i), gr_top(i), u) + 0.04
+}
+
+fn Stage.gr_climb(mut s: Stage, p: (Body, Wear), i: u64, c: u32) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    let x = gr_cut(i) + GR_CUT_W * 0.5
+    let lo = gr_cut_z0(i) + 0.4
+    let hi = gr_cut_z0(i) - GR_CUT_RUN + 0.12
+    let rest_ = holding(.Stand, .Crate, c)
+    s.tour(who, 0.0, holding(.Stroll, .Crate, c), [stop_for(x, hi, 0.3, rest_, 8, 4, 1), go_to(x, gr_cut_z0(i)), stop_for(x + 0.1, lo, 0.5, rest_, 8, 4, 1), go_to(x, gr_cut_z0(i))])
+    let n = s.actors.len() - 1
+    for j in 0..s.actors[n].track.len() {
+        let b = s.actors[n].track[j]
+        s.actors[n].track[j] = Beat { cel: b.cel, at: v3(b.at.x, gr_flight_y(i, b.at.z), b.at.z) }
+    }
+}
+
+fn gr_cast() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(203)
+    s.glance = 0.6
+    let _ = s.dress((Body { woman: true, tall: 1.5 }, Wear { garb: .Shirt, under: MUSTARD, vest: DENIM, legs: DENIM, arms: 1, band: DENIM, hat: .Kerchief, hat_dye: TERRACOTTA, skin: PEACH, hair: AUBURN, style: .Braid, boots: true }))
+    let _ = s.dress((Body { tall: 1.5 }, Wear { garb: .Shirt, under: OATMEAL, vest: RUST, legs: INDIGO, arms: 1, band: RUST, skin: EBONY, hair: RAVEN, style: .Short, beard: .Chin, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.46 }, Wear { garb: .Shirt, under: TEAL, vest: OLIVE, legs: OLIVE, arms: 1, band: OLIVE, hat: .Kerchief, hat_dye: MUSTARD, skin: HONEY, hair: RAVEN, style: .Tail, boots: true, shoes: CHARCOAL }))
+    let _ = s.dress((Body { tall: 1.52 }, Wear { garb: .Shirt, under: IVORY, vest: INDIGO, legs: INDIGO, arms: 1, band: INDIGO, hat: .Straw, hat_dye: SAND, skin: BRONZE, hair: RAVEN, style: .Short, boots: true }))
+    let _ = s.dress((Body { tall: 1.56 }, Wear { garb: .Tunic, main: PRUSSIAN, under: OATMEAL, legs: UMBER, long: 1.6, flare: 0.04, band: SAFFRON, belt: UMBER, hat: .Cap, hat_dye: MADDER, skin: HONEY, hair: CHESTNUT, style: .Short, beard: .Chin, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.46 }, Wear { garb: .Tunic, main: FOREST, under: CREAM, legs: INDIGO, long: 1.5, flare: 0.04, band: CREAM, belt: UMBER, hat: .Kerchief, hat_dye: SAFFRON, skin: EBONY, hair: RAVEN, style: .Braid, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.44 }, Wear { garb: .Tunic, main: PLUM, under: PLUM, legs: UMBER, long: 1.4, flare: 0.04, band: MUSTARD, belt: UMBER, skin: FAIR, hair: RUST, style: .Bun, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.12, grown: 0.35 }, Wear { garb: .Shirt, under: TERRACOTTA, legs: DENIM, arms: 1, band: OATMEAL, skin: HONEY, hair: RAVEN, style: .Braids, shoes: BARNRED }))
+    let _ = s.dress((Body { woman: true, tall: 1.44 }, Wear { garb: .Shirt, under: CERULEAN, legs: CHARCOAL, apron: IVORY, long: 3.0, arms: 1, band: IVORY, hat: .Kerchief, hat_dye: IVORY, skin: PEACH, hair: SILVER, style: .Bun }))
+    let _ = s.dress((Body { tall: 1.5 }, Wear { garb: .Shirt, under: IVORY, vest: TEAL, legs: UMBER, arms: 1, band: TEAL, skin: HONEY, hair: RAVEN, style: .Tousled }))
+    let _ = s.dress((Body { woman: true, tall: 1.46 }, Wear { garb: .Shirt, under: CREAM, vest: INDIGO, legs: INDIGO, apron: OATMEAL, long: 3.0, arms: 1, band: INDIGO, skin: FAIR, hair: CHESTNUT, style: .Bob }))
+    let _ = s.dress((Body { tall: 1.52, girth: 1.15 }, Wear { garb: .Shirt, under: OATMEAL, vest: BARNRED, legs: UMBER, apron: CEDAR, long: 3.0, arms: 1, band: BARNRED, skin: HONEY, hair: UMBER, style: .Tousled, beard: .Full, boots: true }))
+    let _ = s.dress((Body { tall: 1.56, girth: 1.15 }, Wear { garb: .Shirt, under: IVORY, vest: FOREST, legs: UMBER, apron: KHAKI, long: 3.0, arms: 1, band: FOREST, skin: BRONZE, hair: RAVEN, style: .Short, beard: .Full, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.46 }, Wear { garb: .Shirt, under: DENIM, legs: UMBER, apron: CREAM, long: 3.0, arms: 1, band: CREAM, hat: .Kerchief, hat_dye: MADDER, skin: FAIR, hair: AUBURN, style: .Bun }))
+    let _ = s.dress((Body { tall: 1.36, grown: 0.8 }, Wear { garb: .Shirt, under: MARIGOLD, vest: INDIGO, legs: INDIGO, arms: 1, band: INDIGO, skin: EBONY, hair: RAVEN, style: .Curls }))
+    let _ = s.dress((Body { woman: true, tall: 1.44 }, Wear { garb: .Tunic, main: PEACOCK, under: CREAM, legs: UMBER, long: 1.5, flare: 0.04, band: CREAM, apron: OATMEAL, skin: HONEY, hair: RAVEN, style: .Braid, boots: true }))
+    let _ = s.dress((Body { tall: 1.52 }, Wear { garb: .Shirt, under: SAFFRON, vest: PRUSSIAN, legs: PRUSSIAN, arms: 1, band: PRUSSIAN, hat: .Cap, hat_dye: MADDER, skin: PEACH, hair: CHESTNUT, style: .Short, boots: true }))
+    let _ = s.dress((Body { woman: true, tall: 1.48 }, Wear { garb: .Shirt, under: SAGE, vest: RUST, legs: RUST, arms: 1, band: RUST, gloves: KHAKI, skin: EBONY, hair: RAVEN, style: .Tail, boots: true }))
+    for i in 0..GR_CAST {
+        s.part(i.to_u32(), gr_cast_at(i).o, 16, 3, 180.0)
+        if i > 1 { s.late(i * 13 + 9) }
+    }
+
+    s.gr_climb(grower(3), 1, CRIMSON)
+    s.person(kid(6), gr_feeder().o, -1.1, Doing { act: .Feed, dye: OATMEAL })
+
+    s.rest(Doing { act: .Dog, dye: CHESTNUT, side: -1.0, high: 1.1, gait: 0.0 }, gr_yard(-0.75, -0.75), 1.0, 12, 4)
+
+    s.part(GR_P_GEESE.to_u32(), gr_gaggle_at(), 16, 4, 160.0)
+    s.part(GR_P_WHEEL.to_u32(), gr_flywheel_at(), 12, 2, 160.0)
+    for i in 0..2 { s.part((GR_P_SWAY + i).to_u32(), gr_sway_at(i), 12, 4, 140.0); s.late(i * 17) }
+    s.gr_riders(GR_P_RIDE.to_u32())
+    s.gr_leaf_fall(GR_P_LEAF.to_u32())
+    s
+}

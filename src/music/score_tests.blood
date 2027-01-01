@@ -1,0 +1,59 @@
+namespace town.music
+
+test "bars sit on a strict grid" {
+    assert time_of(1.0) == 0.0
+    assert time_of(35.0) == 85.0
+    assert seconds(34 * BAR + 4) == 85.625
+}
+
+test "every bar of every part is full" {
+    for p in score() {
+        let bars = bars_of(p.text)
+        assert bars.len() > 0 && p.bar >= 1 && p.bar + bars.len() <= 37
+        for b in bars { assert bar_ticks(b) == BAR }
+    }
+}
+
+test "every chord has a voicing" {
+    for b in BARS { for c in b.split(" ") { assert voicing(c).len() == 6 } }
+}
+
+test "notes stay in range and use every sample" {
+    for who in 0..STEMS.len() {
+        let homes: Vec<u64> = [n.0 for n in notes_of(who)]
+        let used = Vec.filled<bool>(homes.len(), false)
+        let span = compass(who)
+        for p in score() {
+            if p.who != who { continue }
+            for n in read_part(p) {
+                let i = nearest(homes, n.key)
+                assert n.key >= span.0 && n.key <= span.1
+                assert gap(homes[i], n.key) <= 2
+                used[i] = true
+            }
+        }
+        for u in used { assert u }
+    }
+}
+
+test "held notes end before their samples do" {
+    let piece = compose()
+    for who in VIOLIN..STEMS.len() {
+        let player = Player { takes: [Take { home: n.0, key: f(n.0) + n.1, w: Wave.quiet(0), dull: Wave.quiet(0), start: 0.0 } for n in notes_of(who)], kind: kind_of(who) }
+        for s in piece.strokes[who] {
+            let v = bowed_voice(player, s)
+            assert v.skip + (v.hold + v.fall).to_f64() * v.step + 480.0 < held_for(who) * RATE
+        }
+    }
+}
+
+test "opening is piano alone and the last chord lands on bar 35" {
+    let last: u64 = 0
+    for p in score() {
+        for n in read_part(p) {
+            if n.at < 4 * BAR { assert p.who == PIANO }
+            last = umax(last, n.at)
+        }
+    }
+    assert last == 34 * BAR
+}

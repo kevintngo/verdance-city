@@ -1,0 +1,175 @@
+namespace town
+
+fn Kit.cm_heap(mut k: Kit, look_: u32, c: V3, rx: f32, rz: f32, h: f32, dye_: u32) {
+    k.use(look_, dye_)
+    let b = k.put(shift(c.x, c.y, c.z).then(scale(rx, h, rz)))
+    k.lathe([v2(1.0, 0.0), v2(0.72, 0.42), v2(0.40, 0.80), v2(0.15, 0.97), v2(0.0, 1.0)], 16)
+    k.at = b
+    let n = umin(umax((rx * 60.0).to_u64(), 4), 16)
+    for i in 0..n {
+        let a = k.dice.roll() * PI
+        let t = k.dice.span(0.2, 0.9)
+        let y = h * (1.0 - t) * 1.15
+        let p = c.add(v3(cos(a) * rx * t, min(y, h * 0.95), sin(a) * rz * t + 0.006))
+        k.touch([p, p.add(v3(0.012, -0.006, 0.0))], 1.3, if i % 3 == 0 { 26 } else { 7 }, 2, 0.7)
+    }
+}
+
+fn Kit.cm_sample(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, w: f32, d: f32, c: u32) {
+    let a = w * 0.5
+    let b = d * 0.5
+    let h: f32 = 0.05
+    let t: f32 = 0.016
+    k.use(m.matt, CM_HONEYWOOD)
+    k.box(x - a, y, z + b - t, x + a, y + h, z + b)
+    k.box(x - a, y, z - b, x + a, y + h, z - b + t)
+    k.box(x - a, y, z - b, x - a + t, y + h, z + b)
+    k.box(x + a - t, y, z - b, x + a, y + h, z + b)
+    k.use(m.grain, c)
+    k.box(x - a + t, y, z - b + t, x + a - t, y + h * 0.75, z + b - t)
+    k.cm_heap(m.grain, v3(x, y + h * 0.7, z), a * 0.9, b * 0.9, min(w, d) * 0.42, c)
+}
+
+fn Kit.cm_sorting_tray(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, w: f32, d: f32, cols: u64, rows: u64, seed: u64) {
+    let cw = w / f(cols)
+    let rd = d / f(rows)
+    for i in 0..cols { for j in 0..rows {
+        k.cm_sample(m, x - w * 0.5 + cw * (f(i) + 0.5), y, z - d * 0.5 + rd * (f(j) + 0.5), cw, rd, cm_grain_of(seed + i * 3 + j * 5))
+    } }
+}
+
+fn Kit.cm_grain_bowl(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, glaze: u32, c: u32) {
+    k.use(m.glaze, glaze)
+    k.turned(x, y, z, [v2(r * 0.5, 0.0), v2(r * 0.85, r * 0.3), v2(r, r * 0.62), v2(r * 0.92, r * 0.62)], 18)
+    k.cm_heap(m.grain, v3(x, y + r * 0.55, z), r * 0.93, r * 0.93, r * 0.6, c)
+}
+
+fn Kit.cm_sieve(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.use(m.matt, PINE)
+    k.turned(x, y, z, [v2(r, 0.0), v2(r, 0.07), v2(r - 0.015, 0.07), v2(r - 0.015, 0.02)], 22)
+    k.use(m.grain, c)
+    k.turned(x, y, z, [v2(r - 0.015, 0.03), v2(r * 0.5, 0.05), v2(0.0, 0.06)], 18)
+}
+
+fn Kit.cm_scoop(mut k: Kit, p: V3, turn: f32, s: f32) {
+    let b = k.put(stand_at(p.x, p.y, p.z, turn).then(scale(s, s, s)))
+    k.use(COPPER, 0)
+    k.sheet(8, 2, { u, v => let a = PI * u; v3(cos(a) * 0.05, 0.05 - sin(a) * 0.05, v * 0.13) })
+    k.use(OAK, WALNUT)
+    k.rod(v3(0.0, 0.03, 0.0), v3(0.0, 0.08, -0.12), 0.013, 6)
+    k.at = b
+}
+
+fn Kit.cm_sack(mut k: Kit, look_: u32, x: f32, y: f32, z: f32, s: f32, turn: f32, c: u32, band: u32) {
+    let b = k.put(stand_at(x, y, z, turn).then(scale(s, s, s)))
+    let ph = k.dice.roll() * 6.0
+    k.cloth(16, 10, 1.0, 0, { _, v => (look_, if band > 0 && v > 0.42 && v < 0.58 { band } else { c }) }, { u, v => cm_sack_at(u, v, ph) })
+    k.touch([v3(-0.27, 0.11, 0.02), v3(-0.25, 0.11, 0.12)], 1.2, 7, 2, 0.8)
+    k.at = b
+}
+fn cm_sack_at(u: f32, v: f32, ph: f32) -> V3 {
+    let a = u * TAU
+    let e = abs(v * 2.0 - 1.0)
+    let fat = power(1.0 - power(e, 3.0), 0.6)
+    let wide = 0.19 * (0.92 + 0.08 * fat) + 0.02 * power(e, 6.0)
+    let tall = 0.115 * fat + 0.012
+    let wob = 1.0 + 0.04 * sin(a * 3.0 + ph + v * 5.0)
+    let yy = sin(a) * tall * wob
+    v3((v - 0.5) * 0.60, 0.105 + if yy < 0.0 { yy * 0.9 } else { yy }, cos(a) * wide * wob)
+}
+
+fn Kit.cm_sack_stack(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, s: f32, rows: u64, band: u32) {
+    for j in 0..rows {
+        let n: u64 = if j + 1 == rows && rows > 1 { 1 } else { 2 }
+        for i in 0..n {
+            let off = if n == 1 { 0.0 } else { (f(i) - 0.5) * 0.62 * s }
+            k.cm_sack(m.sack, x + off + k.dice.sway(0.03), y + f(j) * 0.19 * s, z + k.dice.sway(0.03), s, k.dice.sway(0.12), if (i + j) % 2 == 0 { CM_SACK } else { CM_SACK2 }, band)
+        }
+    }
+}
+
+fn Kit.cm_tied_sack(mut k: Kit, look_: u32, x: f32, y: f32, z: f32, s: f32, c: u32, band: u32) {
+    let ph = k.dice.roll() * 6.0
+    k.cloth(16, 12, 1.0, 0, { _, v => (look_, if band > 0 && v > 0.33 && v < 0.45 { band } else { c }) }, { u, v =>
+        let a = u * TAU
+        let r = s * through([v2(0.0, 0.10), v2(0.08, 0.19), v2(0.35, 0.215), v2(0.62, 0.18), v2(0.82, 0.06), v2(0.88, 0.05), v2(1.0, 0.10)], v) * (1.0 + 0.06 * sin(a * 5.0 + ph) * (0.3 + v))
+        v3(x + cos(a) * r, y + v * 0.58 * s, z - sin(a) * r * 0.85)
+    })
+    k.use(look_, CM_FLAX)
+    k.turned(x, y + 0.48 * s, z, [v2(0.062 * s, 0.0), v2(0.062 * s, 0.03 * s)], 14)
+}
+
+fn Kit.cm_open_sack(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, h: f32, c: u32) {
+    let ph = k.dice.roll() * 6.0
+    let look_ = m.sack
+    let band = if k.dice.roll() < 0.5 { CM_MADDER } else { CM_DEEPTEAL }
+    k.cloth(18, 10, 1.0, 0, { _, v => (look_, if v > 0.4 && v < 0.5 { band } else { CM_SACK }) }, { u, v =>
+        let a = u * TAU
+        let e = r * (0.80 + 0.38 * sin(v * 2.9) - 0.05 * v) * (1.0 + 0.08 * sin(a * 3.0 + ph) * (0.4 + v))
+        v3(x + cos(a) * e, y + h * v, z - sin(a) * e * 0.9)
+    })
+    k.use(m.sack, CM_SACK2)
+    k.tube([v3(x + cos(f(i) / 20.0 * TAU) * r * 0.86, y + h * (0.97 + 0.04 * sin(f(i) * 1.3 + ph)), z + sin(f(i) / 20.0 * TAU) * r * 0.78) for i in 0..21], [r * 0.15], 7)
+    k.cm_heap(m.grain, v3(x, y + h * 0.98, z), r * 0.86, r * 0.78, r * 0.9, c)
+}
+
+fn Kit.cm_seed_jar(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, h: f32, c: u32, cap: u32) {
+    k.use(m.grain, c)
+    k.turned(x, y, z, [v2(r * 0.9, 0.0), v2(r, h * 0.08), v2(r, h * 0.66)], 14)
+    k.use(m.glaze, CM_AQUA)
+    k.turned(x, y, z, [v2(r, h * 0.66), v2(r, h * 0.74), v2(r * 0.75, h * 0.84)], 14)
+    k.use(m.matt, cap)
+    k.turned(x, y + h * 0.82, z, [v2(r * 0.85, 0.0), v2(r * 0.85, h * 0.16), v2(0.0, h * 0.18)], 14)
+    k.use(m.matt, CM_IVORY)
+    k.box(x - r * 0.5, y + h * 0.25, z + r * 0.9, x + r * 0.5, y + h * 0.48, z + r + 0.004)
+}
+
+fn Kit.cm_jar_row(mut k: Kit, m: CmLooks, x0: f32, x1: f32, y: f32, z: f32, tall: f32) {
+    let x = x0
+    let i = k.dice.among(14)
+    while true {
+        let r = tall * k.dice.span(0.26, 0.34)
+        let h = tall * k.dice.span(0.7, 0.95)
+        if x + r * 2.0 > x1 { break }
+        k.cm_seed_jar(m, x + r, y, z, r, h, cm_grain_of(i), [CM_DEEPTEAL, CM_MADDER, CM_IVORY, CM_COBALT, CEDAR][i % 5])
+        x += r * 2.0 + 0.015
+        i += 1 + k.dice.among(3)
+    }
+}
+
+fn Kit.cm_store_jar(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, h: f32, body: u32, band: u32, kind: u64) {
+    let prof: Vec<V2> = match kind % 3 {
+        0 => [v2(0.50, 0.0), v2(0.72, 0.15), v2(0.95, 0.45), v2(1.0, 0.62), v2(0.88, 0.80), v2(0.58, 0.92), v2(0.60, 1.0)]
+        1 => [v2(0.70, 0.0), v2(0.95, 0.2), v2(1.0, 0.5), v2(0.92, 0.8), v2(0.72, 0.93), v2(0.74, 1.0)]
+        _ => [v2(0.45, 0.0), v2(0.70, 0.25), v2(1.0, 0.68), v2(0.90, 0.84), v2(0.50, 0.93), v2(0.52, 1.0)]
+    }
+    k.use(m.matt, body)
+    k.turned(x, y, z, [v2(p.x * r, p.y * h) for p in prof], 20)
+    let curve_: Vec<V2> = [v2(p.y, p.x) for p in prof]
+    k.use(m.glaze, band)
+    let y0: f32 = 0.55
+    let y1: f32 = 0.70
+    k.turned(x, y, z, [v2(through(curve_, mix(y0, y1, f(i) / 3.0)) * r * 1.02, mix(y0, y1, f(i) / 3.0) * h) for i in 0..4], 20)
+    let neck = prof[prof.len() - 1].x * r
+    if kind % 2 == 0 {
+        k.use(m.sack, CM_OATS)
+        k.turned(x, y + h * 0.93, z, [v2(neck * 1.18, 0.0), v2(neck * 1.08, h * 0.07), v2(neck * 0.8, h * 0.13), v2(0.0, h * 0.15)], 16)
+        k.use(m.matt, CM_MADDER)
+        k.turned(x, y + h * 0.95, z, [v2(neck * 1.17, 0.0), v2(neck * 1.15, h * 0.025)], 16)
+    } else {
+        k.use(m.matt, CM_DARKWOOD)
+        k.turned(x, y + h, z, [v2(neck * 1.15, 0.0), v2(neck * 1.15, h * 0.04), v2(neck * 0.3, h * 0.08), v2(neck * 0.25, h * 0.13), v2(0.0, h * 0.14)], 16)
+    }
+    if kind % 3 == 2 {
+        k.use(m.matt, body)
+        for s in [-1.0f32, 1.0] { k.tube(curve([v3(x + s * r * 0.55, y + h * 0.92, z), v3(x + s * r * 1.05, y + h * 0.95, z), v3(x + s * r * 0.95, y + h * 0.78, z)], 3), [r * 0.07], 6) }
+    }
+}
+
+fn Kit.cm_tipped_sample(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, w: f32, d: f32, c: u32, tip: f32) {
+    k.use(m.matt, CM_DARKWOOD)
+    k.block(x, y, z - d * 0.3, w * 0.8, d * 0.8 * sin(tip), 0.04)
+    let b = k.put(shift(x, y + d * 0.5 * sin(tip), z).then(turn_x(tip)))
+    k.cm_sample(m, 0.0, 0.0, 0.0, w, d, c)
+    k.at = b
+}

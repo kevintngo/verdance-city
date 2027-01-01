@@ -1,0 +1,35 @@
+namespace town
+
+pub fn transit() -> Room {
+    let k = city_kit("transit", 206)
+    let m = tn_looks(mut k)
+    k.city_deck(PAVERS, 0, 7)
+    k.tn_under(m)
+    k.lawn(-7.3, 7.3, 0.0, 4.2, PAVERS)
+    k.tn_viaduct(m)
+    k.tn_platform(m)
+    k.tn_stairs(m)
+    let b = k.put(shift(TN_TRAM_X, TN_RAIL, TN_TRACK))
+    k.tn_tram(m)
+    k.at = b
+    k.tn_canopy(m)
+    k.tn_lift_shaft(m)
+    k.tn_pylon(m)
+    k.tn_monorail(m)
+    k.tn_cableway(m)
+    k.tn_concourse(m)
+    k.tn_platform_life(m)
+    k.tn_greenery(m)
+    k.canal_pier_half(1.0)
+    let room = city_room(k, "transit", TN_TOP, [tn_under_front()])
+    room.moves = tn_moves()
+    room
+}
+
+pub fn transit_part(mut k: Kit, i: u64, t: f32, stage: Stage) { k.tn_part(i, t, stage) }
+
+pub fn transit_folk() -> Stage needs { std.tasks.Tasks } { tn_crowd() }
+
+pub fn transit_cover(p: V3) -> f32 {
+    if p.x > TN_JAMB_L && p.z < -0.1 { -1.0 } else { 1.0 }
+}

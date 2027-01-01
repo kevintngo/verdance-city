@@ -1,0 +1,193 @@
+namespace town
+
+const SW_HANDS: u64 = 11
+const SW_REEDER: V3 = V3 { x: -4.80, y: SW_REED1 - 0.06, z: -2.20 }
+const SW_RAKER: V3 = V3 { x: -2.05, y: 5.07, z: -4.15 }
+const SW_SAMPLER_A: f32 = 0.22
+const SW_SAMPLER_TURN: f32 = 0.55
+
+struct SwHand { name: str, at: V3, turn: f32 }
+
+fn sw_hand(i: u64) -> SwHand {
+    match i {
+        0 => SwHand { name: "operator", at: SW_OPERATOR, turn: SW_OP_TURN }
+        1 => SwHand { name: "filler", at: SW_FILLER, turn: 0.6 }
+        2 => SwHand { name: "keeper", at: SW_KEEPER, turn: SW_KEEPER_TURN }
+        3 => SwHand { name: "swimmer", at: SW_SWIMMER, turn: -0.8 }
+        4 => SwHand { name: "reeder", at: sw_rear(SW_REEDER), turn: 0.9 }
+        5 => SwHand { name: "raker", at: sw_rear(SW_RAKER), turn: 1.3 }
+        6 => SwHand { name: "splasher", at: SW_SPLASHER, turn: SW_SPLASHER_TURN }
+        7 => SwHand { name: "sampler", at: sw_rear(sw_on(1.92, SW_SAMPLER_A, SW_DECK)), turn: SW_SAMPLER_TURN }
+        8 => SwHand { name: "picker", at: SW_PICKER, turn: SW_PICKER_TURN }
+        9 => SwHand { name: "scourer", at: SW_SCOURER, turn: -0.6 }
+        _ => SwHand { name: "washer", at: SW_WASHER, turn: SW_WASHER_TURN }
+    }
+}
+
+fn sw_tall(p: (Body, Wear), tall: f32) -> (Body, Wear) { (Body { tall, ..p.0 }, p.1) }
+fn sw_booted(p: (Body, Wear), hat: Hat, hat_dye: u32) -> (Body, Wear) { (p.0, Wear { boots: true, shoes: CHARCOAL, hat, hat_dye, ..p.1 }) }
+
+fn sw_smock(n: u32, top: u32, bib: u32) -> (Body, Wear) { let p = grower(n); (p.0, Wear { under: top, vest: bib, legs: bib, apron: 0, band: bib, gloves: 0, ..p.1 }) }
+
+fn sw_hand_wear(i: u64) -> (Body, Wear) {
+    match i {
+        0 => sw_tall(sw_booted(wearing(maker(4), CHALK), .Cap, PEACOCK), 1.5)
+        1 => sw_tall(sw_robed(5, SAFFRON, PERSIMMON), 1.5)
+        2 => sw_tall(sw_booted(maker(7), .No, 0), 1.5)
+        3 => sw_tall(sw_bather(6, PERSIMMON), 1.5)
+        4 => sw_tall(sw_booted(grower(0), .Straw, SAND), 1.5)
+        5 => sw_tall(sw_booted(grower(3), .Kerchief, MUSTARD), 1.5)
+        6 => sw_tall(kid(0), 1.1)
+        7 => sw_tall(sw_booted(maker(2), .Cap, MARIGOLD), 1.5)
+        8 => sw_tall(sw_booted(sw_smock(1, VERMILION, INDIGO), .Straw, SAND), 1.5)
+        9 => sw_tall(elder(4), 1.5)
+        _ => sw_tall(sw_robed(11, MADDER, SAFFRON), 1.5)
+    }
+}
+
+fn sw_grip(g: V3, left: bool) -> Arm2 {
+    let s: f32 = if left { 1.0 } else { -1.0 }
+    let along = v3(-0.3 * s, -0.1, 1.0).norm()
+    arm_so(g.x - along.x * 0.055, g.y - along.y * 0.055, g.z - along.z * 0.055, along, v3(-s * 0.8, -0.5, 0.0), 1)
+}
+
+fn Kit.sw_pose(mut k: Kit, who: Who, p: Pose, place: Xf) -> Bones {
+    k.folk = true
+    let q = k.person(who, p, place)
+    k.folk = false
+    q
+}
+
+fn Kit.sw_worker(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let h = sw_hand(i)
+    let who = stage.folk[i]
+    let place = sw_at(h.at).then(turn_y(h.turn))
+    let big = who.body.tall / TALL
+    let frame = place.then(scale(big, big, big))
+    match i {
+        0 => k.sw_turner(who, place, frame, t, PERSIMMON)
+        1 => k.sw_filler(who, place, frame, t)
+        2 => k.sw_turner(who, place, frame, t, PERSIMMON)
+        3 => k.sw_swimmer(who, place, t)
+        4 => k.sw_reeder(who, place, frame, t)
+        5 => k.sw_raker(who, place, frame, t)
+        6 => k.sw_splasher(who, place, frame, t, (SW_POND - SW_SPLASHER.y) / big)
+        7 => k.sw_sampler(who, place, frame, t)
+        8 => k.sw_picker(who, place, frame, t)
+        9 => k.sw_scourer(who, place, frame, t)
+        _ => k.sw_washer(who, place, frame, t)
+    }
+}
+
+fn Kit.sw_turner(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32, paint: u32) {
+    let w = sin(t * TAU)
+    let c = v3(0.0, SW_HANDWHEEL, SW_REACH)
+    let r: f32 = 0.16
+    let a = 0.55 * w
+    let gl = c.add(v3(cos(a - 0.5) * r, 0.02, sin(a - 0.5) * r))
+    let gr = c.add(v3(cos(a + PI + 0.5) * r, 0.02, sin(a + PI + 0.5) * r))
+    let p = Pose { hips: v3(0.0, -0.02, -0.02), chest: v3(-0.18 * w, 0.20, 0.0), head: v3(0.1 * w, 0.05, 0.0), face: .Down, ..planted(t) }
+    let _ = k.sw_pose(who, p.arms(sw_grip(gl, true), sw_grip(gr, false)), place)
+    let b = k.put(frame)
+    k.use(ENAMEL, paint)
+    k.tube([c.add(v3(cos(f(j) / 20.0 * TAU) * r, 0.0, sin(f(j) / 20.0 * TAU) * r)) for j in 0..21], [0.022], 6)
+    for j in 0..4 { let q = a + f(j) * PI * 0.5; k.rod(c, c.add(v3(cos(q) * r, 0.0, sin(q) * r)), 0.011, 5) }
+    k.use(COPPER, 0)
+    k.ball(c, v3(0.035, 0.03, 0.035), 8)
+    k.at = b
+}
+
+fn Kit.sw_flask(mut k: Kit, p: V3, s: f32) {
+    k.use(SHALLOWS, 0)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(0.05 * s, 0.0), v2(0.05 * s, 0.09 * s), v2(0.0, 0.09 * s)], 12)
+    k.use(ENAMEL, IVORY)
+    k.turned(p.x, p.y, p.z, [v2(0.05 * s, 0.09 * s), v2(0.05 * s, 0.12 * s), v2(0.022 * s, 0.15 * s), v2(0.022 * s, 0.18 * s)], 12)
+    k.use(OAK, CEDAR)
+    k.turned(p.x, p.y + 0.18 * s, p.z, [v2(0.025 * s, 0.0), v2(0.025 * s, 0.03 * s), v2(0.0, 0.03 * s)], 8)
+    k.touch([p.add(v3(-0.025 * s, 0.02 * s, 0.05 * s)), p.add(v3(-0.025 * s, 0.08 * s, 0.05 * s))], 2.0, 1, 2, 0.9)
+}
+
+fn Kit.sw_sheaf(mut k: Kit, a: V3, d: V3, long: f32, r: f32) {
+    let s = any_square(d)
+    let o = d.cross(s)
+    for i in 0..12 {
+        let q = f(i) * 2.4
+        let rr = r * sqrt((f(i) + 0.5) / 12.0)
+        let off = s.mul(cos(q) * rr).add(o.mul(sin(q) * rr))
+        let end = a.go(d, long * (0.9 + 0.15 * sw_frac(f(i) * 0.37))).add(off.mul(2.2))
+        k.use(BLADE, [MUSTARD, KHAKI, SUNLEAF, OCHRE][i % 4])
+        k.rod(a.add(off), end, r * 0.22, 4)
+        if i % 4 == 0 { k.use(FUR, UMBER); k.rod(end.go(d, -long * 0.18), end.go(d, -long * 0.02), r * 0.4, 6) }
+    }
+    k.use(FABRIC, BARNRED)
+    k.rod(a.go(d, long * 0.38), a.go(d, long * 0.44), r * 1.5, 10)
+}
+
+fn Kit.sw_reeder(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let cut = between_(t, 0.2, 0.7, 0.2)
+    let gl = v3(0.20, 0.66, 0.16)
+    let gr = v3(-0.26, 0.66, 0.20).lerp(v3(-0.06, 0.56, 0.30), cut)
+    let p = Pose { hips: v3(0.0, -0.04, -0.03), hip_turn: v3(0.0, 0.12, 0.0), chest: v3(-0.2 * (1.0 - cut), 0.22, 0.0), head: v3(-0.1, -0.05, 0.0), face: .Down, ..planted(t) }
+    let q = k.sw_pose(who, p.arms(sw_grip(gl, true), sw_grip(gr, false)), place)
+    let b = k.put(frame)
+    let l = grip_at(q, 0)
+    let r = grip_at(q, 1)
+    let d = v3(0.45, 1.0, -0.1).norm()
+    k.sw_sheaf(l.go(d, -0.28), d, 0.95, 0.065)
+    k.use(OAK, WALNUT)
+    k.rod(r.add(v3(0.0, -0.02, -0.05)), r.add(v3(0.0, 0.02, 0.10)), 0.016, 5)
+    k.use(STEEL, SILVER)
+    let o = r.add(v3(0.0, 0.02, 0.10))
+    k.tube([o.add(v3(0.0, 0.13 - cos(f(j) / 10.0 * 3.4) * 0.13, sin(f(j) / 10.0 * 3.4) * 0.13)) for j in 0..11], [mix(0.02, 0.005, f(j) / 10.0) for j in 0..11], 4)
+    k.at = b
+}
+
+fn Kit.sw_raker(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let g = heave(t)
+    let foot = v3(0.0, -0.10, mix(1.0, 1.25, g))
+    let d = v3(0.0, 0.95, -0.95 - 0.22 * g).norm()
+    let front = foot.go(d, (0.64 - foot.y) / d.y)
+    let back_ = front.go(d, 0.24)
+    let p = Pose { hips: v3(0.0, -0.03, 0.03 * g), hip_turn: v3(-0.25, 0.1, 0.0), chest: v3(-0.2, 0.15 + 0.1 * g, 0.0), head: v3(0.4, -0.05, 0.0), foot_l: v3(0.08, ANKLE, 0.12), foot_r: v3(-0.08, ANKLE, -0.12), face: .Down, ..planted(t) }
+    let off = v3(-0.06, 0.0, 0.0)
+    let _ = k.sw_pose(who, p.arms(sw_grip(front.add(off), true), sw_grip(back_.add(off), false)), place)
+    let b = k.put(frame.then(sw_at(off)))
+    k.use(OAK, ASHWOOD)
+    k.rod(back_.go(d, 0.25), foot, 0.016, 6)
+    k.use(STEEL, CHARCOAL)
+    k.rod(foot.add(v3(-0.2, 0.04, 0.0)), foot.add(v3(0.2, 0.04, 0.0)), 0.018, 5)
+    for i in 0..7 { let x = -0.18 + 0.06 * f(i); k.rod(foot.add(v3(x, 0.04, 0.0)), foot.add(v3(x, -0.06, -0.04)), 0.008, 4) }
+    k.use(BLADE, FERN)
+    for i in 0..5 { k.ball(foot.add(v3(-0.14 + 0.07 * f(i), 0.0, -0.06)), v3(0.06, 0.03, 0.05), 6) }
+    k.faint_mark([foot.add(v3(-0.3, 0.0, -0.12)), foot.add(v3(0.0, 0.0, -0.18)), foot.add(v3(0.3, 0.0, -0.12))], 2.2, 1, 0.8)
+    k.at = b
+}
+
+const SW_TAP: V3 = V3 { x: -0.22, y: 0.84, z: 0.20 }
+
+fn Kit.sw_sample_tap(mut k: Kit) {
+    let m = sw_place(sw_on(1.92, SW_SAMPLER_A, SW_DECK), SW_SAMPLER_TURN)
+    let tip = m.point(SW_TAP)
+    let root = sw_on(1.45, SW_SAMPLER_A - 0.12, tip.y + 0.08)
+    let bend = v3(tip.x, tip.y + 0.08, tip.z)
+    k.sw_pipe([root, bend, tip], 0.022, COPPER, 0)
+    k.use(ENAMEL, PERSIMMON)
+    let mid = root.lerp(bend, 0.6)
+    k.rod(mid, mid.add(v3(0.0, 0.09, 0.0)), 0.012, 5)
+    k.rod(mid.add(v3(-0.06, 0.09, 0.0)), mid.add(v3(0.06, 0.09, 0.0)), 0.014, 5)
+    k.sw_bucket(tip.x, SW_DECK, tip.z, 1.0, TEAL)
+}
+
+fn Kit.sw_sampler(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let up = 1.0 - between_(t, 0.45, 0.95, 0.12)
+    let low = SW_TAP.add(v3(0.0, -0.30, 0.0))
+    let high = v3(-0.34, 0.86, 0.10)
+    let at = low.lerp(high, up)
+    let p = Pose { chest: v3(0.0, mix(0.12, 0.0, up), 0.0), head: v3(-0.5 * up, mix(0.18, -0.12, up), 0.0), face: if up > 0.5 { .Calm } else { .Down }, ..planted(t) }
+    let q = k.sw_pose(who, p.arms(on_hip(), sw_grip(at.add(v3(0.0, 0.08, -0.02)), false)), place)
+    let b = k.put(frame)
+    let r = grip_at(q, 1).add(v3(-0.02, -0.08, 0.03))
+    k.sw_flask(r, 1.4)
+    if up < 0.05 { k.use(SHALLOWS, LAGOON); k.rod(SW_TAP, r.add(v3(0.0, 0.22, 0.0)), 0.012, 5) }
+    k.at = b
+}

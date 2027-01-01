@@ -1,0 +1,133 @@
+namespace town
+
+fn gr_course(u: f32, lane: f32) -> V3 {
+    let l = gr_flume_line()
+    let (a0, b0) = gr_reach(0)
+    let (a1, b1) = gr_reach(1)
+    let f0 = gr_reach_frame(a0, b0)
+    let f1 = gr_reach_frame(a1, b1)
+    let n0 = b0.sub(a0).len()
+    let n1 = b1.sub(a1).len()
+    let drop: f32 = 0.7
+    let fall: f32 = 0.5
+    let g = u * (n0 + drop + n1 + fall)
+    let lift: f32 = 0.05
+    if g < n0 { return f0.point(v3(g, lift, lane)) }
+    g -= n0
+    let e0 = f0.point(v3(n0, lift, lane))
+    let s1 = f1.point(v3(0.1, lift, lane))
+    if g < drop { let t = g / drop; let p = e0.lerp(s1, t); return v3(p.x, mix(e0.y, s1.y, t * t), p.z) }
+    g -= drop
+    if g < n1 { return f1.point(v3(max(g, 0.1), lift, lane)) }
+    let t = (g - n1) / fall
+    l[3].add(v3(0.3 * t, 0.05 - 0.3 * t * t, lane * 0.5))
+}
+
+fn gr_rider_dye(kind: u64) -> u32 { [GR_APPLES[1], GR_APPLES[0], GR_QUINCE[2], GR_APPLES[2]][kind % 4] }
+fn gr_tumble_dye(kind: u64) -> u32 { [GR_MAPLES[2], GR_GILDS[3], GR_FLAMES[3], GR_WINES[3]][kind % 4] }
+
+fn Kit.gr_rider(mut k: Kit, kind: u64, t: f32) {
+    let r: f32 = 0.085
+    let c = v3(0.0, 0.015 * sin(t * TAU), 0.0)
+    k.use(PETAL, gr_rider_dye(kind))
+    k.ball(c, v3(r, r * 0.92, r), 10)
+    k.use(CASK, WALNUT)
+    let w = t * TAU
+    k.rod(c, c.add(v3(sin(w) * r * 1.3, cos(w) * r * 1.3, 0.02)), 0.012, 4)
+    k.touch([c.add(v3(-r * 0.45, r * 0.35, r * 0.9)), c.add(v3(-r * 0.25, r * 0.5, r * 0.9))], 2.4, 1, 1, 0.9)
+}
+
+fn Stage.gr_riders(mut s: Stage, first: u32) {
+    let beats: u64 = 150
+    let n: u64 = 14
+    let d = dice(31)
+    for i in 0..n {
+        let off = (f(i) + d.span(0.0, 0.5)) / f(n)
+        let lane = d.sway(0.14)
+        let path = [gr_course(gr_fract(f(b) / f(beats) + off), lane) for b in 0..beats]
+        s.travel(first + [0u32, 1, 0, 2, 3, 0, 1][i % 7], path, 8, 3, 160.0)
+        let m = s.actors.len() - 1
+        s.actors[m].bright = true
+    }
+}
+
+fn Kit.gr_flywheel(mut k: Kit, t: f32) {
+    let b = k.put(gr_place(gr_flywheel_at(), -0.2))
+    let r: f32 = 0.40
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(0.0, 0.0, -0.16), v3(0.0, 0.0, 0.06), 0.04, 8)
+    let c = k.put(turn_z(-t * TAU / 3.0))
+    k.use(ENAMEL, BARNRED)
+    k.tube(gr_hoop(V3 {}, r, 32), [0.045], 8)
+    for i in 0..6 {
+        let a = f(i) / 6.0 * TAU
+        k.rod(V3 {}, v3(cos(a) * r, sin(a) * r, 0.0), 0.022, 6)
+    }
+    k.use(STEEL, CHARCOAL)
+    k.tube(gr_hoop(V3 {}, r + 0.04, 32), [0.015], 5)
+    k.ball(V3 {}, v3(0.08, 0.08, 0.06), 10)
+    k.at = c
+    k.at = b
+}
+
+fn gr_sway_at(i: u64) -> V3 { let (a, e) = gr_sway_pole(i); gr_dryer_frame().point(a.lerp(e, 0.5)) }
+
+fn Kit.gr_swaying(mut k: Kit, i: u64, t: f32) {
+    let (a, e) = gr_sway_pole(i)
+    let b = k.put(gr_dryer_frame())
+    let m = umax((e.sub(a).len() / 0.2).to_u64(), 1)
+    for j in 0..m {
+        let p = a.lerp(e, (f(j) + 0.5) / f(m))
+        let n: u64 = (if i == 0 { 8u64 } else { 7u64 }) - j % 2
+        k.gr_held_string(p, n, 0.072, 0.035 * sin(t * TAU - f(j) * 0.7) + 0.01, if i == 0 { 0.7 } else { 0.4 })
+    }
+    k.at = b
+}
+
+fn Kit.gr_tumble(mut k: Kit, kind: u64, t: f32) {
+    let a = t * TAU
+    let b = k.put(turn_z(0.9 * sin(a)).then(turn_x(0.5 * sin(a + 1.0))).then(turn_y(0.5 * cos(a))))
+    k.use(PETAL, gr_tumble_dye(kind))
+    let _ = k.fresh()
+    let n: u64 = 8
+    let nn = v3(0.0, 0.0, 1.0)
+    let o = v2(0.0, 0.0)
+    for i in 0..n {
+        let u0 = f(i) / f(n)
+        let u1 = f(i + 1) / f(n)
+        let w0 = 0.065 * sin(PI * power(u0, 0.85))
+        let w1 = 0.065 * sin(PI * power(u1, 0.85))
+        let y0 = -0.1 + 0.2 * u0
+        let y1 = -0.1 + 0.2 * u1
+        for m in [-1.0f32, 1.0] {
+            k.tri(v3(0.0, y0, 0.0), v3(m * w0, y0, 0.015), v3(m * w1, y1, 0.015), nn, nn, nn, o, o, o)
+            k.tri(v3(0.0, y0, 0.0), v3(m * w1, y1, 0.015), v3(0.0, y1, 0.0), nn, nn, nn, o, o, o)
+        }
+    }
+    k.mark([v3(0.0, 0.08, 0.02), v3(0.0, -0.14, 0.02)], 1.2, 7)
+    k.at = b
+}
+
+fn Stage.gr_leaf_fall(mut s: Stage, first: u32) {
+    let d = dice(4242)
+    for i in 0..11 {
+        let x0 = d.span(-4.6, 2.0)
+        let kind: u32 = if x0 < -2.5 { [1u32, 2, 1, 0][i % 4] } else { [0u32, 3, 2, 0][i % 4] }
+        let z = d.span(-2.4, -1.4)
+        let top = d.span(10.5, 11.8)
+        let beats: u64 = 170 + (d.roll() * 60.0).to_u64()
+        let ph = d.roll() * TAU
+        let amp = d.span(0.25, 0.5)
+        let drift = d.span(0.3, 1.4)
+        let off = (d.roll() * f(beats)).to_u64()
+        let path: Vec<V3> = []
+        for b in 0..beats {
+            let u = f((b + off) % beats) / f(beats)
+            let x = clamp_(x0 + drift * u + amp * sin(u * 14.0 + ph), -5.2, 5.2)
+            path.push(gr_at(x, mix(top, 0.9, u) + 0.08 * cos(u * 28.0 + ph), z))
+        }
+        s.travel(first + kind, path, 12, 2, 140.0)
+        let m = s.actors.len() - 1
+        s.actors[m].bright = true
+    }
+}

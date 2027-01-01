@@ -1,0 +1,200 @@
+namespace town.bake
+
+fn number(s: str, other: f32) -> f32 { std.num.parse_f32(s) ?? other }
+fn given(args: [str], i: u64, other: f32) -> f32 { if args.len() > i { number(args[i], other) } else { other } }
+fn say(s: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out(s)? }
+fn write_text(path: str, s: str) needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.write(path, std.bytes.of_str(s))? }
+
+fn keep(done: image.Image, to: str) needs { std.sys.Fs } fails { std.sys.IoError, image.Error } {
+    if to.ends_with(".jpg") {
+        let fine: u32 = 95
+        let bytes = image.jpeg_encode(done, fine)?
+        while bytes.len() > 4950000 && fine > 50 { fine -= 3; bytes = image.jpeg_encode(done, fine)? }
+        std.sys.Fs.write(to, bytes)?
+    } else {
+        std.sys.Fs.write(to, image.png_encode(done)?)?
+    }
+}
+
+fn save_sheet(folder: str, name: str, d: town.Drawn) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let lines = town.fold_lines(d)
+    let small = std.compress.deflate.deflate(lines)
+    let wash = image.jpeg_encode_420(town.wash_picture(d.wash), 80)?
+    write_text("$folder/$name.js", "town.room('$name', ${town.unfold_lines(lines).len()}, '${std.enc.base64_str(small, .Standard)}', '${std.enc.base64_str(wash, .Standard)}')\n")?
+    say("$name: ${d.lines.strokes.len()} strokes, ${(small.len() + wash.len()) / 1024} KB\n")?
+}
+
+fn pages(folder: str, asked: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let list = "town.sheet(["
+    let street = "town.street(["
+    for name in town.WAYS {
+        let .Some(room) = town.make(name) else { continue }
+        let fr = room.frame(town.DOTS)
+        street.push("\n  { name: '$name', x: ${-fr.cx}, y: ${-fr.cy}, w: ${fr.w}, h: ${fr.h} },")
+    }
+    for p in town.places() {
+        let .Some(room) = town.make(p.name) else { continue }
+        let fr = room.frame(town.DOTS)
+        let skirt = ""
+        for q in town.skirt_of(room, town.DOTS) { skirt.push("${q.0},${q.1},") }
+        list.push("\n  { name: '${p.name}', x: ${p.x * town.DOTS - fr.cx}, y: ${-fr.cy}, w: ${fr.w}, h: ${fr.h}, sky: ${town.lift_of(fr)}, skirt: [$skirt] },")
+        if !wanted(asked, p.name) { continue }
+        room.ghosts = town.ghosts_of(p.name, town.crew(p.name, room))
+        save_sheet(folder, p.name, town.draw(room, town.DOTS, .High))?
+    }
+    for q in town.countryside() {
+        let fr = town.open_frame(q.1, town.WILD_WIDE, town.DOTS)
+        list.push("\n  { name: '${q.0}', x: ${-fr.cx}, y: ${-fr.cy}, w: ${fr.w}, h: ${fr.h}, sky: 0, skirt: [], bare: true },")
+        if wanted(asked, q.0) { save_sheet(folder, q.0, town.open_country(q.1, town.WILD_WIDE, town.DOTS))? }
+    }
+    write_text("$folder/rooms.js", "$list\n])\n$street\n])\n")?
+}
+
+fn wanted(asked: [str], name: str) -> bool {
+    for w in asked { if w == name { return true } }
+    asked.len() == 0
+}
+
+fn casts(folder: str, names: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    for name in names {
+        let .Some(room) = town.make(name) else { continue }
+        let stage = town.crew(name, room)
+        if stage.actors.len() == 0 { continue }
+        let c = town.fold_cast(name, room, stage)
+        let small = std.compress.deflate.deflate(c.bytes)
+        write_text("$folder/$name-cast.js", "town.cast('$name', ${town.unsort(c.bytes).len()}, '${std.enc.base64_str(small, .Standard)}')\n")?
+        say("$name: ${stage.actors.len()} on stage, ${c.cels} drawings, ${small.len() / 1024} KB\n")?
+    }
+}
+
+fn charts(kind: str, folder: str, names: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    for name in names {
+        let n = town.end_chart(name, kind, 90.0)
+        if n.w == 0 {
+            let .Some(room) = town.make(name) else { continue }
+            let stage = town.crew(name, room)
+            room.ghosts = town.ghosts_of(name, stage)
+            n = town.chart_of(kind, name, room, 90.0)
+        }
+        if n.w == 0 { continue }
+        let pic = image.Image { w: n.w.to_u32(), h: n.h.to_u32(), pixels: n.px }
+        let small = if kind == "fill" { image.jpeg_encode_420(pic, 60)? } else { image.jpeg_encode(pic, 72)? }
+        write_text("$folder/$name-$kind.js", "glass.chart('$name', '$kind', '${std.enc.base64_str(small, .Standard)}')\n")?
+        say("$name $kind: ${small.len() / 1024} KB\n")?
+    }
+}
+
+fn views(out: str, wide: u64, high: u64, cols: u64, list: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let row = wide * cols
+    let all = Vec.filled<u8>(row * high * ((list.len() + cols - 1) / cols) * 4, 255)
+    let t = town.open_leaves("page")?
+    for i in 0..list.len() {
+        let q = [w.clone() for w in list[i].split(":")]
+        let px = t.look(t.aim(q[0], given(q, 1, 0.0), given(q, 2, 5.0), given(q, 3, 10.0), wide, high), given(q, 4, 0.0).to_u64())?
+        for y in 0..high { for x in 0..wide { for c in 0..3 { all[((i / cols * high + y) * row + i % cols * wide + x) * 4 + c] = px[(y * wide + x) * 3 + c] } } }
+    }
+    keep(image.Image { w: row.to_u32(), h: (all.len() / row / 4).to_u32(), pixels: all }, out)?
+}
+
+fn film_stills(mut film: town.Film, to: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let w: u64 = 480
+    let h: u64 = 270
+    let cols: u64 = 4
+    let n = film.count() * 2
+    let rows = (n + cols - 1) / cols
+    let all = Vec.filled<u8>(w * cols * h * rows * 4, 255)
+    for k in 0..film.count() {
+        say("$k ${film.cut(k)} ${film.cut(k + 1)}\n")?
+        for e in 0..2u64 {
+            let span = film.cut(k + 1) - film.cut(k)
+            let px = film.show(film.cut(k) + if e == 0 { span / 6 } else { span * 5 / 6 })?
+            let q = k * 2 + e
+            for y in 0..h { for x in 0..w { for c in 0..3 {
+                let sum: u64 = 0
+                for j in 0..4u64 { for i in 0..4u64 { sum += px[((y * 4 + j) * town.FILM_W + x * 4 + i) * 3 + c].to_u64() } }
+                all[(((q / cols) * h + y) * w * cols + (q % cols) * w + x) * 4 + c] = (sum / 16).to_u8()
+            } } }
+        }
+    }
+    keep(image.Image { w: (w * cols).to_u32(), h: (h * rows).to_u32(), pixels: all }, to)?
+}
+
+fn share(out: str) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let t = town.open_leaves("page")?
+    let px = t.look(t.aim("town", -5.5, 9.4, 40.5, 1200, 630), 170)?
+    let all = Vec.filled<u8>(1200 * 630 * 4, 255)
+    for i in 0..1200u64 * 630 { for c in 0..3 { all[i * 4 + c] = px[i * 3 + c] } }
+    std.sys.Fs.write(out, image.jpeg_encode(image.Image { w: 1200, h: 630, pixels: all }, 88)?)?
+}
+
+fn loading(folder: str) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let .Some(room) = town.make("icon") else { return }
+    let d = town.draw(room, 90.0, .None)
+    let (thin, w) = town.sketch_sheet(d, 0.8, 0)
+    let (full, _) = town.lone_sheet(d, 0.8, 0)
+    std.sys.Fs.write("$folder/house-sketch.jpg", image.jpeg_encode(town.picture(thin, w), 76)?)?
+    std.sys.Fs.write("$folder/house.jpg", image.jpeg_encode(town.picture(full, w), 80)?)?
+}
+
+fn icon(out: str) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let .Some(room) = town.make("icon") else { return }
+    room.left = 2.12
+    room.right = 2.12
+    room.bottom = 2.02
+    room.top = 2.22
+    let (px, w) = town.lone_sheet(town.draw(room, 48.0, .None), 192.0 / 4.24 / 48.0, 192)
+    let done = town.picture(px, w)
+    let round: f32 = 38.0
+    for i in 0..w * w {
+        let x = town.max(town.abs((i % w).to_f32() + 0.5 - 96.0) - 96.0 + round, 0.0)
+        let y = town.max(town.abs((i / w).to_f32() + 0.5 - 96.0) - 96.0 + round, 0.0)
+        done.pixels[i * 4 + 3] = (town.sat(round - std.f32.sqrt(x * x + y * y) + 0.5) * 255.0 + 0.5).to_u8()
+    }
+    std.sys.Fs.write(out, image.png_encode(done)?)?
+}
+
+fn picture(name: str, out: str, args: [str]) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, image.Error } {
+    let .Some(room) = town.make(name) else { say("no room called $name\n")?; return }
+    let ppm = given(args, 2, 180.0)
+    let part = args.len() > 5
+    if part {
+        let q = [number(w, 0.0) for w in args[5].split(",")]
+        room.left = -q[0]
+        room.bottom = -q[1]
+        room.right = q[2]
+        room.top = q[3]
+    }
+    town.people_in(name, mut room, given(args, 4, 0.0).to_u64(), ppm)
+    let (px, w) = town.lone_sheet(town.draw(room, ppm, if part { .Behind } else { .High }), given(args, 3, 1.0), 0)
+    keep(town.picture(px, w), out)?
+}
+
+pub fn main() fails { std.sys.IoError, image.Error, town.Unfit } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        if args.len() < 2 { say("bake page FOLDER [ROOM ..], cast FOLDER ROOM .., ink FOLDER INK.wasm, loading FOLDER, icon OUT, styles FOLDER, chart FOLDER KIND ROOM .., view OUT WIDE HIGH COLUMNS PLACE:x:y:wide:beat .., share OUT, film OUT [FROM TO], or ROOM OUT\n")?; return }
+        let out = args[1]
+        let rest = args[2..args.len()]
+        match args[0] {
+            "page" => pages(out, rest)?
+            "cast" => casts(out, rest)?
+            "ink" => write_text("$out/ink.js", "town.ink('${std.enc.base64_str(std.sys.Fs.read(args[2])?, .Standard)}')\n")?
+            "loading" => loading(out)?
+            "icon" => icon(out)?
+            "styles" => {
+                town.check_styles()?
+                write_text("$out/styles.js", town.styles_js())?
+            }
+            "chart" => if rest.len() > 1 { charts(rest[0].clone(), out, rest[1..rest.len()])? }
+            "view" => views(out, given(args, 2, 1200.0).to_u64(), given(args, 3, 1200.0).to_u64(), given(args, 4, 1.0).to_u64(), args[5..args.len()])?
+            "share" => share(out)?
+            "film" => {
+                let film = town.open_film("page")?
+                let from = given(args, 2, 0.0).to_u64()
+                let to = if rest.len() > 1 { town.umin(given(args, 3, 0.0).to_u64(), film.len()) } else { film.len() }
+                if out != "-" { film_stills(mut film, out)? } else { for i in from..to { std.sys.Stdio.write_out(film.show(i)?)? } }
+            }
+            _ => picture(args[0], out, args)?
+        }
+    }
+}

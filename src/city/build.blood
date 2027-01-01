@@ -1,0 +1,289 @@
+namespace town
+
+@derive(Copy)
+pub struct Win { pub x: f32, pub y: f32, pub w: f32 = 1.2, pub h: f32 = 1.2, pub brow: Brow = .Level, pub cols: u64 = 3, pub rows: u64 = 2, pub view: u64 = 0 }
+
+pub fn win(x: f32, y: f32, w: f32, h: f32) -> Win { Win { x, y, w, h } }
+pub fn arch_win(x: f32, y: f32, w: f32, h: f32) -> Win { Win { x, y, w, h, brow: .Round, cols: 2, rows: 2 } }
+
+@derive(Copy)
+pub struct Shell {
+    pub wall: u32 = WALL
+    pub wall_dye: u32 = OATMEAL
+    pub floor: u32 = HERRINGBONE
+    pub floor_dye: u32 = 0
+    pub ceil: u32 = BOARDS
+    pub ceil_dye: u32 = ASHWOOD
+    pub frame: u32 = FOREST
+    pub joists: u64 = 0
+    pub deep: f32 = 3.2
+    pub fill: f32 = 1.0
+}
+
+pub fn Kit.city_view(mut k: Kit, x: f32, y: f32, w: f32, h: f32, z: f32, view: u64, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    let m: f32 = 0.45
+    let l = x - w * 0.5 - m
+    let r = x + w * 0.5 + m
+    let b = y - m
+    let t = y + h + m
+    k.use(FARAWAY, 0)
+    k.flat([v3(l, b, z), v3(r, b, z), v3(r, t, z), v3(l, t, z)])
+    k.dye = MORNING
+    k.ridge(l, r, b, z + 0.01, 12, { u => y + h * 0.62 + 0.05 * sin(u * 6.0) })
+    k.dye = CLOUD
+    for i in 0..umax((w * 1.2).to_u64(), 1) {
+        let cx = d.span(l + 0.3, r - 0.3)
+        let cy = y + h * d.span(0.70, 0.92)
+        let s = d.span(0.10, 0.18) * min(w, 1.8)
+        for q in 0..4 { k.spot2(cx + (f(q) - 1.5) * s * 0.9, cy + if q == 1 { s * 0.4 } else { 0.0 }, z + 0.03, s * 0.8, s * if q == 1 { 0.7 } else { 0.45 }) }
+    }
+    let g = y + h * 0.30
+    let p = f((seed % 11).to_u64())
+    k.dye = HAZE
+    k.ridge(l, r, b, z + 0.06, 16, { u => g + h * (0.18 + 0.08 * sin(u * 4.4 + p)) })
+    if view == 2 {
+        k.dye = DUCK
+        k.flat([v3(l, b, z + 0.10), v3(r, b, z + 0.10), v3(r, g + h * 0.06, z + 0.10), v3(l, g + h * 0.06, z + 0.10)])
+        for i in 0..6 { let sx = d.span(l, r); let sy = g - d.span(0.0, h * 0.3); k.faint_mark([v3(sx, sy, z + 0.12), v3(sx + 0.2, sy, z + 0.12)], 1.6, 1, 0.8) }
+    } else {
+        if view == 0 {
+            let rx = l + 0.1
+            while rx < r - 0.1 {
+                let hw = d.span(0.10, 0.22)
+                let top = g + h * d.span(0.12, 0.42)
+                k.dye = if d.roll() < 0.5 { FAR_WALL } else { HAZE }
+                k.flat([v3(rx, b, z + 0.10), v3(rx + hw * 2.0, b, z + 0.10), v3(rx + hw * 2.0, top, z + 0.10), v3(rx, top, z + 0.10)])
+                k.dye = GROVE
+                k.flat([v3(rx - 0.02, top, z + 0.11), v3(rx + hw * 2.0 + 0.02, top, z + 0.11), v3(rx + hw * 2.0, top + 0.05, z + 0.11), v3(rx, top + 0.05, z + 0.11)])
+                k.dye = DUCK
+                let wy = top - 0.12
+                while wy > g - 0.1 { k.flat([v3(rx + 0.03, wy, z + 0.11), v3(rx + hw * 2.0 - 0.03, wy, z + 0.11), v3(rx + hw * 2.0 - 0.03, wy + 0.04, z + 0.11), v3(rx + 0.03, wy + 0.04, z + 0.11)]); wy -= 0.12 }
+                rx += hw * 2.0 + d.span(0.05, 0.3)
+            }
+        }
+        let tx = x + w * d.span(-0.3, 0.3)
+        let hub = v3(tx, g + h * 0.48, z + 0.13)
+        k.dye = CLOUD
+        k.flat([v3(tx - 0.015, g, hub.z), v3(tx + 0.015, g, hub.z), v3(tx + 0.008, hub.y, hub.z), v3(tx - 0.008, hub.y, hub.z)])
+        for i in 0..3 { let a = f(i) / 3.0 * TAU + p; let e = v3(cos(a), sin(a), 0.0); let n = v3(-e.y, e.x, 0.0); k.flat([hub.go(n, 0.015), hub.go(e, min(h * 0.2, 0.3)), hub.go(n, -0.015)]) }
+        k.dye = MEADOW
+        k.ridge(l, r, b, z + 0.16, 16, { u => g + h * (0.02 + 0.05 * sin(u * 3.1 + p * 1.7)) })
+        let n = umax((w * 4.0).to_u64(), 3)
+        for i in 0..n {
+            let cx = mix(l, r, (f(i) + d.roll()) / f(n))
+            let s = d.span(0.09, 0.17)
+            k.dye = if i % 3 == 1 { MEADOW } else { GROVE }
+            k.spot2(cx, g + s * 0.3, z + 0.20 + 0.04 * f(i % 3), s, s * 0.9)
+        }
+        k.dye = GROVE
+        k.ridge(l, r, b, z + 0.34, 14, { u => g - h * (0.10 + 0.03 * sin(u * 7.0 + p)) })
+    }
+    k.use(look, dye)
+}
+
+pub fn Kit.casement(mut k: Kit, q: Win, z: f32, paint: u32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    if paint == 0 { k.use(OAK, 0) } else { k.use(STEEL, paint) }
+    let path = hole(q.x, q.y, q.w, q.h, q.brow)
+    k.sweep([v3(e.x, e.y, z) for e in path], [v2(-0.05, 0.0), v2(-0.05, 0.025), v2(0.015, 0.025), v2(0.015, -0.16)], v3(0.0, 0.0, 1.0), true)
+    for i in 1..umax(q.cols, 1) {
+        let dx = q.w * (f(i) / f(q.cols) - 0.5)
+        let hi = brow_at(q.w, q.h, q.brow, dx)
+        let lo = if q.brow == Brow.Circle { q.h - hi } else { 0.0 }
+        k.box(q.x + dx - 0.012, q.y + lo, z - 0.10, q.x + dx + 0.012, q.y + hi, z - 0.07)
+    }
+    for i in 1..umax(q.rows, 1) {
+        let dy = q.h * f(i) / f(q.rows)
+        let a = half_at(q.w, q.h, q.brow, dy)
+        k.box(q.x - a, q.y + dy - 0.012, z - 0.10, q.x + a, q.y + dy + 0.012, z - 0.072)
+    }
+    if q.brow != Brow.Circle && q.y > -100.0 { k.use(OAK, ASHWOOD); k.box(q.x - q.w * 0.5 - 0.08, q.y - 0.04, z - 0.16, q.x + q.w * 0.5 + 0.08, q.y, z + 0.10) }
+    k.city_view(q.x, q.y, q.w, q.h, z - 0.62, q.view, seed)
+    k.use(look, dye)
+}
+
+pub fn Kit.interior(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, s: Shell, wins: [Win]) {
+    let look = k.look
+    let dye = k.dye
+    k.use(s.wall, s.wall_dye)
+    k.shell(x0, x1, y0, y1, s.deep, false)
+    let holes: Vec<Vec<V2>> = [hole(q.x, q.y, q.w, q.h, q.brow) for q in wins]
+    k.wall(x0 - 0.06, y0 - 0.05, x1 + 0.06, y1 + 0.05, -s.deep, 0.16, holes)
+    for q in wins { let seed = k.dice.seed(); k.casement(q, -s.deep, s.frame, seed) }
+    k.use(s.floor, s.floor_dye)
+    k.box(x0 - 0.06, y0 - 0.10, -s.deep - 0.1, x1 + 0.06, y0, -0.002)
+    k.ceiling(x0, x1, y1, s.deep, s.ceil, s.ceil_dye)
+    if s.joists > 0 { k.joists(x0, x1, y1, s.deep, s.joists, 0.10, 0.16, CEDAR) }
+    if s.fill > 0.0 {
+        let n = umax(((x1 - x0) / 3.5 + 0.5).to_u64(), 1)
+        for i in 0..n { k.lamp(v3(mix(x0, x1, (f(i) + 0.5) / f(n)), mix(y0, y1, 0.62), 0.6), s.fill * 2.2, 0.5, s.deep + 3.5, v3(1.0, 0.90, 0.76)) }
+    }
+    k.use(OAK, CEDAR)
+    k.box(x0, y0, -s.deep, x1, y0 + 0.09, -s.deep + 0.02)
+    k.box(x0, y0, -s.deep, x0 + 0.02, y0 + 0.09, -0.004)
+    k.box(x1 - 0.02, y0, -s.deep, x1, y0 + 0.09, -0.004)
+    k.use(look, dye)
+}
+
+pub fn Kit.slab(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, look_: u32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(look_, dye_)
+    k.box(x0, y0, -0.10, x1, y1, 0.08)
+    k.use(CUTAWAY, 0)
+    let m = min((y1 - y0) * 0.28, 0.07)
+    k.box(x0, y0 + m, 0.08, x1, y1 - m, 0.085)
+    k.use(look, dye)
+}
+
+pub fn Kit.pier(mut k: Kit, x: f32, y0: f32, y1: f32, w: f32, look_: u32, dye_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(look_, dye_)
+    k.box(x - w * 0.5, y0, -0.10, x + w * 0.5, y1, 0.08)
+    k.use(CUTAWAY, 0)
+    let m = min(w * 0.28, 0.07)
+    k.box(x - w * 0.5 + m, y0, 0.08, x + w * 0.5 - m, y1, 0.086)
+    k.use(look, dye)
+}
+
+pub fn Kit.cut_frame(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, t: f32, look_: u32, dye_: u32) {
+    k.pier(x0 - t * 0.5, y0 - t, y1 + t, t, look_, dye_)
+    k.pier(x1 + t * 0.5, y0 - t, y1 + t, t, look_, dye_)
+    k.slab(x0 - t, x1 + t, y1, y1 + t, look_, dye_)
+    k.slab(x0 - t, x1 + t, y0 - t, y0, look_, dye_)
+}
+
+pub fn Kit.strut(mut k: Kit, a: V3, b: V3, w: f32, d: f32) {
+    let way = b.sub(a)
+    let l = way.len()
+    if l < 0.0001 { return }
+    let e = way.mul(1.0 / l)
+    let ref_ = if abs(e.z) < 0.95 { v3(0.0, 0.0, 1.0) } else { v3(0.0, 1.0, 0.0) }
+    let side = ref_.cross(e).norm()
+    let out = e.cross(side)
+    let back = k.put(Xf { x: e, y: side, z: out, o: a })
+    let loose = k.loose
+    k.loose = true
+    k.box(0.0, -w * 0.5, -d * 0.5, l, w * 0.5, d * 0.5)
+    k.loose = loose
+    k.at = back
+}
+
+pub fn Kit.rib_beam(mut k: Kit, path: [V2], w: f32, z0: f32, z1: f32) {
+    let line = curve([v3(q.x, q.y, 0.0) for q in path], 6)
+    let out: Vec<V2> = []
+    let back: Vec<V2> = []
+    for i in 0..line.len() {
+        let q = line[umin(i + 1, line.len() - 1)].sub(line[if i > 0 { i - 1 } else { 0 }])
+        let n = v3(-q.y, q.x, 0.0).norm().mul(w * 0.5)
+        out.push(v2(line[i].x - n.x, line[i].y - n.y))
+        back.push(v2(line[i].x + n.x, line[i].y + n.y))
+    }
+    for i in 0..back.len() { out.push(back[back.len() - 1 - i]) }
+    k.prism(out, z0, z1)
+}
+
+pub fn Kit.face4(mut k: Kit, a: V3, b: V3, c: V3, d: V3) {
+    let _ = k.fresh()
+    let n = b.sub(a).cross(d.sub(a)).norm()
+    let w = b.sub(a).len()
+    let h = d.sub(a).len()
+    k.tri(a, b, c, n, n, n, v2(0.0, 0.0), v2(w, 0.0), v2(w, h))
+    k.tri(a, c, d, n, n, n, v2(0.0, 0.0), v2(w, h), v2(0.0, h))
+}
+
+pub fn Kit.solar_panel(mut k: Kit, a: V3, u: V3, v: V3) {
+    let look = k.look
+    let dye = k.dye
+    let n = u.cross(v).norm()
+    let b = a.add(u)
+    let c = b.add(v)
+    let d = a.add(v)
+    k.use(SOLAR, 0)
+    k.face4(a, b, c, d)
+    k.use(STEEL, SILVER)
+    let t = n.mul(-0.04)
+    k.flat([d.add(t), c.add(t), b.add(t), a.add(t)])
+    let rim = [a, b, c, d]
+    for i in 0..4 { let p = rim[i]; let q = rim[(i + 1) % 4]; k.flat([p, p.add(t), q.add(t), q]); k.strut(p.go(n, 0.005), q.go(n, 0.005), 0.03, 0.04) }
+    k.use(look, dye)
+}
+
+pub fn Kit.railing(mut k: Kit, a: V3, b: V3, tall: f32, kind: u64, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    let l = b.sub(a).len()
+    let up = v3(0.0, tall, 0.0)
+    let posts = umax((l / 1.2 + 0.5).to_u64(), 1)
+    if kind == 2 { k.use(OAK, paint) } else { k.use(STEEL, paint) }
+    let r: f32 = if kind == 2 { 0.035 } else { 0.02 }
+    for i in 0..posts + 1 { let p = a.lerp(b, f(i) / f(posts)); k.rod(p, p.add(up), r, 7) }
+    if kind == 0 {
+        let n = umax((l / 0.13).to_u64(), 1)
+        for i in 1..n { let p = a.lerp(b, f(i) / f(n)); k.rod(p.add(v3(0.0, 0.08, 0.0)), p.add(up), 0.008, 5) }
+        k.rod(a.add(v3(0.0, 0.08, 0.0)), b.add(v3(0.0, 0.08, 0.0)), 0.012, 5)
+    } else if kind == 1 {
+        for i in 1..6 { let h = v3(0.0, tall * f(i) / 6.0, 0.0); k.mark([a.add(h), b.add(h)], 1.3, 8) }
+    } else {
+        for i in 0..posts { let p = a.lerp(b, f(i) / f(posts)); let q = a.lerp(b, f(i + 1) / f(posts)); let lo = v3(0.0, 0.1, 0.0); k.strut(p.add(lo), q.add(up), 0.035, 0.025); k.strut(q.add(lo), p.add(up), 0.035, 0.025); k.strut(p.add(lo), q.add(lo), 0.04, 0.03) }
+    }
+    k.use(OAK, if kind == 2 { paint } else { CEDAR })
+    k.strut(a.add(up), b.add(up), 0.045, 0.07)
+    k.use(look, dye)
+}
+
+pub fn Kit.profile_roof(mut k: Kit, line: [V2], zf: f32, zb: f32, thick: f32, look_: u32, dye_: u32, trim: u32) {
+    let look = k.look
+    let dye = k.dye
+    for i in 0..line.len() - 1 {
+        let a = line[i]
+        let b = line[i + 1]
+        let e = b.sub(a).norm()
+        let n = v2(-e.y, e.x).mul(thick)
+        k.use(look_, dye_)
+        k.face4(v3(a.x + n.x, a.y + n.y, zf), v3(a.x + n.x, a.y + n.y, zb), v3(b.x + n.x, b.y + n.y, zb), v3(b.x + n.x, b.y + n.y, zf))
+        k.use(BOARDS, ASHWOOD)
+        k.face4(v3(a.x, a.y, zf), v3(a.x, a.y, zb), v3(b.x, b.y, zb), v3(b.x, b.y, zf))
+        k.use(PAINTED, trim)
+        k.timber(a.add(n.mul(0.5)), b.add(n.mul(0.5)), thick * 1.15, zf - 0.08, 0.12)
+    }
+    k.use(look, dye)
+}
+
+pub fn Kit.pipe(mut k: Kit, path: [V3], r: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(STEEL, paint)
+    k.tube(path, [r], 10)
+    for i in 0..path.len() {
+        k.ball(path[i], v3(r * 1.05, r * 1.05, r * 1.05), 10)
+        if i + 1 < path.len() {
+            let e = path[i + 1].sub(path[i])
+            let l = e.len()
+            let n = umax((l / 1.4).to_u64(), 1)
+            for q in 0..n { let m = path[i].add(e.mul((f(q) + 0.5) / f(n))); let o = e.mul(0.025 / max(l, 0.01)); k.rod(m.sub(o), m.add(o), r * 1.3, 10) }
+        }
+    }
+    k.use(look, dye)
+}
+
+pub fn Kit.cable(mut k: Kit, a: V3, b: V3, sag: f32) { k.mark([slung(a, b, sag, f(i) / 14.0) for i in 0..15], 1.8, 0) }
+
+pub fn Kit.door(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, paint: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(OAK, CEDAR)
+    k.box(x - w * 0.5 - 0.07, y, z, x + w * 0.5 + 0.07, y + h + 0.07, z + 0.03)
+    k.use(SLATS, paint)
+    k.box(x - w * 0.5, y, z + 0.03, x + w * 0.5, y + h, z + 0.05)
+    k.use(WINDOWGLASS, 0)
+    k.box(x - w * 0.28, y + h * 0.55, z + 0.05, x + w * 0.28, y + h * 0.88, z + 0.055)
+    k.use(GOLD, 0)
+    k.rod(v3(x + w * 0.36, y + h * 0.40, z + 0.08), v3(x + w * 0.36, y + h * 0.56, z + 0.08), 0.014, 6)
+    k.use(look, dye)
+}

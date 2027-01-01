@@ -1,0 +1,124 @@
+namespace town
+
+pub const STRIDE: f32 = 0.64
+fn wave_(t: f32) -> f32 { sin(t * TAU) }
+
+fn step_foot(p: f32, reach_: f32, lift: f32) -> (V3, f32) {
+    let rest: f32 = 0.58
+    if p < rest {
+        let q = p / rest
+        let heel = step(0.62, 1.0, q)
+        let tip = mix(0.30, 0.0, step(0.0, 0.20, q)) - 0.60 * heel
+        return (v3(0.0, ANKLE + 0.044 * heel + 0.008 * step(0.20, 0.0, q), mix(reach_, -reach_, q)), tip)
+    }
+    let q = (p - rest) / (1.0 - rest)
+    let e = step(0.0, 1.0, q)
+    (v3(0.0, mix(ANKLE + 0.044, ANKLE + 0.008, q) + lift * sin(PI * q), mix(-reach_, reach_, mix(q, e, 0.55))), mix(-0.60, 0.30, step(0.15, 0.95, q)))
+}
+
+pub fn stroll(u: f32, gait: f32) -> Pose {
+    let r = 0.58 * STRIDE * 0.5 * gait
+    let a = step_foot(u - std.f32.floor(u), r, 0.036)
+    let v = u + 0.5
+    let c = step_foot(v - std.f32.floor(v), r, 0.036)
+    let s = sin((u - 0.04) * TAU)
+    let co = cos((u - 0.04) * TAU)
+    let bob = cos((u - 0.29) * TAU * 2.0)
+    Pose {
+        hips: v3(0.014 * s, -0.022 * gait * gait + 0.012 * bob, 0.0),
+        hip_turn: v3(-0.15 * co * gait, 0.02, 0.040 * s),
+        chest: v3(0.26 * co * gait, 0.03 + 0.012 * bob, -0.055 * s),
+        head: v3(-0.10 * co * gait, -0.02, 0.020 * s),
+        foot_l: a.0.add(v3(0.050, 0.0, 0.0)), foot_r: c.0.add(v3(-0.050, 0.0, 0.0)), tip: v2(a.1, c.1), out_: v2(0.12, 0.12), knees: v3(0.0, 0.0, 1.0),
+        left: hang(-0.52 * co * gait + 0.02, 0.20, 0.30 + 0.20 * max(-co, 0.0)),
+        right: hang(0.52 * co * gait + 0.02, 0.20, 0.30 + 0.20 * max(co, 0.0)),
+        wind: v3(0.0, 0.0, -0.030 * gait - 0.012 * bob),
+        beat: u * TAU,
+    }
+}
+
+pub fn dash(u: f32) -> Pose {
+    let feet: [V3; 2] = [V3 {}; 2]
+    let tips: [f32; 2] = [0.0; 2]
+    for i in 0..2 {
+        let p = u + 0.5 * f(i)
+        p = p - std.f32.floor(p)
+        let rest: f32 = 0.34
+        if p < rest {
+            let q = p / rest
+            feet[i] = v3(0.0, ANKLE + 0.045 * step(0.5, 1.0, q), mix(0.17, -0.20, q))
+            tips[i] = mix(0.10, -0.75, step(0.4, 1.0, q))
+        } else {
+            let q = (p - rest) / (1.0 - rest)
+            feet[i] = v3(0.0, ANKLE + 0.045 + 0.16 * sin(PI * power(q, 0.85)) - 0.04 * q, mix(-0.20, 0.17, step(0.0, 0.95, q)))
+            tips[i] = mix(-0.95, 0.10, step(0.3, 1.0, q))
+        }
+    }
+    let co = cos((u - 0.02) * TAU)
+    let hop = sin((u - 0.06) * TAU * 2.0)
+    Pose {
+        hips: v3(0.0, -0.036 - 0.026 * hop, 0.0), hip_turn: v3(-0.20 * co, 0.12, 0.0), chest: v3(0.40 * co, 0.14, 0.0), head: v3(-0.18 * co, -0.18, 0.0),
+        foot_l: feet[0].add(v3(0.042, 0.0, 0.0)), foot_r: feet[1].add(v3(-0.042, 0.0, 0.0)), tip: v2(tips[0], tips[1]), out_: v2(0.05, 0.05), knees: v3(0.0, 0.0, 1.0),
+        left: hang(-0.85 * co - 0.05, 0.26, 1.35), right: hang(0.85 * co - 0.05, 0.26, 1.35),
+        wind: v3(0.0, 0.02, -0.085 + 0.016 * hop), beat: u * TAU, face: .Laugh,
+    }
+}
+
+pub fn stand(t: f32, side: f32) -> Pose {
+    let s = wave_(t)
+    let b = sin(t * TAU + 0.8)
+    Pose {
+        hips: v3(0.018 * side + 0.003 * s, -0.004 + 0.002 * b, 0.0), hip_turn: v3(0.05 * side, 0.0, 0.05 * side), chest: v3(-0.06 * side, 0.014 * b, -0.07 * side),
+        head: v3(0.14 * s, 0.02 * b, 0.05 * side),
+        foot_l: v3(if side > 0.0 { 0.056 } else { 0.088 }, ANKLE, if side > 0.0 { -0.012 } else { 0.046 }),
+        foot_r: v3(if side > 0.0 { -0.088 } else { -0.056 }, ANKLE, if side > 0.0 { 0.046 } else { -0.012 }),
+        out_: v2(0.30, 0.30),
+        left: hang(0.06 + 0.02 * b, 0.20, 0.28), right: hang(0.00 - 0.02 * b, 0.21, 0.34), beat: t * TAU,
+    }
+}
+pub fn Pose.arms(p: Pose, left: Arm2, right: Arm2) -> Pose { Pose { left, right, ..p } }
+
+pub fn folded(t: f32, side: f32) -> Pose {
+    let b = 0.003 * sin(t * TAU)
+    stand(t, side).arms(
+        reach(v3(0.036, 0.655 + b, 0.135), v3(0.9, -0.5, -0.2), v3(-0.8, -0.30, 0.35), v3(0.0, 0.3, -1.0), 0),
+        reach(v3(-0.038, 0.642 + b, 0.148), v3(0.9, -0.5, -0.2), v3(0.8, -0.30, 0.35), v3(0.0, 0.3, -1.0), 0))
+}
+
+pub fn chatting(t: f32, side: f32) -> Pose {
+    let s = wave_(t)
+    let c = sin(t * TAU * 2.0 + 0.6)
+    let p = stand(t, side)
+    let hip_ = reach(v3(0.128, 0.590, 0.036), v3(1.0, 0.0, -0.30), v3(-0.5, -0.4, 0.5), v3(0.0, 0.2, 1.0), 2)
+    let talk = reach(v3(-0.200 - 0.030 * s, 0.790 + 0.045 * c, 0.185 + 0.020 * s), v3(0.7, -0.8, -0.1), v3(-0.25, 0.60 + 0.35 * c, 0.65), v3(0.45, 0.65, 0.0), 0)
+    Pose { chest: v3(-0.06 * side + 0.08 * s, 0.03 + 0.02 * c, -0.05 * side), head: v3(0.10 * s, 0.03 * c, 0.07 * s), face: .Talk, ..p.arms(hip_, talk) }
+}
+
+pub fn waving(t: f32, side: f32) -> Pose {
+    let s = sin(t * TAU * 2.0)
+    let p = stand(t, side)
+    Pose { head: v3(-0.10, -0.08, 0.08), chest: v3(-0.10, -0.03, 0.07), right: reach(v3(-0.335 - 0.035 * s, 1.060, 0.060), v3(0.9, -0.7, 0.1), v3(-0.10 - 0.34 * s, 1.0, 0.05), v3(0.0, 0.0, 1.0), 2), face: .Laugh, ..p }
+}
+
+pub fn clapping(t: f32, p: Pose) -> Pose {
+    let g = abs(sin(t * TAU))
+    let o = p.hips.y
+    Pose { face: .Glad, ..p.arms(
+        reach(v3(0.026 + 0.070 * g, 0.800 + o, 0.205), v3(0.8, -0.8, -0.2), v3(-0.25, 0.75, 0.55), v3(-1.0, 0.0, 0.1), 2),
+        reach(v3(-0.026 - 0.070 * g, 0.800 + o, 0.205), v3(0.8, -0.8, -0.2), v3(0.25, 0.75, 0.55), v3(1.0, 0.0, 0.1), 2)) }
+}
+
+pub fn seated(t: f32, high: f32) -> Pose {
+    let b = sin(t * TAU)
+    let y = high + 0.064 - HIPS
+    let foot = max(ANKLE, high + 0.050 - SHIN)
+    let swing = if foot > ANKLE + 0.02 { 0.030 * sin(t * TAU * 2.0) } else { 0.0 }
+    Pose {
+        hips: v3(0.0, y, 0.0), hip_turn: v3(0.0, -0.06, 0.0), chest: v3(0.03 * b, 0.05 + 0.012 * b, 0.0), head: v3(0.12 * b, 0.04, 0.03 * b),
+        foot_l: v3(0.068, foot, 0.228 + swing), foot_r: v3(-0.070, foot, 0.212 - swing), out_: v2(0.18, 0.18),
+        knees: v3(0.12, 0.9, 0.6),
+        left: reach(v3(0.056, high + 0.150, 0.155), v3(0.9, -0.3, -0.5), v3(-0.6, -0.1, 0.6), v3(0.0, -1.0, 0.1), 0),
+        right: reach(v3(-0.050, high + 0.156, 0.162), v3(0.9, -0.3, -0.5), v3(0.6, -0.1, 0.6), v3(0.0, -1.0, 0.1), 0),
+        beat: t * TAU,
+    }
+}

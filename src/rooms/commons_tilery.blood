@@ -1,0 +1,252 @@
+namespace town
+
+const CM_RD: f32 = 3.6
+const CM_CUTTER: V3 = V3 { x: -5.35, y: 0.60, z: -1.05 }
+const CM_CUTTER_T: f32 = 1.05
+const CM_LAYER: V3 = V3 { x: -3.95, y: 0.60, z: -2.05 }
+const CM_LAYER_T: f32 = 0.10
+const CM_GLAZER: V3 = V3 { x: -5.05, y: 0.60, z: -3.15 }
+const CM_GLAZER_T: f32 = 0.55
+
+const CM_GLAZES: [u32; 8] = [CM_COBALT, CM_TURQ, CM_SAFFRON, CM_IVORY, CM_DEEPTEAL, CM_APRICOT, CM_LAPIS, MALACHITE]
+
+fn Kit.cm_kiln(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, top: f32) {
+    k.use(m.stone, 0)
+    k.block(x, y, z, 0.95, 0.12, 0.85)
+    k.use(m.brick, 0)
+    k.turned(x, y + 0.12, z, [v2(0.42, 0.0), v2(0.42, 1.05), v2(0.36, 1.35), v2(0.22, 1.6), v2(0.13, 1.72), v2(0.12, top - y - 0.12)], 28)
+    k.use(m.matt, CHARCOAL)
+    for h in [0.25f32, 0.70, 1.12] { k.turned(x, y + h, z, [v2(0.432, 0.0), v2(0.432, 0.05)], 28) }
+    k.turned(x, y + 1.9, z, [v2(0.14, 0.0), v2(0.14, 0.06)], 20)
+    let b = k.put(stand_at(x, y, z, -0.55))
+    k.use(m.matt, CM_STONEWARM)
+    k.prism(opening(0.0, 0.36, 0.22, 0.34, 1.0, 8), 0.30, 0.45)
+    k.use(m.matt, BASALT)
+    k.prism(opening(0.0, 0.40, 0.17, 0.30, 1.0, 8), 0.40, 0.47)
+    k.use(m.matt, SLATEBLUE)
+    for h in [0.48f32, 0.66] { k.box(-0.19, h, 0.47, 0.19, h + 0.035, 0.49) }
+    k.box(0.10, 0.52, 0.47, 0.13, 0.64, 0.51)
+    k.use(m.matt, CM_STONEWARM)
+    k.box(-0.26, 0.32, 0.30, 0.26, 0.37, 0.52)
+    k.at = b
+}
+
+fn Kit.cm_tile_stack(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, s: f32, n: u64, c: u32) {
+    for i in 0..n {
+        let b = k.put(stand_at(x + k.dice.sway(0.008), y + 0.028 * f(i), z, k.dice.sway(0.12)))
+        k.use(m.matt, CM_CLAYPOT2)
+        k.block(0.0, 0.0, 0.0, s, 0.018, s)
+        k.use(m.glaze, c)
+        k.block(0.0, 0.018, 0.0, s, 0.008, s)
+        k.at = b
+    }
+}
+
+fn Kit.cm_sample_tile(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, s: f32, i: u64) {
+    let a = CM_GLAZES[i % 8]
+    let b = CM_GLAZES[(i * 3 + 1) % 8]
+    let c = if i % 2 == 0 { CM_IVORY } else { CM_SAFFRON }
+    if a == c { c = CM_COBALT }
+    k.use(m.glaze, a)
+    k.box(x - s, y - s, z - 0.02, x + s, y + s, z)
+    let _ = k.fresh()
+    k.dye = c
+    match i % 4 {
+        0 => { k.cm_lozenge(x, y, s * 0.9, s * 0.9, z + 0.003); k.dye = b; k.cm_lozenge(x, y, s * 0.5, s * 0.5, z + 0.006) }
+        1 => { k.cm_disc(x, y, s * 0.75, z + 0.003); k.dye = b; k.cm_disc(x, y, s * 0.42, z + 0.006) }
+        2 => { for q in 0..4 { let o = cm_polar(x, y, s * 0.5, PI * 0.25 + f(q) * PI * 0.5); k.dye = if q % 2 == 0 { c } else { b }; k.cm_rect(o.x - s * 0.3, o.y - s * 0.3, o.x + s * 0.3, o.y + s * 0.3, z + 0.003) } }
+        _ => { k.cm_frame(x - s * 0.8, y - s * 0.8, x + s * 0.8, y + s * 0.8, s * 0.2, z + 0.003); k.dye = b; k.cm_lozenge(x, y, s * 0.45, s * 0.45, z + 0.003) }
+    }
+}
+
+fn cm_mosaic_at(u: f32, v: f32, i: u64, j: u64) -> u32 {
+    let e = max(abs(u), abs(v))
+    if e > 0.82 { return if (i + j) % 2 == 0 { CM_SAFFRON } else { CM_NIGHT } }
+    let dia = abs(u) + abs(v)
+    if dia < 0.25 { return CM_APRICOT }
+    if dia < 0.45 { return CM_IVORY }
+    if dia < 0.68 { return CM_TURQ }
+    if dia < 0.85 { return CM_SAFFRON }
+    if dia > 1.25 { return CM_TURQ }
+    CM_COBALT
+}
+
+fn Kit.cm_mosaic(mut k: Kit, m: CmLooks, half: f32, n: u64, done: f32) {
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(-half - 0.05, -half - 0.05, -0.05, half + 0.05, half + 0.05, 0.0)
+    k.use(m.matt, CM_STONEWARM)
+    k.box(-half, -half, 0.0, half, half, 0.005)
+    let g = half * 2.0 / f(n)
+    let _ = k.fresh()
+    for i in 0..n { for j in 0..n {
+        let u = (f(i) + 0.5) / f(n) * 2.0 - 1.0
+        let v = (f(j) + 0.5) / f(n) * 2.0 - 1.0
+        let progress = (v + 1.0) * 0.5 + 0.12 * u + 0.05 * noise2(u * 4.0, v * 4.0, 17)
+        if progress > done { continue }
+        k.use(m.glaze, cm_mosaic_at(u, v, i, j))
+        let x = -half + g * f(i)
+        let y = -half + g * f(j)
+        k.cm_rect(x + g * 0.04, y + g * 0.04, x + g * 0.96, y + g * 0.96, 0.012)
+    } }
+    if done < 1.0 {
+        for q in 1..4 { let o = -half + half * 0.5 * f(q); k.touch([v3(o, -half, 0.008), v3(o, half, 0.008)], 1.0, 11, 2, 0.6); k.touch([v3(-half, o, 0.008), v3(half, o, 0.008)], 1.0, 11, 2, 0.6) }
+    }
+}
+
+fn Kit.cm_bucket(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.use(m.matt, CONCRETE)
+    k.turned(x, y, z, [v2(r * 0.8, 0.0), v2(r, r * 1.6), v2(r * 1.05, r * 1.7), v2(r * 0.92, r * 1.7)], 18)
+    k.use(m.glaze, c)
+    k.turned(x, y, z, [v2(r * 0.95, r * 1.6), v2(0.0, r * 1.6)], 18)
+    k.turned(x, y, z, [v2(r * 0.97, r * 1.2), v2(r * 1.02, r * 1.55)], 18)
+    k.use(m.matt, CEDAR)
+    k.rod(v3(x, y + r * 1.5, z), v3(x + r * 0.8, y + r * 3.2, z), 0.012, 5)
+}
+
+fn Kit.cm_tile_shelves(mut k: Kit, m: CmLooks, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, rows: u64) {
+    let rh = (y1 - y0) / f(rows)
+    k.use(m.matt, CEDAR)
+    let bays = umax(((x1 - x0) / 1.0 + 0.5).to_u64(), 1)
+    for i in 0..bays + 1 { let x = mix(x0, x1, f(i) / f(bays)); k.box(x - 0.025, y0, z, x + 0.025, y1, z + 0.30) }
+    for j in 0..rows + 1 { let y = y0 + 0.08 + (rh - 0.02) * f(j); k.box(x0, y - 0.035, z, x1, y, z + 0.30) }
+    for j in 0..rows {
+        let y = y0 + 0.08 + (rh - 0.02) * f(j)
+        let x = x0 + 0.06
+        let q: u64 = j * 3
+        while x < x1 - 0.2 {
+            let c = CM_GLAZES[(q + j) % 8]
+            match j % 3 {
+                0 => { k.cm_tile_stack(m, x + 0.1, y, z + 0.16, 0.17, 3 + k.dice.among(6), c); x += 0.23 }
+                1 => {
+                    let b = k.put(shift(x + 0.11, y + 0.11, z + 0.16).then(turn_x(-0.25)))
+                    k.cm_sample_tile(m, 0.0, 0.0, 0.0, 0.11, q)
+                    k.at = b
+                    x += 0.25
+                }
+                _ => { k.cm_seed_jar(m, x + 0.07, y, z + 0.17, 0.065, min(rh - 0.1, k.dice.span(0.18, 0.26)), c, CM_DARKWOOD); x += 0.16 }
+            }
+            q += 1
+        }
+    }
+}
+
+fn Kit.cm_tilery(mut k: Kit, m: CmLooks) {
+    let x0 = CM_RX0
+    let x1 = CM_RX1
+    let y0 = CM_F0
+    let y1 = CM_RC
+    let d = CM_RD
+    let cx = (x0 + x1) * 0.5
+    k.use(m.plaster, CM_LIME)
+    k.shell(x0, x1, y0, y1, d, false)
+    let wx = cx + 0.85
+    let wy = y0 + 0.95
+    let ww: f32 = 1.0
+    let wh: f32 = 1.55
+    k.wall(x0 - 0.06, y0 - 0.05, x1 + 0.06, y1 + 0.05, -d, 0.15, [hole(wx, wy, ww, wh, .Round)])
+    k.casement(Win { x: wx, y: wy, w: ww, h: wh, brow: .Round, cols: 3, rows: 3, view: 1 }, -d, 0, 31)
+    k.use(PAVERS, 0)
+    k.box(x0 - 0.05, y0 - 0.1, -d - 0.1, x1 + 0.05, y0, -0.005)
+    k.ceiling(x0, x1, y1, d, m.ceil, 0)
+    k.use(m.matt, CEDAR)
+    for i in 0..5 { let x = mix(x0, x1, (f(i) + 0.5) / 5.0); k.box(x - 0.05, y1 - 0.14, -d, x + 0.05, y1, -0.02) }
+
+    let px = x0 + 0.98
+    k.use(m.field2, 0)
+    k.box(x0, y0, -d, wx - 0.65, y0 + 0.75, -d + 0.02)
+    k.use(m.matt, CM_STONEWARM)
+    k.prism(cm_portal(px, y0 + 1.70, y0 + 0.80, 0.72, 1.3, 0.0, 12), -d, -d + 0.02)
+    for i in 0..9 { for j in 0..11 {
+        let tx = -0.64 + 0.16 * f(i)
+        let ty = 0.90 + 0.16 * f(j)
+        let room_ = cm_arch_half(0.72, 1.3, ty + 0.08 - 1.70)
+        if abs(tx) + 0.08 > room_ + 0.01 { continue }
+        let laid = f(j) * 0.11 + f(i) * 0.035 + k.dice.roll() * 0.15
+        if laid < 1.25 {
+            let ring = umax(i, 8 - i) - 4 + (if j > 4 { j - 4 } else { 4 - j })
+            k.cm_sample_tile(m, px + tx, y0 + ty, -d + 0.045, 0.078, [0u64, 5, 2, 7, 4, 1, 6, 3, 0, 5][ring % 10])
+        }
+    } }
+    k.use(m.glaze, CM_SAFFRON)
+    k.bar(cm_portal(px, y0 + 1.70, y0 + 0.80, 0.75, 1.3, 0.0, 12), -d + 0.03, 0.07, 0.05, false)
+    k.cm_border(m, v2(x0, y0 + 0.78), v2(wx - 0.65, y0 + 0.78), 0.10, -d + 0.04, CM_DEEPTEAL, CM_SAFFRON, CM_IVORY)
+
+    k.use(m.plank, 0)
+    k.box(wx - 0.62, y0 + 0.62, -d, x1, y0 + 0.68, -d + 0.5)
+    k.use(m.matt, CM_DEEPTEAL)
+    k.box(wx - 0.58, y0, -d, x1, y0 + 0.62, -d + 0.45)
+    for i in 0..3 { k.cm_grain_bowl(m, wx - 0.4 + 0.32 * f(i), y0 + 0.68, -d + 0.28, 0.12, CM_IVORY, [CM_COBALT, CM_TURQ, CM_SAFFRON][i]) }
+    k.cm_jar_row(m, wx - 0.5, wx + 0.5, wy, -d + 0.06, 0.16)
+
+    let b = k.put(shift(x0, 0.0, 0.0).then(turn_y(PI * 0.5)))
+    k.cm_tile_shelves(m, 0.15, d - 0.1, y0, y1 - 0.3, 0.0, 6)
+    k.at = b
+    b = k.put(shift(x1, 0.0, -d).then(turn_y(-PI * 0.5)))
+    k.use(m.dado, 0)
+    k.box(1.2, y0, 0.0, 2.3, y1 - 0.15, 0.02)
+    let e = k.put(shift(0.85, y0 + 1.75, 0.05)); k.cm_mosaic(m, 0.32, 11, 2.0); k.at = e
+    k.use(m.matt, CEDAR)
+    k.box(2.45, y0 + 1.2, 0.0, 3.45, y0 + 2.3, 0.03)
+    for i in 0..6 {
+        let tx = 2.55 + 0.16 * f(i)
+        let ty = y0 + 1.75 + 0.12 * f(i % 2)
+        k.use(m.matt, [CM_MADDER, CM_COBALT, WALNUT][i % 3])
+        k.rod(v3(tx, ty - 0.25, 0.06), v3(tx, ty, 0.06), 0.016, 6)
+        k.use(m.matt, CONCRETE)
+        match i % 3 {
+            0 => k.box(tx - 0.06, ty, 0.04, tx + 0.06, ty + 0.05, 0.09)
+            1 => k.prism([v2(tx - 0.06, ty), v2(tx + 0.06, ty), v2(tx, ty + 0.18)], 0.05, 0.065)
+            _ => k.box(tx - 0.05, ty, 0.05, tx + 0.05, ty + 0.12, 0.07)
+        }
+    }
+    k.cm_tile_shelves(m, 2.45, 3.45, y0, y0 + 1.0, 0.0, 2)
+    k.at = b
+    k.cm_kiln(m, x1 - 0.52, y0, -1.85, y1)
+
+    let t = cm_ahead(CM_LAYER, CM_LAYER_T, 0.0, 0.0, 0.52)
+    b = k.put(stand_at(t.x, y0, t.z, CM_LAYER_T))
+    k.cm_trestle(m, 1.35, 0.72, DESK, WALNUT)
+    e = k.put(shift(0.0, DESK + 0.10, 0.04).then(turn_x(-PI * 0.5 + 0.30)))
+    k.cm_mosaic(m, 0.30, 11, 0.72)
+    k.at = e
+    for i in 0..3 {
+        k.cm_sample(m, -0.52, DESK, -0.22 + 0.22 * f(i), 0.2, 0.2, [CM_COBALT, CM_SAFFRON, CM_TURQ][i])
+        k.cm_sample(m, 0.52, DESK, -0.22 + 0.22 * f(i), 0.2, 0.2, [CM_APRICOT, CM_DEEPTEAL, CM_IVORY][i])
+    }
+    k.at = b
+    k.cm_stool(m, CM_LAYER.x, y0, CM_LAYER.z, SEAT)
+
+    let c = cm_ahead(CM_CUTTER, CM_CUTTER_T, 0.0, 0.0, 0.40)
+    k.use(m.matt, WALNUT)
+    k.turned(c.x, y0, c.z, [v2(0.20, 0.0), v2(0.17, 0.1), v2(0.17, 0.40), v2(0.0, 0.40)], 18)
+    k.use(m.matt, CHARCOAL)
+    k.prism([v2(c.x - 0.08, y0 + 0.40), v2(c.x + 0.08, y0 + 0.40), v2(c.x + 0.05, y0 + 0.45), v2(c.x - 0.05, y0 + 0.45)], c.z - 0.02, c.z + 0.02)
+    k.cm_stool(m, CM_CUTTER.x, y0, CM_CUTTER.z, SEAT)
+    for i in 0..14 {
+        k.use(m.glaze, CM_GLAZES[i % 8])
+        k.block(c.x + k.dice.sway(0.35), y0, c.z + k.dice.span(0.15, 0.45), 0.04, 0.015, 0.04)
+    }
+
+    b = k.put(stand_at(-3.15, y0, -0.75, -0.45))
+    k.use(m.matt, CEDAR)
+    for s in [-0.3f32, 0.3] { k.strut(v3(s, 0.0, 0.05), v3(s * 0.8, 1.25, -0.15), 0.04, 0.04) }
+    k.strut(v3(0.0, 0.0, -0.45), v3(0.0, 1.1, -0.13), 0.04, 0.04)
+    k.box(-0.4, 0.36, -0.02, 0.4, 0.40, 0.08)
+    e = k.put(shift(0.0, 0.78, -0.02).then(turn_x(-0.16)))
+    k.cm_mosaic(m, 0.34, 11, 2.0)
+    k.at = b
+
+    k.cm_bucket(m, -4.55, y0, -0.75, 0.13, CM_COBALT)
+    k.cm_bucket(m, -4.25, y0, -0.62, 0.11, CM_TURQ)
+    let v = cm_ahead(CM_GLAZER, CM_GLAZER_T, 0.0, 0.0, 0.36)
+    k.use(m.matt, CEDAR)
+    k.block(v.x, y0, v.z, 0.34, 0.30, 0.34)
+    k.cm_bucket(m, v.x, y0 + 0.30, v.z, 0.17, CM_COBALT)
+    k.cm_bucket(m, -5.5, y0, -3.3, 0.13, CM_SAFFRON)
+    for i in 0..3 { k.cm_tile_stack(m, -3.95 + 0.22 * f(i), y0, -0.85 + 0.1 * f(i % 2), 0.18, 5 + i * 3, CM_GLAZES[i * 2 + 1]) }
+    k.cm_crate(m, -5.40, y0, -1.95, 0.4, 0.25, 0.3, CM_TURQ, false)
+
+    k.cm_fill_light(v3(cx, y0 + 1.9, 0.7), 2.8, 7.0)
+    k.cm_fill_light(v3(wx, y0 + 2.0, -2.6), 1.8, 3.8)
+    k.cm_fill_light(v3(cx - 0.6, y0 + 2.2, -1.8), 2.0, 3.8)
+}

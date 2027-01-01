@@ -1,0 +1,235 @@
+namespace town
+
+pub const FROND: u32 = 100
+pub const LEAF_STALK: u32 = 101
+pub const LARGE_PETAL: u32 = 105
+pub const TILE_SAGE: u32 = 100
+pub const TILE_GREEN: u32 = 101
+
+pub fn hothouse_looks(mut looks: Vec<Look>) {
+    while looks.len() < FROND.to_u64() { looks.push(Look {}) }
+    looks.push(Look { pale: 0.84, rough: 0.0, wash: v3(0.22, 0.52, 0.18), pitch: 6.8, ink: 6, edge: 6, line: 0.80, most: 0.66, thin: 0.42 })
+    looks.push(Look { pale: 0.95, rough: 0.0, wash: v3(0.68, 0.78, 0.44), pitch: 7.5, ink: 6, edge: 6, line: 0.62, most: 0.60 })
+    looks.push(Look { lay: .Scale, w: 0.21, h: 0.20, pale: 0.80, rough: 0.0, motley: 0.5, wash: v3(0.76, 0.58, 0.40), pitch: 8.5, ink: 7, edge: 7 })
+    looks.push(Look { pale: 1.05, rough: 0.0, wash: v3(1.0, 0.955, 0.83), pitch: 6.6, ink: 9, edge: 9, line: 0.78, most: 0.60 })
+    looks.push(Look { pale: 1.30, rough: 0.0, wash: v3(0.98, 0.945, 0.83), pitch: 10.0, ink: 9, edge: 9, line: 0.70 })
+    looks.push(Look { pale: 1.0, rough: 0.0, wash: v3(0.93, 0.42, 0.48), lined: false, ink: 10, edge: 10, line: 0.85, thin: 0.3 })
+    looks.push(Look { pale: 1.1, rough: 0.0, wash: v3(0.99, 0.975, 0.94), lined: false, ink: 9, edge: 9, line: 0.70 })
+    looks.push(Look { pale: 1.1, rough: 0.0, wash: v3(1.0, 0.96, 0.85), lined: false, ink: 9, edge: 9, line: 0.44 })
+}
+
+pub fn hothouse_paints(mut paints: Vec<V3>) {
+    while paints.len() < TILE_SAGE.to_u64() { paints.push(V3 {}) }
+    paints.push(v3(0.50, 0.70, 0.40))
+    paints.push(v3(0.11, 0.38, 0.27))
+    paints.push(v3(0.88, 0.62, 0.25))
+}
+const LEAF_UP: V3 = V3 { x: 0.0, y: 1.0, z: 0.0 }
+fn square_to_rib(v: V3, d: V3) -> V3 { v.go(d, -v.dot(d)).norm() }
+
+@derive(Copy)
+pub struct PaddleLeaf {
+    pub long: f32
+    pub wide: f32
+    pub sink: f32 = 0.35
+    pub fold: f32 = 0.40
+    pub torn: u64 = 0
+    pub gape: f32 = 0.0
+    pub heart: f32 = 0.0
+    pub dye: u32
+    pub seed: u32
+}
+
+fn PaddleLeaf.half(q: PaddleLeaf, t: f32) -> f32 {
+    let oar = power(sin(PI * (0.03 + 0.965 * power(t, 0.80))), 0.55)
+    let heart = power(sin(PI * (0.16 + 0.835 * power(t, 0.90))), 0.85)
+    q.wide * mix(oar, heart, q.heart)
+}
+
+fn PaddleLeaf.at(q: PaddleLeaf, root: V3, way: V3, face_: V3, t: f32, s: f32, sag: f32) -> V3 {
+    let d = way.go(LEAF_UP, -2.0 * q.sink * t).norm()
+    let z = square_to_rib(face_, d)
+    let a = abs(s)
+    let w = q.half(t)
+    let lift_ = a * sin(q.fold) - 0.34 * a * a + 0.05 * a * a * sin(t * 29.0 + q.seed.to_f32() + s)
+    let slant = mix(0.40, 0.55 * t - 0.45 * (1.0 - t), q.heart)
+    let p = root.go(way, q.long * t).go(LEAF_UP, -q.long * q.sink * t * t).go(d.cross(z), w * s * cos(q.fold))
+    p.go(z, w * lift_).go(d, w * a * slant).go(LEAF_UP, -sag * w * a * a)
+}
+
+pub fn Kit.paddle_leaf(mut k: Kit, root: V3, way: V3, face_: V3, q: PaddleLeaf) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(q.seed)
+    let y = way.norm()
+    for side in 0..2 {
+        let s: f32 = if side == 0 { 1.0 } else { -1.0 }
+        let cuts: Vec<V3> = [v3(0.0, 1.0, 0.0)]
+        for i in 1..q.torn + 1 {
+            let loose: f32 = if q.gape > 0.0 { 0.06 } else { 0.30 }
+            cuts.push(v3((f(i) + d.sway(loose)) / f(q.torn + 1), if q.gape > 0.0 { d.span(0.34, 0.50) } else { d.span(0.08, 0.75) }, q.gape + d.span(0.005, 0.022)))
+        }
+        cuts.push(v3(1.0, 1.0, 0.0))
+        for i in 0..cuts.len() - 1 {
+            let a = cuts[i]
+            let b = cuts[i + 1]
+            let sag = if q.torn > 0 && q.gape == 0.0 { d.span(0.0, 0.5) } else { 0.0 }
+            let nv = umax(((b.x - a.x) * 22.0).to_u64(), 3)
+            k.skin(6, nv, { _, _ => (FROND, q.dye) }, { u, v => v2(u * q.wide, mix(a.x, b.x, v) * q.long) }, { u, v =>
+                let lo = a.x + a.z * power(max(u - a.y, 0.0) / max(1.0 - a.y, 0.01), 0.6)
+                let hi = b.x - b.z * power(max(u - b.y, 0.0) / max(1.0 - b.y, 0.01), 0.6)
+                q.at(root, y, face_, mix(lo, hi, v), s * u, sag)
+            })
+        }
+    }
+    let n: u64 = 12
+    let line: Vec<V3> = [q.at(root, y, face_, f(i) / f(n) * 0.98, 0.0, 0.0).go(square_to_rib(face_, y), q.wide * 0.03) for i in 0..n + 1]
+    k.look = LEAF_STALK
+    k.dye = 0
+    k.tube(line, [mix(q.wide * 0.075, 0.005, f(i) / f(n)) for i in 0..n + 1], 6)
+    k.look = look
+    k.dye = dye
+}
+
+@derive(Copy)
+pub struct FeatherLeaf {
+    pub long: f32
+    pub leaflet: f32
+    pub wide: f32
+    pub count: u64
+    pub sink: f32
+    pub vee: f32 = 0.35
+    pub full: f32 = 0.0
+    pub dye: u32
+    pub shade: u32
+    pub seed: u32
+}
+
+pub fn Kit.feather_leaf(mut k: Kit, root: V3, way: V3, q: FeatherLeaf) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(q.seed)
+    let y = way.norm()
+    let n: u64 = 12
+    let line: Vec<V3> = [root.go(y, q.long * f(i) / f(n)).go(LEAF_UP, -q.long * q.sink * power(f(i) / f(n), 2.0)) for i in 0..n + 1]
+    k.look = LEAF_STALK
+    k.dye = 0
+    k.tube(line, [mix(0.030, 0.006, f(i) / f(n)) for i in 0..n + 1], 5)
+    k.look = FROND
+    for i in 0..q.count {
+        let t = mix(0.10 + 0.08 * q.full, 0.985, (f(i) + 0.5) / f(q.count))
+        let p = root.go(y, q.long * t).go(LEAF_UP, -q.long * q.sink * t * t)
+        let go_ = y.go(LEAF_UP, -2.0 * q.sink * t).norm()
+        let side = square_to_rib(v3(-y.z, 0.0, y.x), go_)
+        let top = side.cross(go_)
+        if top.y < 0.0 { top = top.mul(-1.0) }
+        let size = q.leaflet * mix(power(sin(PI * (0.10 + 0.88 * t)), 0.7), power(sin(PI * (0.34 + 0.62 * t)), 0.6), q.full)
+        for m in 0..2 {
+            let s: f32 = if m == 0 { 1.0 } else { -1.0 }
+            let ahead = mix(0.45, 1.25, t) + d.sway(0.06)
+            let w = side.mul(s).go(go_, ahead).go(top, q.vee + d.sway(0.06)).go(LEAF_UP, -0.12).norm()
+            k.dye = if side.mul(s).dot(v3(-0.62, 0.0, 0.78)) > 0.0 { q.dye } else { q.shade }
+            k.leaf(p, w, square_to_rib(top.go(side, -s * 0.45), w), size * d.span(0.92, 1.06), q.wide)
+        }
+    }
+    k.look = look
+    k.dye = dye
+}
+
+fn Kit.leaf_scars(mut k: Kit, line: [V3], rad: [f32], every: u64, wide: f32, ink: u32) {
+    for i in 1..line.len() - 1 {
+        if i % every != 0 { continue }
+        let d = line[i + 1].sub(line[i - 1]).norm()
+        let x = square_to_rib(RIGHT, d)
+        let z = x.cross(d)
+        if z.dot(EYE) > 0.0 { z = z.mul(-1.0) }
+        let arc: Vec<V3> = [line[i].go(x, cos(f(j) / 6.0 * PI) * rad[i] * 1.01).go(z, sin(f(j) / 6.0 * PI) * rad[i] * 1.01) for j in 0..7]
+        k.mark(arc, wide, ink)
+    }
+}
+
+pub fn Kit.fern_crown(mut k: Kit, top: V3, long: f32, n: u64, rise: f32, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    for i in 0..n {
+        let a = f(i) * 2.39996 + d.sway(0.15)
+        let up = mix(rise, rise * 0.28, f(i) / f(n))
+        let way = v3(cos(a) * cos(up), sin(up), sin(a) * cos(up))
+        k.feather_leaf(top, way, FeatherLeaf { long: long * d.span(0.9, 1.08), leaflet: long * 0.27, wide: long * 0.062, count: 16, sink: 0.62, vee: 0.10, dye: d.pick([SAGE, GREEN, GREEN]), shade: EMERALD, seed: d.seed() })
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.banana_stem(mut k: Kit, x: f32, y: f32, z: f32, top: V3, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    let line = curve([v3(x, y - 0.05, z), v3(mix(x, top.x, 0.35), mix(y, top.y, 0.5), mix(z, top.z, 0.35)), top], 7)
+    let rad: Vec<f32> = [mix(r, r * 0.58, f(i) / 14.0) for i in 0..15]
+    k.look = LEAF_STALK
+    k.dye = OLIVE
+    k.tube(line, rad, 10)
+    k.leaf_scars(line, rad, 4, 1.6, 7)
+    k.look = look
+    k.dye = dye
+}
+
+pub fn closed_curve_through(p: [V2], fine: u64) -> Vec<V2> {
+    let out: Vec<V2> = []
+    let n = p.len()
+    for i in 0..n {
+        let a = p[(i + n - 1) % n]
+        let b = p[i]
+        let c = p[(i + 1) % n]
+        let d = p[(i + 2) % n]
+        for j in 0..fine {
+            let t = f(j) / f(fine)
+            let u = b.mul(2.0).add(c.sub(a).mul(t)).add(a.mul(2.0).sub(b.mul(5.0)).add(c.mul(4.0)).sub(d).mul(t * t)).add(b.mul(3.0).sub(c.mul(3.0)).add(d).sub(a).mul(t * t * t))
+            out.push(u.mul(0.5))
+        }
+    }
+    out
+}
+
+pub fn Kit.fill_plan(mut k: Kit, p: [V2], y: f32) {
+    let _ = k.fresh()
+    let c = ears(p)
+    let i: u64 = 0
+    while i + 2 < c.len() {
+        let a = p[c[i].to_u64()]
+        let b = p[c[i + 1].to_u64()]
+        let e = p[c[i + 2].to_u64()]
+        k.flat3(v3(a.x, y, a.y), v3(b.x, y, b.y), v3(e.x, y, e.y))
+        i += 3
+    }
+}
+
+pub fn Kit.clay_pot(mut k: Kit, x: f32, y: f32, z: f32, s: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = TERRACOTTA
+    k.turned(x, y, z, [v2(0.085 * s, 0.0), v2(0.125 * s, 0.21 * s), v2(0.150 * s, 0.21 * s), v2(0.150 * s, 0.29 * s), v2(0.120 * s, 0.29 * s), v2(0.115 * s, 0.24 * s)], 16)
+    k.look = EARTH
+    k.dye = 0
+    k.turned(x, y, z, [v2(0.118 * s, 0.245 * s), v2(0.0, 0.255 * s)], 12)
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.watering_can(mut k: Kit, s: f32, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = color
+    k.turned(0.0, 0.0, 0.0, [v2(0.145 * s, 0.0), v2(0.150 * s, 0.03 * s), v2(0.135 * s, 0.05 * s), v2(0.130 * s, 0.24 * s), v2(0.145 * s, 0.26 * s), v2(0.09 * s, 0.31 * s), v2(0.0, 0.30 * s)], 16)
+    k.tube([v3(0.10 * s, 0.07 * s, 0.0), v3(0.25 * s, 0.16 * s, 0.0), v3(0.38 * s, 0.34 * s, 0.0)], [0.034 * s, 0.022 * s, 0.016 * s], 7)
+    let b = k.put(shift(0.385 * s, 0.345 * s, 0.0).then(turn_z(-0.75)))
+    k.turned(0.0, 0.0, 0.0, [v2(0.016 * s, 0.0), v2(0.060 * s, 0.05 * s), v2(0.0, 0.065 * s)], 12)
+    k.at = b
+    k.look = GOLD
+    k.tube([v3(0.02 * s + cos(f(i) / 8.0 * 3.9 + 0.5) * 0.17 * s, 0.24 * s + sin(f(i) / 8.0 * 3.9 + 0.5) * 0.17 * s, 0.0) for i in 0..9], [0.014 * s], 6)
+    k.look = look
+    k.dye = dye
+}

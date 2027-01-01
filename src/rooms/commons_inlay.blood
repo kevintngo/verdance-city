@@ -1,0 +1,75 @@
+namespace town
+
+fn Kit.cm_ear_inlay(mut k: Kit, a: V2, b: V2, w: f32, z: f32, n: u64, one: u32, two: u32) {
+    let e = b.sub(a)
+    let l = e.len()
+    let d = e.mul(1.0 / l)
+    let s = v2(-d.y, d.x)
+    let gap = l / (f(n) + 1.0)
+    for i in 0..n {
+        let p = a.add(d.mul(gap * f(i)))
+        let q = 1.0 - 0.35 * f(i) / f(n)
+        for side in [-1.0f32, 1.0] {
+            k.dye = if i % 2 == 0 { one } else { two }
+            k.cm_petal(p, p.add(d.mul(gap * 1.9 * q)).add(s.mul(side * w * q)), w * 0.30 * q, z + 0.001 * f(i % 2))
+        }
+    }
+    k.dye = one
+    k.cm_petal(a.add(d.mul(gap * f(n) * 0.95)), b.add(d.mul(gap * 0.9)), w * 0.26, z + 0.002)
+}
+
+fn Kit.cm_sheaf_inlay(mut k: Kit, look_: u32, c: V2, s: f32, z: f32, stem: u32, one: u32, two: u32, tie: u32) {
+    k.use(look_, stem)
+    for i in 0..5 {
+        let o = (f(i) - 2.0)
+        let foot = c.add(v2(o * 0.07 * s, -0.30 * s))
+        let waist = c.add(v2(o * 0.018 * s, 0.0))
+        let neck = c.add(v2(o * 0.13 * s, (0.26 - 0.035 * abs(o)) * s))
+        let tip = c.add(v2(o * 0.22 * s, (0.58 - 0.08 * abs(o)) * s))
+        k.dye = stem
+        k.cm_ribbon([foot, waist, neck], 0.022 * s, z)
+        k.cm_ear_inlay(neck, tip, 0.075 * s, z + 0.003 + 0.003 * f(i % 2), 4, one, two)
+    }
+    k.dye = tie
+    k.cm_rect(c.x - 0.075 * s, c.y - 0.035 * s, c.x + 0.075 * s, c.y + 0.035 * s, z + 0.012)
+}
+
+fn cm_mirror(p: V2, s: f32) -> V2 { v2(CM_CX + s * p.x, p.y) }
+
+fn cm_field_top() -> f32 { cm_apex() + 0.62 }
+fn cm_field_half() -> f32 { CM_HW + 0.24 }
+
+fn cm_in_spandrel(p: V2, margin: f32) -> bool {
+    if p.x > cm_field_half() - margin || p.y > cm_field_top() - margin || p.x < margin * 0.5 { return false }
+    let r = CM_HW * CM_SHARP
+    p.sub(v2(CM_HW - r, CM_SPRING)).len() > r + 0.25 + margin
+}
+
+fn cm_beside_arch(t: f32, grow: f32) -> V2 { let q = cm_arch(CM_HW, CM_SHARP, t, grow); v2(q.x, CM_SPRING + q.y) }
+
+fn Kit.cm_strap(mut k: Kit, s: f32, a: V2, b: V2, w: f32, z: f32, keep: V3) {
+    let n = umax((b.sub(a).len() / 0.03).to_u64(), 2)
+    let inside = false
+    let from = a
+    for i in 0..n + 1 {
+        let p = a.lerp(b, f(i) / f(n))
+        let ok = i < n && cm_in_spandrel(p, 0.05) && p.sub(v2(keep.x, keep.y)).len() > keep.z
+        if ok && !inside { from = p; inside = true }
+        if !ok && inside {
+            inside = false
+            let to = a.lerp(b, f(i - 1) / f(n))
+            if to.sub(from).len() > 0.05 { k.cm_ribbon([cm_mirror(from, s), cm_mirror(to, s)], w, z) }
+        }
+    }
+}
+
+fn Kit.cm_braid(mut k: Kit, s: f32, t0: f32, t1: f32, n: u64, z: f32) {
+    let dt = (t1 - t0) / f(n)
+    for i in 0..n {
+        let t = t0 + dt * f(i)
+        for side in [-1.0f32, 1.0] {
+            k.dye = if i % 3 == 0 { CM_IVORY } else { CM_SAFFRON }
+            k.cm_petal(cm_mirror(cm_beside_arch(t, 0.355), s), cm_mirror(cm_beside_arch(t + dt * 1.5, 0.355 + side * 0.09), s), 0.03, z + 0.001 * f(i % 2))
+        }
+    }
+}

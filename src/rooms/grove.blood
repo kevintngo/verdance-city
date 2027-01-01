@@ -1,0 +1,43 @@
+namespace town
+
+pub fn grove() -> Room {
+    let k = city_kit("grove", 203)
+    k.gr_stuff()
+    k.city_deck(PAVERS, 0, 4)
+    k.gr_underworld()
+    k.gr_terrain()
+    k.gr_distance()
+    k.gr_wall()
+    k.gr_great_tree()
+    k.gr_dryer()
+    k.gr_dress()
+    k.gr_planting()
+    k.gr_inked()
+    let r = city_room(k, "grove", 16.2, gr_fronts())
+    gr_paints(mut r.paints)
+    r.graded(v3(0.95, 1.0, 1.15), 1.14, 1.03)
+    r
+}
+
+pub fn grove_part(mut k: Kit, i: u64, t: f32, stage: Stage) { k.gr_part(i, t, stage) }
+
+pub fn grove_folk() -> Stage needs { std.tasks.Tasks } { gr_cast() }
+
+fn gr_fronts() -> Vec<Front> {
+    let all = gr_under_fronts()
+    all.push(open_front(GR_EYE.y, GR_EYE.z, OPEN_MOOD))
+    all
+}
+
+pub fn grove_cover(p: V3) -> f32 {
+    for i in 0..2 {
+        let (a, b) = gr_reach(i)
+        let e = b.sub(a)
+        let u = sat(p.sub(a).dot(e) / e.dot(e))
+        if p.sub(a.go(e, u)).len() < 0.4 { return 0.0 }
+    }
+    let bed = gr_beam_frame().o
+    let tub = gr_beam_frame().point(v3(0.25, 0.0, 1.12))
+    let trodden = if p.y < GR_PRESS_Y + 0.15 { mix(0.35, 1.0, drift_clear(p, bed, 2.6)) } else { 1.0 }
+    min(trodden, drift_clear(p, tub, 0.6))
+}

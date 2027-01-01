@@ -1,0 +1,135 @@
+namespace town
+
+const CM_VANES: V3 = V3 { x: -0.15, y: 5.10, z: -2.90 }
+const CM_HOIST: V3 = V3 { x: 1.62, y: 4.7, z: -2.40 }
+
+fn cm_vanes_at() -> V3 { cm_ex(CM_VANES.x, CM_VANES.y, CM_VANES.z) }
+fn cm_hoist_at() -> V3 { cm_ex(CM_HOIST.x, CM_HOIST.y, CM_HOIST.z) }
+fn cm_anemo_at() -> V3 { v3(CM_DOME.x, CM_DOME.y + CM_DRUM + CM_DOME_TALL + 0.62, CM_DOME.z) }
+
+fn cm_moves(mut moves: Vec<Moving>) {
+    moves.push(Moving { name: "vanes", frames: 24, hold: 4, at: cm_vanes_at(), ppm: 130.0 })
+    moves.push(Moving { name: "anemometer", frames: 12, hold: 2, at: cm_anemo_at(), ppm: 160.0 })
+    moves.push(Moving { name: "hoist", frames: 24, hold: 5, at: cm_hoist_at(), ppm: 130.0 })
+    moves.push(Moving { name: "granary hoist", frames: 24, hold: 5, at: cm_lift_at(), ppm: 130.0 })
+}
+
+fn Kit.cm_vane(mut k: Kit, l: f32, w: f32, look_: u32, a: u32, b: u32) {
+    let n: u64 = 6
+    let crease = w * 0.7
+    k.use(look_, a)
+    let _ = k.fresh()
+    for i in 0..n {
+        let t0 = f(i) / f(n)
+        let t1 = f(i + 1) / f(n)
+        let w0 = w * power(sin(PI * t0), 0.8) * (1.15 - 0.4 * t0)
+        let w1 = w * power(sin(PI * t1), 0.8) * (1.15 - 0.4 * t1)
+        let r0 = v3(l * t0, 0.0, crease * w0 / w)
+        let r1 = v3(l * t1, 0.0, crease * w1 / w)
+        k.dye = a
+        k.flat3(r0, r1, v3(l * t1, w1, 0.0)); k.flat3(r0, v3(l * t1, w1, 0.0), v3(l * t0, w0, 0.0))
+    }
+    let _ = k.fresh()
+    k.dye = b
+    for i in 0..n {
+        let t0 = f(i) / f(n)
+        let t1 = f(i + 1) / f(n)
+        let w0 = w * power(sin(PI * t0), 0.8) * (1.15 - 0.4 * t0)
+        let w1 = w * power(sin(PI * t1), 0.8) * (1.15 - 0.4 * t1)
+        let r0 = v3(l * t0, 0.0, crease * w0 / w)
+        let r1 = v3(l * t1, 0.0, crease * w1 / w)
+        k.flat3(r0, v3(l * t0, -w0, 0.0), v3(l * t1, -w1, 0.0)); k.flat3(r0, v3(l * t1, -w1, 0.0), r1)
+    }
+}
+
+const CM_CHEVRONS: [u64; 6] = [2, 3, 4, 4, 3, 2]
+
+fn Kit.cm_vanes(mut k: Kit, c: V3, t: f32) {
+    let home = k.put(shift(c.x, c.y, c.z).then(turn_y(0.15 * sin(t * TAU))))
+    k.use(OAK, WALNUT)
+    k.rod(v3(0.0, -1.25, 0.0), v3(0.0, 1.50, 0.0), 0.028, 8)
+    k.use(COPPER, 0)
+    k.turned(0.0, -1.48, 0.0, [v2(0.0, 0.0), v2(0.07, 0.15), v2(0.03, 0.25)], 10)
+    for r in 0..6 {
+        let n = CM_CHEVRONS[r]
+        let y0 = 0.70 - 0.37 * f(r)
+        let pitch: f32 = 0.29
+        let rise: f32 = 0.42
+        for s in [-1.0f32, 1.0] {
+            let reach = pitch * f(n)
+            k.use(OAK, WALNUT)
+            k.rod(v3(0.0, y0, 0.0), v3(s * reach, y0 + reach * rise, -0.12 * reach), 0.016, 6)
+            for i in 0..n {
+                let x = 0.10 + pitch * f(i) + 0.06 * f(r % 2)
+                let p = v3(s * x, y0 + x * rise, -0.12 * x + 0.05)
+                let gust = sin(t * TAU + f(r) * 0.9 - x * 2.0)
+                let lift_ = 0.95 - 0.12 * f(i) + 0.18 * gust
+                let ang = if s > 0.0 { lift_ } else { PI - lift_ }
+                let b = k.put(shift(p.x, p.y, p.z).then(turn_z(ang)).then(turn_x(0.75 * gust * s)))
+                let l = 0.46 + 0.05 * f(i)
+                match i {
+                    0 => k.cm_vane(l, 0.13, ENAMEL, SAFFRON, MARIGOLD)
+                    1 => k.cm_vane(l, 0.13, ENAMEL, RUST, SIENNA)
+                    2 => k.cm_vane(l, 0.13, ENAMEL, TURQUOISE, PEACOCK)
+                    _ => k.cm_vane(l, 0.13, COPPER, PERSIMMON, MAPLE)
+                }
+                k.at = b
+            }
+        }
+        let gust = sin(t * TAU + f(r) * 0.9 + 0.5)
+        let b = k.put(shift(0.0, y0 - 0.12, 0.14).then(turn_z(PI * 0.5)).then(turn_x(0.8 * gust)))
+        k.cm_vane(0.40, 0.11, CANVAS, IVORY, SANDSTONE)
+        k.at = b
+    }
+    k.at = home
+}
+
+fn Kit.cm_anemometer(mut k: Kit, c: V3, t: f32) {
+    let home = k.put(shift(c.x, c.y, c.z).then(turn_y(t * TAU / 3.0)))
+    k.use(COPPER, 0)
+    k.ball(V3 {}, v3(0.06, 0.06, 0.06), 10)
+    for i in 0..3 {
+        let a = f(i) / 3.0 * TAU
+        let p = v3(cos(a) * 0.36, 0.0, sin(a) * 0.36)
+        k.use(STEEL, CHARCOAL)
+        k.rod(V3 {}, p, 0.015, 5)
+        k.use(ENAMEL, TERRACOTTA)
+        k.ball(p, v3(0.085, 0.085, 0.085), 10)
+    }
+    k.at = home
+}
+
+fn Kit.cm_hoist_load(mut k: Kit, c: V3, t: f32, near: f32, far: f32, s: f32, band: u32) {
+    let u = 0.5 - 0.5 * cos(t * TAU)
+    let drop = mix(far, near, u * u * (3.0 - 2.0 * u))
+    let hook = c.add(v3(0.0, -drop, 0.0))
+    k.use(CANVAS, KHAKI)
+    k.rod(c, hook, 0.014, 5)
+    k.dice = dice(91)
+    let b = k.put(shift(hook.x, hook.y, hook.z).then(turn_y(0.25 * sin(t * TAU))).then(turn_z(0.03 * sin(t * TAU * 2.0))).then(scale(s, s, s)))
+    k.use(STEEL, CHARCOAL)
+    k.block(0.0, -0.12, 0.0, 0.10, 0.14, 0.08)
+    k.tube([v3(0.0, -0.12, 0.0), v3(0.0, -0.18, 0.0), v3(0.04, -0.22, 0.0), v3(0.0, -0.26, 0.0), v3(-0.04, -0.22, 0.0)], [0.014], 5)
+    let base: f32 = -1.05
+    k.use(OAK, CEDAR)
+    k.box(-0.36, base - 0.05, -0.24, 0.36, base, 0.24)
+    k.use(CANVAS, KHAKI)
+    for i in 0..4 {
+        let x: f32 = if i & 1 == 0 { 0.34 } else { -0.34 }
+        let z: f32 = if i & 2 == 0 { 0.22 } else { -0.22 }
+        k.rod(v3(0.0, -0.25, 0.0), v3(x, base, z), 0.011, 4)
+    }
+    k.cm_sack(CANVAS, 0.0, base, -0.08, 1.05, 0.05, SANDSTONE, band)
+    k.cm_sack(CANVAS, 0.0, base, 0.10, 1.05, -0.05, OATMEAL, band)
+    k.cm_sack(CANVAS, 0.02, base + 0.19, 0.0, 1.0, 0.25, KHAKI, band)
+    k.at = b
+}
+
+fn Kit.cm_part(mut k: Kit, i: u64, t: f32) {
+    match i {
+        0 => k.cm_vanes(cm_vanes_at(), t)
+        1 => k.cm_anemometer(cm_anemo_at(), t)
+        2 => k.cm_hoist_load(cm_hoist_at().add(v3(-0.13, 0.0, 0.0)), t, 0.25, 1.25, 1.1, TEAL)
+        _ => k.cm_hoist_load(cm_lift_at(), t, 0.9, 2.3, 0.95, MADDER)
+    }
+}

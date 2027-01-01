@@ -1,0 +1,138 @@
+namespace town
+
+pub struct Chart { pub w: u64, pub h: u64, pub px: Vec<u8> }
+
+fn shuts(lk: Look, c: V3, high: f32) -> bool {
+    if lk.daylit { return true }
+    if high <= -0.3 && lk.glow > 0.0 && lk.glow < 1.22 && lk.ink == 21 { return true }
+    high > -0.3 && lk.glow > 0.0 && lk.glow < 1.22 && !(c.x > c.z * 1.35 && c.x > c.y && c.x > 0.55 && lk.wash.y <= lk.wash.x + 0.02)
+}
+
+fn soften_fill(name: str, mut lamps: Vec<Lamp>) {
+    for i in 0..lamps.len() {
+        let l = lamps[i]
+        let k: f32 = if l.p.y < -1.0 { if l.size < 0.5 || (l.size < 0.95 && sheltered(name, l.p)) { 0.4 } else { 0.12 } } else if l.size >= 0.95 { 0.3 } else { 0.8 }
+        lamps[i] = Lamp { power: min(l.power, 6.0) * k, size: max(l.size, 0.4), tint: l.tint.lerp(v3(1.0, 0.86, 0.70), 0.6), ..l }
+    }
+}
+
+fn soothe(spots: [Spot], a: Vec<V3>, w: u64, h: u64, gap: i64) -> Vec<V3> needs { std.tasks.Tasks } {
+    let out = Vec.filled<V3>(w * h, V3 {})
+    std.tasks.par_for_chunks_mut(mut out, w * 8, { b, mut rows =>
+        for i in 0..rows.len() {
+            let x = (i % w).to_i64()
+            let y = (b * 8 + i / w).to_i64()
+            let s = spots[b * 8 * w + i]
+            if s.deep < 0.0 { continue }
+            let sum = V3 {}
+            let all: f32 = 0.0
+            for j in 0..25u64 {
+                let dx = (j % 5).to_i64() - 2
+                let dy = (j / 5).to_i64() - 2
+                let u = x + dx * gap
+                let v = y + dy * gap
+                if u < 0 || v < 0 || u >= w.to_i64() || v >= h.to_i64() { continue }
+                let at = v.to_u64() * w + u.to_u64()
+                let q = spots[at]
+                if q.deep < 0.0 { continue }
+                let near = std.f32.exp(-abs(q.deep - s.deep) * 7.0) * sat(q.flat.dot(s.flat) * 2.2 - 1.2) * std.f32.exp(-0.28 * (dx * dx + dy * dy).to_f32())
+                sum = sum.go(a[at], near)
+                all += near
+            }
+            rows[i] = if all > 0.0001 { sum.mul(1.0 / all) } else { a[b * 8 * w + i] }
+        }
+    })
+    out
+}
+struct Haze { c: Vec<V3>, part: Vec<f32> }
+fn nth(across: bool, w: u64, q: u64, i: u64) -> u64 { if across { q * w + i } else { i * w + q } }
+
+fn spread_out(a: [V3], part: [f32], w: u64, h: u64, wide: u64) -> Haze needs { std.tasks.Tasks } {
+    let c = [a[i].mul(part[i]) for i in 0..a.len()]
+    let p = [part[i] for i in 0..a.len()]
+    let each = 1.0 / f(wide * 2 + 1)
+    for turn in 0..4 {
+        let across = turn % 2 == 0
+        let from = c.clone()
+        let had = p.clone()
+        let row = if across { w } else { h }
+        let rows = [q for q in 0..(if across { h } else { w })]
+        let done = std.tasks.par_map_dynamic(rows, 16, { q =>
+            let out: Vec<(V3, f32)> = []
+            let sum = V3 {}
+            let all: f32 = 0.0
+            for i in 0..umin(wide, row) { sum = sum.add(from[nth(across, w, q, i)]); all += had[nth(across, w, q, i)] }
+            for i in 0..row {
+                if i + wide < row { sum = sum.add(from[nth(across, w, q, i + wide)]); all += had[nth(across, w, q, i + wide)] }
+                if i > wide { sum = sum.sub(from[nth(across, w, q, i - wide - 1)]); all -= had[nth(across, w, q, i - wide - 1)] }
+                out.push((sum.mul(each), all * each))
+            }
+            out
+        })
+        for q in 0..done.len() { for i in 0..row { let at = nth(across, w, q, i); c[at] = done[q][i].0; p[at] = done[q][i].1 } }
+    }
+    Haze { c, part: p }
+}
+
+fn on_people(sc: Scene, ghosts: Guest, fr: Frame, spots: [Spot], mut lit: Vec<V3>) needs { std.tasks.Tasks } {
+    let cover: Vec<u8> = []
+    let them = look_at_guest(sc, ghosts, fr, true, mut cover)
+    let glows = light_all(sc, ghosts, fr, them, 20)
+    let own = spread_out([v3(min(q.plain.x, 4.0), min(q.plain.y, 4.0), min(q.plain.z, 4.0)) for q in glows], [if s.deep < 0.0 { 0.0 } else { 1.0 } for s in them], fr.w, fr.h, 7)
+    let round = spread_out(lit, [if s.deep < 0.0 { 0.0 } else { 1.0 } for s in spots], fr.w, fr.h, 26)
+    for i in 0..lit.len() {
+        let k = step(0.10, 0.55, own.part[i])
+        if k <= 0.0 || spots[i].deep < 0.0 { continue }
+        let light = own.c[i].mul(0.55 / own.part[i]).add(round.c[i].mul(0.62 / max(round.part[i], 0.05)))
+        lit[i] = lit[i].lerp(light, k)
+    }
+}
+
+pub fn indoors(name: str, move room: Room, dim: f32) -> Chart needs { std.tasks.Tasks } {
+    room.day.sunlight = V3 {}
+    room.day.skylight = V3 {}
+    soften_fill(name, mut room.day.lamps)
+    let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
+    let dark = room.looks.len().to_u32()
+    room.looks.push(Look { pale: 0.0, lined: false })
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    join_chart(mut spots, room.looks, fr)
+    verge_chart(mut spots, fr)
+    let top: u32 = 0
+    for t in scene.tris { if t.part > top { top = t.part } }
+    let unlit: Vec<u32> = Vec.filled<u32>(top.to_u64() + 1, 0)
+    for i in 0..spots.len() {
+        let s = spots[i]
+        if s.deep < 0.0 || s.look == dark || s.look == SHADE { continue }
+        let lk = room.looks[s.look.to_u64()]
+        if !shuts(lk, color_of(lk, room.paints, s.dye, s.piece), (fr.cy - f(i / fr.w)) / dim) { continue }
+        spots[i].look = dark
+        unlit[s.part.to_u64()] = s.look + 1
+    }
+    for i in 0..scene.tris.len() { if unlit[scene.tris[i].part.to_u64()] == scene.tris[i].look + 1 { scene.tris[i].look = dark } }
+    let ghosts = guest(room.ghosts)
+    let glows = light_all(scene, ghosts, fr, spots, 48)
+    let lit = Vec.filled<V3>(fr.w * fr.h, V3 {})
+    let open_west = name == end_name(false)
+    let open_east = name == end_name(true)
+    for i in 0..lit.len() {
+        let c = if spots[i].look == SHADE { v3(glows[i].plain.x, glows[i].plain.y * 0.86, glows[i].plain.z * 0.60) } else { glows[i].plain }
+        if spots[i].deep < 0.0 || spots[i].look == dark { continue }
+        let low = room.looks[spots[i].look.to_u64()].glow > 0.0 && c.x < c.z * 1.12
+        let col = i % fr.w
+        let edge = f(umin(if open_west { fr.w } else { col }, if open_east { fr.w } else { fr.w - 1 - col })) / dim
+        let high = (fr.cy - f(i / fr.w)) / dim
+        let fade = if high < 0.02 && high > -1.25 { 2.4 } else { 0.5 }
+        lit[i] = v3(min(c.x, 2.0), min(c.y, 2.0), min(c.z, 2.0)).mul((if low { 0.34 } else { 1.0 }) * step(0.0, fade, edge))
+    }
+    lit = soothe(spots, lit, fr.w, fr.h, 1)
+    lit = soothe(spots, lit, fr.w, fr.h, 2)
+    on_people(scene, ghosts, fr, spots, mut lit)
+    let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
+    for i in 0..lit.len() {
+        let q = [lit[i].x, lit[i].y, lit[i].z]
+        for k in 0..3 { out[i * 4 + k] = if spots[i].deep < 0.0 { 0 } else { ((0.1 + 0.9 * std.f32.sqrt(1.0 - std.f32.exp(-q[k] * 0.9))) * 255.0 + 0.5).to_u8() } }
+    }
+    Chart { w: fr.w, h: fr.h, px: out }
+}

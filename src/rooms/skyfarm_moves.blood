@@ -1,0 +1,81 @@
+namespace town
+
+const SF_LIFT: u32 = 10
+
+fn sf_moves() -> Vec<Moving> {
+    [
+        Moving { name: "carousel", frames: 16, hold: 3, at: SF_CAROUSEL, ppm: 150.0 },
+        Moving { name: "turner", frames: 24, hold: 4, at: SF_TURNER, ppm: 160.0 },
+        Moving { name: "grain", frames: 12, hold: 2, at: v3(0.5, 4.3, -2.0), ppm: 160.0 },
+        Moving { name: "sheave", frames: 12, hold: 2, at: SF_SHEAVE, ppm: 160.0 },
+    ]
+}
+
+fn Kit.sf_part(mut k: Kit, i: u64, t: f32) {
+    match i {
+        0 => k.sf_carousel(t)
+        1 => k.sf_turner(t)
+        2 => k.sf_pour(t)
+        3 => k.sf_sheave(t)
+        10 => k.sf_cage()
+        _ => {}
+    }
+}
+
+fn Kit.sf_cage(mut k: Kit) {
+    let a: f32 = 0.54
+    let d: f32 = 0.5
+    let h: f32 = 1.55
+    k.use(OAK, CEDAR)
+    k.box(-a, -0.1, -d, a, 0.0, d)
+    k.use(ENAMEL, COBALT)
+    k.box(-a - 0.02, -0.14, d - 0.02, a + 0.02, 0.0, d + 0.03)
+    for i in 0..6 { k.use(ENAMEL, WHITE); let x = -a + 0.05 + 0.18 * f(i); k.prism([v2(x, -0.13), v2(x + 0.07, -0.13), v2(x + 0.13, -0.01), v2(x + 0.06, -0.01)], d + 0.03, d + 0.035) }
+    k.use(ENAMEL, COBALT)
+    for s in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] { k.block(s * a, 0.0, q * d, 0.06, h, 0.06) } }
+    k.box(-a - 0.03, h - 0.08, -d - 0.03, a + 0.03, h, d + 0.03)
+    k.box(-a, h, -0.06, a, h + 0.1, 0.06)
+    for s in [-1.0f32, 1.0] {
+        k.strut(v3(s * a, h, 0.0), v3(0.0, h + 0.4, -0.1), 0.04, 0.04)
+        k.box(s * a - 0.02, 0.7, -d, s * a + 0.02, 0.75, d)
+    }
+    k.box(-a, 0.7, -d - 0.02, a, 0.75, -d + 0.02)
+    k.use(STEEL, CHARCOAL)
+    k.block(0.0, h + 0.36, -0.1, 0.26, 0.1, 0.1)
+    for i in 1..8 { let x = mix(-a, a, f(i) / 8.0); k.mark([v3(x, 0.0, -d), v3(x, h - 0.08, -d)], 1.2, 8) }
+    k.sf_crate(-0.24, 0.0, 0.15, 0.46, 0.28, 0.4, 0.05, 9)
+    k.sf_crate(-0.24, 0.28, 0.15, 0.46, 0.28, 0.4, -0.06, 9)
+    k.sf_crate(-0.22, 0.56, 0.15, 0.46, 0.26, 0.4, 0.1, 0)
+    k.sf_crate(0.26, 0.0, 0.18, 0.44, 0.28, 0.4, -0.08, 9)
+    k.sf_crate(0.25, 0.28, 0.18, 0.44, 0.26, 0.4, 0.12, 2)
+    k.sf_crate(0.1, 0.0, -0.25, 0.6, 0.5, 0.36, 0.0, 9)
+    k.sf_sack(0.2, 0.5, -0.25, 1.0, KHAKI)
+}
+
+fn sf_lift_path() -> Vec<V3> {
+    let path: Vec<V3> = []
+    let legs: [(f32, f32, u64); 5] = [(SF_F1, SF_DECK + 0.02, 50), (SF_DECK + 0.02, SF_F2, 36), (SF_F2, SF_F1, 36), (SF_F1, 0.30, 50), (0.30, SF_F1, 0)]
+    for l in legs {
+        let n = (abs(l.1 - l.0) / 0.07).to_u64()
+        for i in 0..n { let t = f(i) / f(n); let e = mix(t, t * t * (3.0 - 2.0 * t), 0.6); path.push(v3(SF_HX, mix(l.0, l.1, e), SF_HZ)) }
+        for i in 0..l.2 { path.push(v3(SF_HX, l.1, SF_HZ)) }
+    }
+    let skip: u64 = 30
+    [path[(i + skip) % path.len()] for i in 0..path.len()]
+}
+
+const SF_SHEAVE: V3 = V3 { x: 4.95, y: 12.81, z: -0.02 }
+const SF_PULLEY: V3 = V3 { x: 5.36, y: 12.60, z: -0.02 }
+
+fn Kit.sf_spoked(mut k: Kit, c: V3, r: f32, spin: f32, paint: u32) {
+    k.use(ENAMEL, paint)
+    k.sf_ring(c, r, r * 0.12)
+    for i in 0..6 { let a = spin + f(i) * TAU / 6.0; k.rod(c, c.add(v3(cos(a) * r, sin(a) * r, 0.0)), r * 0.07, 5) }
+    k.use(STEEL, CHARCOAL)
+    k.sf_cyl(c.add(v3(0.0, 0.0, -0.05)), c.add(v3(0.0, 0.0, 0.05)), r * 0.25, 14)
+}
+
+fn Kit.sf_sheave(mut k: Kit, t: f32) {
+    k.sf_spoked(SF_SHEAVE, 0.24, t * TAU / 6.0, WHITE)
+    k.sf_spoked(SF_PULLEY, 0.11, t * TAU / 3.0, VERMILION)
+}

@@ -1,0 +1,336 @@
+namespace town
+
+@inline(always)
+fn Xf.back(m: Xf, p: V3) -> V3 {
+    let d = p.sub(m.o)
+    let s = 1.0 / m.x.dot(m.x)
+    v3(d.dot(m.x) * s, d.dot(m.y) * s, d.dot(m.z) * s)
+}
+fn over_slice(h: [Hoop], v: f32, p: V3) -> f32 { let g = hoop_at(h, v); g.z.cross(g.x).norm().dot(p.sub(g.o)) }
+
+pub fn clear_hoops(h: [Hoop], v0: f32, v1: f32, p: V3, gap: f32, deep: f32, long: f32) -> V3 {
+    let o = p
+    let n = umax(((v1 - v0) * 1.6 + 0.9).to_u64(), 2)
+    let last = over_slice(h, v0, o)
+    for i in 1..n + 1 {
+        let v = mix(v0, v1, f(i) / f(n))
+        let now = over_slice(h, v, o)
+        if last * now <= 0.0 {
+            let a = v - (v1 - v0) / f(n)
+            let b = v
+            let fa = last
+            for _ in 0..5 { let m = (a + b) * 0.5; let fm = over_slice(h, m, o); if fa * fm <= 0.0 { b = m } else { a = m; fa = fm } }
+            let at = (a + b) * 0.5
+            let g = hoop_at(h, at)
+            let d = o.sub(g.o)
+            let cx = d.dot(g.x) / g.x.dot(g.x)
+            let cz = d.dot(g.z) / g.z.dot(g.z)
+            let rho = sqrt(cx * cx + cz * cz)
+            let level = g.x.mul(cx).go(g.z, cz)
+            let far = level.len()
+            if far > 0.0004 {
+                let want = far / rho + gap + if deep > 0.0 { deep * 0.75 * power(sat(at / long), 0.75) } else { 0.0 }
+                if far < want { o = o.go(level, want / far - 1.0) }
+            }
+        }
+        last = now
+    }
+    o
+}
+
+fn on_limb(a: V3, b: V3, p: V3) -> (V3, f32) {
+    let d = b.sub(a)
+    let t = sat(p.sub(a).dot(d) / max(d.dot(d), 0.000001))
+    (a.go(d, t), t)
+}
+
+pub fn clear_limb(a: V3, b: V3, ra: f32, rb: f32, p: V3, gap: f32) -> V3 {
+    let (o, t) = on_limb(a, b, p)
+    let d = p.sub(o)
+    let far = d.len()
+    let want = mix(ra, rb, t) + gap
+    if far >= want || far < 0.0002 { p } else { o.go(d, want / far) }
+}
+const HIGH_: u64 = 26
+const ROUND_: u64 = 24
+
+pub fn head_reach(all: Kit, h: f32) -> Vec<f32> {
+    let out: Vec<f32> = [0.0 for i in 0..HIGH_ * ROUND_]
+    for t in all.tris {
+        for e in 0..6 {
+            let p = match e { 0 => t.a, 1 => t.b, 2 => t.c, 3 => t.a.lerp(t.b, 0.5), 4 => t.b.lerp(t.c, 0.5), _ => t.c.lerp(t.a, 0.5) }
+            let y = (p.y / h + 1.75) * 10.0
+            if y < 0.0 || y >= f(HIGH_) { continue }
+            let a = (std.f32.atan2(p.x, p.z) / TAU + 1.0) * f(ROUND_) + 0.5
+            let i = y.to_u64() * ROUND_ + a.to_u64() % ROUND_
+            let r = sqrt(p.x * p.x + p.z * p.z)
+            if r > out[i] { out[i] = r }
+        }
+    }
+    let wide: Vec<f32> = [0.0 for i in 0..HIGH_ * ROUND_]
+    for y in 0..HIGH_ { for a in 0..ROUND_ {
+        let r: f32 = 0.0
+        for g in 0..3 { for j in 0..3 { let yy = y + g; if yy < 1 || yy > HIGH_ { continue }; r = max(r, out[(yy - 1) * ROUND_ + (a + ROUND_ + j - 1) % ROUND_]) } }
+        wide[y * ROUND_ + a] = r
+    } }
+    wide
+}
+
+fn clear_head(who: Who, q: Bones, p: V3, gap: f32) -> V3 {
+    let h = who.body.head_size()
+    let o = q.head.back(p)
+    let y = (o.y / h + 1.75) * 10.0 - 0.5
+    if y < 0.0 || y >= f(HIGH_ - 1) { return p }
+    let a = (std.f32.atan2(o.x, o.z) / TAU + 1.0) * f(ROUND_)
+    let j = y.to_u64()
+    let i = a.to_u64()
+    let u = a - f(i)
+    let v = y - f(j)
+    let i0 = i % ROUND_
+    let i1 = (i + 1) % ROUND_
+    let far = mix(mix(who.head.far[j * ROUND_ + i0], who.head.far[j * ROUND_ + i1], u), mix(who.head.far[(j + 1) * ROUND_ + i0], who.head.far[(j + 1) * ROUND_ + i1], u), v)
+    let r = sqrt(o.x * o.x + o.z * o.z)
+    if far < 0.01 || r >= far + gap || r < 0.0004 { return p }
+    q.head.point(v3(o.x * (far + gap) / r, o.y, o.z * (far + gap) / r))
+}
+pub struct Around { pub h: Vec<Hoop>, pub long: f32, pub deep: f32 }
+
+pub fn around(who: Who, q: Bones, p: Pose) -> Around {
+    let b = who.body
+    let w = who.wear
+    match w.garb {
+        .Gown => Around { h: skirts(b, q, p, 0.010, w.flare, w.train), long: w.long, deep: 0.030 + 0.10 * w.flare }
+        .Robe => Around { h: skirts(b, q, p, 0.016, w.flare, w.train), long: w.long, deep: 0.034 }
+        .Tunic => Around { h: skirts(b, q, p, 0.012, w.flare, w.train), long: w.long, deep: 0.026 }
+        .Coat => Around { h: skirts(b, q, p, 0.020, w.flare, w.train), long: w.long, deep: 0.030 }
+        .Shirt => Around { h: skirts(b, q, p, if w.apron > 0 { 0.022 } else { 0.0 }, if w.apron > 0 { 0.04 } else { 0.0 }, 0.0), long: 3.4, deep: 0.0 }
+    }
+}
+
+fn bulk_of(held: Prop) -> Vec<(V3, f32)> {
+    match held {
+        .Basket => [(v3(0.0, -0.150, 0.0), 0.136), (v3(0.0, -0.235, 0.0), 0.098)]
+        .Bouquet => [(v3(0.0, 0.130, 0.012), 0.080), (v3(0.0, 0.200, 0.012), 0.080)]
+        .Cane => [(v3(0.0, -0.200, 0.0), 0.016), (v3(0.0, -0.360, 0.0), 0.016), (v3(0.0, -0.520, 0.0), 0.016)]
+        .Bread | .Fruit | .Jar => [(v3(0.0, 0.0, 0.0), 0.045)]
+        _ => []
+    }
+}
+
+pub fn settle(who: Who, p0: Pose) -> Pose {
+    let b = who.body
+    let w = who.wear
+    let p = p0
+    let first = stand_up(b, p)
+    let sk = around(who, first, p)
+    let coat: f32 = if w.garb == Garb.Coat { 0.022 } else if w.garb == Garb.Robe { 0.018 } else { 0.014 }
+    let over = coat + if w.apron > 0 { 0.012 } else { 0.0 } + if w.collar == 2 { 0.018 } else { 0.0 }
+    let tr = trunk(b, first, over)
+    let apron: f32 = if w.apron > 0 && w.garb == Garb.Gown { 0.014 } else { 0.0 }
+    let cuff: f32 = match w.arms { 2 => 0.074, 5 => 0.060, _ => 0.046 }
+    let v1 = min(sk.long, 5.6)
+    for side in 0..2 {
+        let arm = if side == 0 { p.left } else { p.right }
+        let load: Vec<(V3, f32)> = if side == 1 { bulk_of(p.held) } else { [] }
+        if arm.free {
+            let lo: f32 = 0.0
+            let hi: f32 = 0.0
+            let ok = false
+            for i in 0..12 {
+                let more = 0.07 * f(i)
+                if hand_free(who, p, arm, side, more, sk, tr, v1, cuff, apron) { hi = more; ok = true; break }
+                lo = more
+            }
+            if ok && hi > 0.0 { for _ in 0..4 { let m = (lo + hi) * 0.5; if hand_free(who, p, arm, side, m, sk, tr, v1, cuff, apron) { hi = m } else { lo = m } } }
+            let now = Arm2 { wide: arm.wide + hi, ..arm }
+            p = if side == 0 { Pose { left: now, ..p } } else { Pose { right: now, ..p } }
+            continue
+        }
+        for _ in 0..5 {
+            let now = if side == 0 { p.left } else { p.right }
+            let q = stand_up(b, p)
+            let push = V3 {}
+            let wrist = q.wrist[side]
+            let hand = q.hand[side].point(v3(0.0, 0.050, 0.0))
+            let tips = q.hand[side].point(v3(0.0, 0.088, if now.grip == 1 { 0.030 } else { 0.0 }))
+            for i in 0..3 + load.len() {
+                let o = if i == 0 { wrist } else if i == 1 { hand } else if i == 2 { tips } else { q.hand[side].point(v3(0.0, 0.058, 0.022)).add(load[i - 3].0) }
+                let r = if i == 0 { cuff } else if i == 1 { 0.034 } else if i == 2 { 0.018 } else { load[i - 3].1 }
+                let c = clear_hoops(sk.h, 0.0, v1, o, r + apron + 0.004, sk.deep, sk.long)
+                c = clear_hoops(tr, 1.9, 6.0, c, r + 0.002, 0.0, 1.0)
+                c = clear_head(who, q, c, if i < 3 { r * 0.35 } else { r })
+                let d = c.sub(o)
+                if d.dot(d) > push.dot(push) { push = d }
+            }
+            if push.len() < 0.0015 { break }
+            let next = Arm2 { to: now.to.add(push.mul(1.02)), ..now }
+            p = if side == 0 { Pose { left: next, ..p } } else { Pose { right: next, ..p } }
+        }
+        for _ in 0..4 {
+            let now = if side == 0 { p.left } else { p.right }
+            let q = stand_up(b, p)
+            let deep: f32 = 0.0
+            for i in 0..4 {
+                let o = if i == 0 { q.elbow[side] } else { q.elbow[side].lerp(q.wrist[side], 0.22 * f(i)) }
+                let c = clear_hoops(tr, 1.0, 4.4, clear_hoops(sk.h, 0.0, v1, o, 0.044, sk.deep, sk.long), 0.043, 0.0, 1.0)
+                deep = max(deep, c.sub(o).len())
+            }
+            if deep < 0.004 { break }
+            let e = now.elbow.norm()
+            let next = Arm2 { elbow: v3(e.x + 0.45, e.y + 0.10, e.z + 0.05), ..now }
+            p = if side == 0 { Pose { left: next, ..p } } else { Pose { right: next, ..p } }
+        }
+    }
+    p
+}
+
+fn hand_free(who: Who, p: Pose, arm: Arm2, side: u64, more: f32, sk: Around, tr: [Hoop], v1: f32, cuff: f32, apron: f32) -> bool {
+    let now = Arm2 { wide: arm.wide + more, ..arm }
+    let q = stand_up(who.body, if side == 0 { Pose { left: now, ..p } } else { Pose { right: now, ..p } })
+    for i in 0..4 {
+        let o = if i == 0 { q.wrist[side] } else if i == 1 { q.hand[side].point(v3(0.0, 0.050, 0.0)) } else if i == 2 { q.hand[side].point(v3(0.0, 0.086, 0.0)) } else { q.elbow[side] }
+        let r = if i == 0 { cuff } else if i == 1 { 0.030 } else if i == 2 { 0.016 } else { 0.044 }
+        let c = clear_hoops(sk.h, 0.0, v1, o, r + apron, sk.deep, sk.long)
+        if i == 3 { c = clear_hoops(tr, 1.9, 4.4, c, r * 0.8, 0.0, 1.0) }
+        if c.sub(o).len() > 0.001 { return false }
+    }
+    true
+}
+
+fn Kit.refit(mut k: Kit, tris: u64, marks: u64, only: u8, move_: (V3, f32) -> V3) {
+    let m = k.at
+    for i in tris..k.tris.len() {
+        let t = k.tris[i]
+        if only > 0 && t.kind != only { continue }
+        let a = m.point(move_(m.back(t.a), 0.0))
+        let b = m.point(move_(m.back(t.b), 0.0))
+        let c = m.point(move_(m.back(t.c), 0.0))
+        if a.sub(t.a).len() + b.sub(t.b).len() + c.sub(t.c).len() < 0.00002 { continue }
+        let was = t.b.sub(t.a).cross(t.c.sub(t.a))
+        let is_ = b.sub(a).cross(c.sub(a))
+        let turn = V3 {}
+        if was.dot(was) > 1.0e-14 && is_.dot(is_) > 1.0e-14 {
+            turn = is_.norm().sub(was.norm())
+            if was.dot(t.na.add(t.nb).add(t.nc)) < 0.0 { turn = turn.mul(-1.0) }
+        }
+        k.tris[i] = Tri { a, b, c, na: t.na.add(turn).norm(), nb: t.nb.add(turn).norm(), nc: t.nc.add(turn).norm(), ..t }
+    }
+    for i in marks..k.marks.len() {
+        let g = k.marks[i]
+        for j in 0..g.count.to_u64() { let at = g.from.to_u64() + j; k.dots[at] = m.point(move_(m.back(k.dots[at]), 0.003)) }
+    }
+}
+
+fn Kit.lay_hair(mut k: Kit, who: Who, q: Bones, p: Pose, tris: u64, marks: u64) {
+    let b = who.body
+    let w = who.wear
+    let top = q.neck.y + 0.075
+    let ease: f32 = match w.collar { 1 => 0.020, 2 => 0.036, 3 => 0.036, 4 => 0.042, 5 => 0.032, _ => if w.apron > 0 || w.garb == Garb.Coat { 0.024 } else { 0.018 } }
+    if w.cape > 0 || w.cloak > 0 { ease = max(ease, 0.030) }
+    let tr = trunk(b, q, ease)
+    let sk = around(who, q, p)
+    let grown = mix(0.96, 1.08, b.grown) * if b.woman { 0.90 } else { mix(1.0, b.girth, 0.25) }
+    let puff: f32 = if w.arms == 3 { 0.024 } else if w.arms == 4 { 0.012 } else { 0.0 }
+    let more: f32 = if w.garb == Garb.Coat { 0.006 } else { 0.0 } + if w.cape > 0 || w.cloak > 0 || w.collar == 2 { 0.022 } else { 0.0 }
+    k.refit(tris, marks, ON_HAIR, { o, lift =>
+        if o.y > top { o } else {
+            let e = o
+            for _ in 0..2 {
+                e = clear_hoops(tr, 1.9, 6.0, e, 0.006 + lift, 0.0, 1.0)
+                e = clear_hoops(sk.h, 0.0, min(sk.long, 3.0), e, 0.006 + lift, sk.deep, sk.long)
+                for i in 0..2 {
+                    e = clear_limb(q.shoulder[i], q.elbow[i], (0.052 + puff) * grown + more, (0.045 + puff) * grown + more, e, 0.007 + lift)
+                    e = clear_limb(q.elbow[i], q.wrist[i], 0.045 * grown + more, 0.044 * grown + more, e, 0.007 + lift)
+                }
+            }
+            e
+        }
+    })
+}
+
+fn Kit.drape_over(mut k: Kit, b: Body, q: Bones, grown: f32, extra: f32, low: f32, tris: u64, marks: u64) {
+    if k.tris.len() == tris { return }
+    let m = k.at
+    let y0: f32 = 1000.0
+    let y1: f32 = -1000.0
+    for i in tris..k.tris.len() { let t = k.tris[i]; for p in [t.a, t.b, t.c] { let y = m.back(p).y; y0 = min(y0, y); y1 = max(y1, y) } }
+    let rows: u64 = 14
+    let dirs: u64 = 40
+    let step_ = max((y1 - y0) / f(rows - 1), 0.001)
+    let mids: Vec<V3> = []
+    for i in 0..rows {
+        let y = y1 - step_ * f(i)
+        let a = torso(q, v3(0.0, 0.405, 0.0))
+        let mid = a
+        for j in 0..9 { let c = torso(q, v3(0.0, 0.405 - 0.09 * f(j + 1), 0.0)); if c.y <= y || j == 8 { mid = a.lerp(c, sat((a.y - y) / max(a.y - c.y, 0.0001))); break }; a = c }
+        mids.push(v3(mid.x, y, mid.z))
+    }
+    let own: Vec<f32> = [0.02 for i in 0..rows * dirs]
+    for i in tris..k.tris.len() {
+        let t = k.tris[i]
+        for p in [t.a, t.b, t.c] {
+            let o = m.back(p)
+            let r = (y1 - o.y) / step_
+            let r0 = umin(r.to_u64(), rows - 1)
+            for g in r0..umin(r0 + 2, rows) { let d = o.sub(mids[g]); for j in 0..dirs { let a = f(j) / f(dirs) * TAU; own[g * dirs + j] = max(own[g * dirs + j], d.x * sin(a) + d.z * cos(a)) } }
+        }
+    }
+    let all: Vec<f32> = [v for v in own]
+    for side in 0..2 {
+        for part in 0..2 {
+            if part == 1 && low <= 0.0 { continue }
+            let a = if part == 0 { q.shoulder[side] } else { q.elbow[side] }
+            let c = if part == 0 { q.elbow[side] } else if hangs(q, side) { q.wrist[side].go(q.hand[side].y, 0.085) } else { q.elbow[side].lerp(q.wrist[side], low) }
+            for s in 0..9 {
+                let o = a.lerp(c, f(s) / 8.0)
+                let r = mix(0.054, 0.047, f(s) / 8.0 * 0.6) * grown + extra
+                for g in 0..rows {
+                    let dy = o.y - mids[g].y
+                    if abs(dy) >= r { continue }
+                    let rr = sqrt(r * r - dy * dy)
+                    let d = o.sub(mids[g])
+                    for j in 0..dirs { let e = f(j) / f(dirs) * TAU; all[g * dirs + j] = max(all[g * dirs + j], min(d.x * sin(e) + d.z * cos(e) + rr, own[g * dirs + j] + 0.17)) }
+                }
+            }
+        }
+    }
+    for g in 1..rows { for j in 0..dirs { all[g * dirs + j] = max(all[g * dirs + j], all[(g - 1) * dirs + j] - step_ * 0.35) } }
+    let edge = Vec.with_capacity<f32>(rows * dirs)
+    for g in 0..rows { for j in 0..dirs {
+        let was: f32 = 10.0
+        let is_: f32 = 10.0
+        for e in 0..15 {
+            let c = cos((f(e) - 7.0) / f(dirs) * TAU)
+            let i = g * dirs + (j + dirs + e - 7) % dirs
+            was = min(was, own[i] / c)
+            is_ = min(is_, all[i] / c)
+        }
+        edge.push(max(is_ - was, 0.0))
+    } }
+    k.refit(tris, marks, 0, { o, _ =>
+        let r = clamp_((y1 - o.y) / step_, 0.0, f(rows) - 1.001)
+        let g = r.to_u64()
+        let mid = mids[g].lerp(mids[g + 1], r - f(g))
+        let d = v3(o.x - mid.x, 0.0, o.z - mid.z)
+        let far = d.len()
+        if far < 0.001 { o } else {
+            let a = (std.f32.atan2(d.x, d.z) / TAU + 1.0) * f(dirs)
+            let i = a.to_u64()
+            let u = a - f(i)
+            let e = mix(mix(edge[g * dirs + i % dirs], edge[g * dirs + (i + 1) % dirs], u), mix(edge[(g + 1) * dirs + i % dirs], edge[(g + 1) * dirs + (i + 1) % dirs], u), r - f(g))
+            o.go(d, e / far)
+        }
+    })
+}
+fn clamp_(v: f32, a: f32, b: f32) -> f32 { min(max(v, a), b) }
+
+fn Kit.over_skirt(mut k: Kit, who: Who, q: Bones, p: Pose, tris: u64, marks: u64) {
+    let sk = around(who, q, p)
+    k.refit(tris, marks, 0, { o, lift => clear_hoops(sk.h, 0.0, sk.long, o, 0.012 + lift, sk.deep, sk.long) })
+}
+
+fn hangs(q: Bones, side: u64) -> bool {
+    let d = q.wrist[side].sub(q.shoulder[side])
+    let z = q.chest.z
+    d.y < -0.17 && abs(d.x * z.x + d.y * z.y + d.z * z.z) < 0.13
+}

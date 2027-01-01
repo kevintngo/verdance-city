@@ -1,0 +1,65 @@
+namespace town
+
+fn cn_frac(a: f32) -> f32 { a - std.f32.floor(a) }
+
+fn Stage.cn_folk(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    s.stay(who, at, turn, what, 12, 4)
+}
+fn Stage.cn_placed(mut s: Stage, p: (Body, Wear), m: Xf, at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    s.cn_folk(p, m.point(at), cn_heading(m, turn), what)
+}
+
+fn cn_folk_all() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(207)
+    s.cn_dress_workers()
+    s.cn_cast_figs()
+
+    for i in 0..2 { s.part(CN_PART_PAINTER + i.to_u32(), cn_painter(i).o, 16, 3, 200.0) }
+    s.part(CN_PART_CARRIER, cn_carrier().o, 12, 4, 200.0)
+
+    s.cn_folk(wearing(citizen(11), LAPIS), cn_deck_at(0.36, 0.66), 0.1, Doing { act: .Lean, far: CN_BRAIL - 0.02 })
+    s.cn_folk(kid(2), cn_deck_at(0.45, 0.6), 0.3, Doing { act: .Point, side: 1.0 })
+    s.cn_folk(wearing(citizen(8), SAFFRON), cn_deck_at(0.70, 0.3), -0.6, holding(.Chat, .Basket, OCHRE))
+    let walker = s.dress(wearing(citizen(16), BARNRED))
+    let wa = cn_deck_at(0.26, -0.5)
+    let wb = cn_deck_at(0.84, -0.5)
+    s.tour(walker, 0.0, holding(.Stroll, .Crate, SAFFRON), [stop_for(wb.x, wb.z, -0.4, holding(.Stand, .Crate, SAFFRON), 8, 4, 1), stop_for(wa.x, wa.z, 0.4, holding(.Stand, .Crate, SAFFRON), 8, 4, 1)])
+    let n = s.actors.len() - 1
+    for i in 0..s.actors[n].track.len() { let b = s.actors[n].track[i]; s.actors[n].track[i] = Beat { cel: b.cel, at: v3(b.at.x, cn_arch((b.at.x - cn_b0()) / (cn_b1() - cn_b0())), b.at.z) } }
+    s.actors[n].near = 0.3
+
+    let sm = cn_stall()
+    s.cn_placed(vendor(4), sm, v3(-0.8, 0.0, 0.15), 0.4, Doing { act: .Sell, far: 0.6, hold: .Fruit, dye: VERMILION })
+    s.cn_folk(wearing(kid(3), SAFFRON), cn_watcher_at(), -0.85, Doing { act: .Wave, side: 1.0 })
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.0, dye: CHESTNUT, side: -1.0 }, cn_watcher_at().add(v3(0.62, -0.04, -0.15)), -0.9, 12, 4)
+
+    let home = cn_home()
+    s.cn_placed(wearing(citizen(27), LAPIS), home.place(), v3(0.55, home.storey + 0.05, 0.38), 0.2, Doing { act: .Violin })
+    s.cn_folk(grower(3), v3(CN_SX1 - 0.05, CN_DECKY, -2.3), -1.25, Doing { act: .Water, far: 0.3, dye: SAFFRON })
+    let white = cn_row()[0]
+    s.cn_placed(wearing(citizen(30), SAFFRON), white.place(), v3(0.45, white.storey + 0.05, 0.38), 0.3, doing(.Wave))
+
+    s.part(CN_PART_HOIST, cn_hoist_at(), 24, 6, 110.0)
+
+    cn_below_folk(mut s)
+    s
+}
+
+fn Kit.cn_moving(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let id = i.to_u32()
+    if id >= CN_PART_FIGS {
+        let j = (id - CN_PART_FIGS).to_u64()
+        k.cn_fig(cn_figs()[j], stage.folk[CN_WHO_FIGS + j], t)
+        return
+    }
+    match id {
+        CN_PART_KEEPER => k.cn_wind(t, stage)
+        CN_PART_CHURN => k.cn_churn(t)
+        CN_PART_HOIST => k.cn_hoist(t)
+        30 | 31 => k.cn_paint_tile(i - 30, t, stage)
+        CN_PART_CARRIER => k.cn_carry_tiles(t, stage)
+        CN_PART_RAKER => k.cn_rake(t, stage)
+        _ => {}
+    }
+}

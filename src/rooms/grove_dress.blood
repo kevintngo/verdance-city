@@ -1,0 +1,104 @@
+namespace town
+
+fn Kit.gr_spur(mut k: Kit, root: V3, m: Xf, to: V3, colors: [u32], crop: u64, big: f32) {
+    let tip = m.point(to)
+    let over = m.point(to.add(v3(0.0, 0.32 * big, 0.22 * big)))
+    let end = tip.add(v3(0.0, 0.13, 0.0))
+    k.use(GR_TWIG, 0)
+    k.gr_limb([root, root.lerp(over, 0.5).add(v3(0.0, 0.18 * big, 0.0)), over, end], 0.05 * big, 0.012, 5, 7)
+    k.gr_cloud(over.add(m.dir(v3(0.0, 0.1, 0.12 * big))), v3(0.36, 0.24, 0.26).mul(big), colors, 0.12, 0.11, 2.6)
+    for j in 0..6 {
+        let q = over.lerp(end, f(j) / 8.0).add(v3(k.dice.sway(0.12), -0.06 - 0.08 * f(j % 2), k.dice.sway(0.08)))
+        k.gr_crop_fruit(q, 0.066, crop)
+    }
+    for j in 0..8 { k.use(GR_LEAF, gr_tone(colors, k.dice.span(0.2, 0.6))); k.leaf(over.lerp(end, f(j) / 8.0), v3(k.dice.sway(1.0), -0.4, 0.4).norm(), v3(0.0, 0.6, 1.0).norm(), 0.14, 0.08) }
+    k.gr_crop_fruit(tip.add(m.dir(v3(-0.03, 0.06, 0.06))), 0.066, crop)
+}
+
+fn Kit.gr_wall_spur(mut k: Kit, i: u64, lv: u64, colors: [u32], crop: u64) {
+    let m = gr_cast_at(i)
+    let to = gr_pick_to(i)
+    let tip = m.point(to)
+    let ahead = m.dir(v3(0.0, 0.0, 1.0))
+    let root = v3(tip.x + ahead.x * 0.5, tip.y + 0.25, gr_fz(lv) + 0.12)
+    let over = tip.add(v3(ahead.x * 0.22, 0.28, -0.12))
+    let end = tip.add(v3(0.0, 0.14, 0.0))
+    k.use(GR_TWIG, 0)
+    k.gr_limb([root, root.lerp(over, 0.5).add(v3(0.0, 0.1, 0.0)), over, end], 0.035, 0.012, 5, 6)
+    for j in 0..14 {
+        let q = root.lerp(over, 0.4).lerp(end, f(j) / 14.0).add(v3(k.dice.sway(0.1), k.dice.sway(0.08), k.dice.sway(0.06)))
+        k.use(GR_LEAF, gr_tone(colors, k.dice.span(0.2, 0.65)))
+        k.gr_spray(q, v3(k.dice.sway(1.0), k.dice.span(-0.5, 0.6), 0.3).norm(), v3(0.0, 0.5, 1.0).norm(), 0.12, 4)
+    }
+    for j in 0..4 { k.gr_crop_fruit(over.lerp(end, f(j) / 4.0).add(v3(k.dice.sway(0.06), -0.1 - 0.06 * f(j % 2), 0.04)), 0.068, crop) }
+    k.gr_crop_fruit(tip.add(v3(0.0, 0.06, 0.03)), 0.068, crop)
+}
+
+fn Kit.gr_windfalls(mut k: Kit, c: V3, rx: f32, rz: f32, n: u64, crop: u64) {
+    for i in 0..n { k.gr_crop_fruit(c.add(v3(k.dice.sway(rx), 0.05, k.dice.sway(rz))), 0.058, crop) }
+}
+
+fn Kit.gr_dress(mut k: Kit) {
+    let a = gr_apple_at()
+    k.gr_orchard(a, 3.4, 1.9, GR_GILDS, GR_APPLES[1], GR_APPLES[0], 0, 3)
+    for i in 0..2 {
+        let b = k.put(gr_ladder(i))
+        k.gr_steps(gr_rung(i))
+        k.at = b
+    }
+    k.gr_spur(a.add(v3(0.0, 1.35, 0.0)), gr_cast_at(GR_C_LADDER), gr_pick_to(GR_C_LADDER), GR_GILDS, 0, 1.2)
+    k.gr_wall_spur(GR_C_LADDER2, 1, GR_BRONZE, 0)
+    k.gr_wall_spur(GR_C_PICK, 0, GR_MAPLES, 1)
+    k.gr_wall_spur(GR_C_PICK2, 2, GR_WINES, 1)
+
+    k.gr_crate_stack(gr_flat(-3.1, -2.1), 0.15, 2, 0)
+    k.gr_crop_crate(gr_flat(-4.75, -1.45), 0.4, 0)
+    k.gr_basket(gr_cast_at(GR_C_GLEAN).point(v3(-0.4, 0.0, 0.1)), 0.16, GR_APPLES[1], GR_APPLES[0])
+    k.gr_windfalls(gr_flat(-3.6, -1.0), 1.3, 0.45, 14, 0)
+    k.gr_windfalls(gr_cast_at(GR_C_GLEAN).point(v3(0.0, 0.0, 0.5)), 0.25, 0.15, 4, 0)
+    k.gr_crate_stack(gr_flat(-1.25, -2.1), 0.2, 2, 1)
+    k.gr_crop_crate(gr_flat(-0.8, -1.75), -0.3, 1)
+
+    k.gr_press()
+    k.gr_crop_crate(gr_press_frame().point(v3(0.75, 0.0, 0.05)), -0.2, 0)
+    k.gr_jug(gr_press_frame().point(v3(0.42, 0.0, 0.62)), 1.2, OATMEAL)
+    k.gr_jug(gr_press_frame().point(v3(0.68, 0.0, 0.55)), 1.0, DENIM)
+
+    let c = k.put(gr_cart_frame())
+    k.gr_handcart(5)
+    k.at = c
+    k.gr_crate_stack(gr_flat(5.5, -1.95), -0.3, 3, 5)
+
+    k.gr_crop_crate(gr_deck_at(0, -3.3, -4.15), 0.2, 0)
+    k.gr_crate_stack(gr_deck_at(0, -2.7, -4.15), -0.2, 2, 0)
+    k.gr_basket(gr_deck_at(0, -3.75, -3.6), 0.17, GR_APPLES[1], GR_APPLES[2])
+    k.gr_crate_stack(gr_deck_at(0, 2.2, -4.2), -0.3, 2, 0)
+    k.gr_crop_crate(gr_deck_at(0, 1.55, -3.15), 0.1, 0)
+    k.gr_crop_crate(gr_deck_at(1, -4.65, -5.9), 0.4, 1)
+    k.gr_crate_stack(gr_deck_at(1, -3.1, -6.25), 0.1, 2, 1)
+    k.gr_basket(gr_deck_at(1, -3.3, -5.6), 0.18, GR_PEARS[1], GR_PEARS[2])
+    k.gr_crop_crate(gr_deck_at(1, 1.6, -6.2), -0.4, 1)
+    k.gr_lean_ladder(gr_deck_at(1, -2.35, -6.2), gr_deck_at(1, -2.35, -6.85).add(v3(0.0, 2.5, 0.0)), v3(1.0, 0.0, 0.0))
+
+    let g = gr_pole_goal()
+    let foot = gr_tree_foot()
+    let fs = gr_seen(foot)
+    let gs = gr_seen(g)
+    let from = gr_at(fs.x + 1.2, fs.y + 2.18, foot.z + 0.05)
+    let mid = from.lerp(g, 0.55).add(v3(0.0, 0.45, 0.0))
+    let end = g.add(v3(0.5, 0.35, 0.0))
+    k.use(GR_BARK, 0)
+    k.gr_limb([from, mid, g.add(v3(-0.1, 0.5, 0.0)), end], 0.16, 0.03, 5, 9)
+    k.gr_blaze(gs.x + 0.1, gs.y + 0.62, g.z - 0.4, 0.6, 0.3, 0.12, 0.3)
+    k.gr_kaki_bunch(g.add(v3(0.45, 0.2, 0.1)), 0.17, 3)
+    k.gr_kaki_bunch(g.add(v3(-0.35, 0.35, 0.05)), 0.16, 2)
+    k.gr_kaki_bunch(mid.add(v3(0.0, -0.2, 0.15)), 0.16, 2)
+    let s = k.put(gr_sized(gr_deck_at(2, -4.4, -7.8), 0.3, 1.3))
+    k.gr_crate_stack(V3 {}, 0.0, 3, 5)
+    k.gr_crate_stack(v3(0.6, 0.0, 0.05), -0.3, 2, 5)
+    k.at = s
+    let s2 = k.put(gr_sized(gr_deck_at(2, -0.8, -8.3), -0.2, 1.3))
+    k.gr_crate_stack(V3 {}, 0.0, 2, 5)
+    k.at = s2
+    k.gr_lean_ladder(gr_deck_at(2, -4.5, -8.3), foot.add(v3(-0.55, 2.6, 0.3)), v3(0.3, 0.0, 1.0).norm())
+}

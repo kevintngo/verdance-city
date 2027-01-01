@@ -1,0 +1,261 @@
+namespace town
+
+const CM_CITRUS_GREENS: [u32; 5] = [LICHEN, CLOVER, FERN, TILE_GREEN, SPRUCE]
+const CM_FIG_GREENS: [u32; 5] = [SUNLEAF, LICHEN, CLOVER, FERN, SPRUCE]
+
+fn Kit.cm_tub(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, pot: u32) -> f32 {
+    let h = r * 1.5
+    k.use(m.matt, pot)
+    k.turned(x, y, z, [v2(r * 0.7, 0.0), v2(r * 0.95, h * 0.5), v2(r, h * 0.88), v2(r * 1.08, h * 0.9), v2(r * 1.08, h), v2(r * 0.95, h)], 20)
+    k.use(m.glaze, if pot == CM_IVORY { CM_COBALT } else { CM_IVORY })
+    k.turned(x, y, z, [v2(r * 0.985, h * 0.58), v2(r * 1.01, h * 0.72)], 20)
+    k.use(TURF_CUT, 0)
+    k.turned(x, y, z, [v2(r * 0.95, h * 0.93), v2(0.0, h * 0.95)], 14)
+    y + h * 0.93
+}
+
+fn Kit.cm_citrus(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, r: f32, fruit: u32, seed: u32) {
+    let d = dice(seed)
+    let ch = min(tall * 0.36, r * 1.25)
+    let c = v3(x + d.sway(0.05), y + tall - ch, z)
+    let fork = v3(c.x, c.y - ch * 0.75, z)
+    let th = 0.03 + tall * 0.02
+    k.use(TREEBARK, 0)
+    k.soft_limb([v3(x, y - 0.03, z), v3(x + d.sway(0.06), mix(y, fork.y, 0.5), z), fork], [th * 1.4, th, th * 0.9], 4, 8)
+    let lobes: [(V3, f32); 9] = [(v3(0.0, 0.45, 0.0), 0.58), (v3(-0.55, 0.15, 0.1), 0.52), (v3(0.58, 0.2, 0.0), 0.54), (v3(-0.35, -0.35, 0.35), 0.50), (v3(0.38, -0.38, 0.3), 0.50), (v3(0.35, 0.62, -0.2), 0.42), (v3(-0.38, 0.6, -0.25), 0.42), (v3(0.0, -0.05, 0.45), 0.48), (v3(-0.7, -0.3, -0.1), 0.38)]
+    let long: f32 = if fruit == LEMON || fruit == YELLOW { 1.3 } else { 1.0 }
+    for i in 0..9 {
+        let q = lobes[i]
+        let p = c.add(q.0.per(v3(r, ch * 1.1, r * 0.7))).add(v3(d.sway(0.1), d.sway(0.1), 0.0).mul(r))
+        let s = q.1 * r * d.span(0.9, 1.12)
+        let e = v3(s, s * 0.9 * max(ch / r, 0.9), s * 0.8)
+        k.use(TREEBARK, 0)
+        k.soft_limb([fork, fork.lerp(p, 0.5).add(v3(0.0, 0.05, 0.0)), p], [th * 0.65, th * 0.45, th * 0.2], 3, 6)
+        k.foliage(p, e, CM_CITRUS_GREENS, clamp_(r * 0.22, 0.09, 0.2))
+        let n = (s * 14.0).to_u64() + 2
+        for j in 0..n {
+            let o = v3(d.sway(1.0), d.span(-0.9, 0.7), d.span(0.3, 1.0)).norm()
+            let fs = clamp_(r * 0.08, 0.045, 0.07)
+            k.use(PETAL, if j == 0 && i % 3 == 0 { CHARTREUSE } else { fruit })
+            k.ball(p.add(o.per(e).mul(1.08)), v3(fs, fs * long, fs), 10)
+        }
+    }
+}
+
+fn Kit.cm_fig_leaf(mut k: Kit, p: V3, dir: V3, face: V3, s: f32) {
+    let d = dir.go(face, -dir.dot(face)).norm()
+    let side = d.cross(face).norm()
+    for i in 0..5 {
+        let a = (f(i) - 2.0) * 0.62
+        let e = d.mul(cos(a)).go(side, sin(a))
+        let l = s * (1.0 - 0.18 * abs(f(i) - 2.0))
+        k.leaf(p, e, face, l, l * 0.55)
+    }
+}
+
+fn Kit.cm_fig_fruit(mut k: Kit, p: V3, s: f32, c: u32) {
+    k.use(PETAL, c)
+    k.turned(p.x, p.y - s * 1.6, p.z, [v2(0.0, 0.0), v2(s * 0.55, s * 0.25), v2(s * 0.6, s * 0.65), v2(s * 0.25, s * 1.3), v2(s * 0.08, s * 1.6)], 10)
+}
+
+fn Kit.cm_fig(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, wide: f32, seed: u32) {
+    let d = dice(seed)
+    let th = 0.03 + tall * 0.022
+    let fork = v3(x + d.sway(0.08), y + tall * 0.28, z)
+    k.use(TREEBARK, 0)
+    k.soft_limb([v3(x, y - 0.03, z), v3(x - 0.04, y + tall * 0.14, z), fork], [th * 1.5, th * 1.15, th], 4, 9)
+    let ch = tall * 0.30
+    let c = v3(fork.x, y + tall - ch * 1.1, z)
+    let lobes: [V3; 8] = [v3(0.0, 0.55, -0.1), v3(-0.6, 0.25, 0.0), v3(0.62, 0.3, -0.1), v3(-0.75, -0.35, 0.2), v3(0.75, -0.3, 0.2), v3(-0.25, -0.2, 0.5), v3(0.3, -0.1, 0.5), v3(0.05, -0.65, 0.3)]
+    let s = wide * 0.2
+    for i in 0..8 {
+        let p = c.add(lobes[i].per(v3(wide * 0.45, ch, wide * 0.3))).add(v3(d.sway(0.1), d.sway(0.1), 0.0).mul(wide * 0.5))
+        if i < 5 {
+            k.use(TREEBARK, 0)
+            k.soft_limb([fork, fork.lerp(p, 0.5).add(v3(lobes[i].x * 0.15, 0.0, 0.0)), p], [th * 0.7, th * 0.45, th * 0.2], 4, 7)
+        }
+        let e = v3(s * 1.15, s * 0.9, s * 0.8)
+        k.foliage(p, e, CM_FIG_GREENS, clamp_(s * 0.5, 0.1, 0.2))
+        let ls = clamp_(s * 0.7, 0.14, 0.28)
+        for q in 0..6 {
+            let a = f(q) / 6.0 * TAU + d.sway(0.4)
+            let out = v3(cos(a), sin(a) * 0.8 - 0.3, 0.2).norm()
+            k.use(BLADE, tone_of(CM_FIG_GREENS, 0.45 - out.y * 0.4 + d.sway(0.2)))
+            k.cm_fig_leaf(p.add(v3(out.x * e.x * 0.6, out.y * e.y * 0.6, e.z * 0.95)), out, v3(out.x * 0.4, 0.4, 1.0).norm(), ls)
+        }
+        for q in 0..3 {
+            let at = p.add(v3(d.sway(e.x * 0.8), -e.y * d.span(0.1, 0.8), e.z * 1.15))
+            k.cm_fig_fruit(at, clamp_(s * 0.2, 0.05, 0.08), if (i + q) % 5 == 0 { CHARTREUSE } else if (i + q) % 2 == 0 { MULBERRY } else { AUBERGINE })
+        }
+    }
+}
+
+fn Kit.cm_herb(mut k: Kit, x: f32, y: f32, z: f32, s: f32, kind: u64) {
+    let o = v3(x, y, z)
+    match kind % 6 {
+        0 => {
+            for i in 0..5 {
+                let a = f(i) * 2.4
+                let out = v3(cos(a) * 0.5, 1.0, sin(a) * 0.4).norm()
+                let tip = o.go(out, s * k.dice.span(0.8, 1.1))
+                k.mark([o, tip], 1.3, 6)
+                for j in 1..5 { for sd in [-1.0f32, 1.0] {
+                    k.use(BLADE, if (i + j) % 3 == 0 { LICHEN } else if i == 4 { MULBERRY } else { CLOVER })
+                    let l = s * (0.42 - 0.06 * f(j))
+                    k.leaf(o.lerp(tip, f(j) / 4.5), v3(sd, 0.3, k.dice.sway(0.6)).norm(), v3(0.0, 0.8, 0.6).norm(), l, l * 0.7)
+                } }
+            }
+        }
+        1 => {
+            for i in 0..9 {
+                let a = f(i) * 2.4
+                let out = v3(cos(a) * 0.45, 1.0, sin(a) * 0.35).norm()
+                let tip = o.go(out, s * k.dice.span(0.9, 1.4))
+                k.mark([o, tip], 1.4, 7)
+                for j in 0..7 {
+                    k.use(BLADE, if j % 2 == 0 { JADE } else { FERN })
+                    let sd: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+                    k.leaf(o.lerp(tip, 0.25 + 0.1 * f(j)), out.add(v3(sd * 0.7, 0.0, 0.2)).norm(), v3(0.0, 0.3, 1.0), s * 0.25, s * 0.07)
+                }
+                if i % 3 == 0 { k.use(PETAL, DUSK); k.ball(tip, v3(0.015, 0.015, 0.015), 6) }
+            }
+        }
+        2 => {
+            for i in 0..16 {
+                let out = v3(k.dice.sway(0.5), 1.0, k.dice.sway(0.3)).norm()
+                k.use(BLADE, if i % 2 == 0 { CLOVER } else { FERN })
+                let l = s * k.dice.span(0.8, 1.2)
+                k.leaf(o, out, v3(0.0, 0.2, 1.0), l, 0.022)
+                if i % 4 == 0 { k.use(PETAL, HEATHER); k.ball(o.go(out, l), v3(0.03, 0.03, 0.03), 8) }
+            }
+        }
+        3 => {
+            for i in 0..18 {
+                let a = f(i) * 2.4
+                let t = f(i) / 18.0
+                k.use(BLADE, [SAGE, CELADON, MOSS, SAGE][i % 4])
+                let out = v3(cos(a), 0.4 + t * 1.4, sin(a) * 0.7).norm()
+                k.leaf(o.add(v3(0.0, s * 0.3 * t, 0.0)), out, v3(0.0, 0.8, 0.6).norm(), s * 0.6, s * 0.24)
+            }
+        }
+        4 => {
+            for i in 0..9 {
+                let a = f(i) * 2.4
+                let tip = o.add(v3(cos(a) * s * 0.4, s * k.dice.span(0.5, 0.85), sin(a) * s * 0.3))
+                k.mark([o, tip], 1.2, 6)
+                k.clump(tip, v3(cos(a) * 0.4, 0.8, 0.6).norm(), s * 0.5, CANOPY, if i % 2 == 0 { CLOVER } else { LICHEN }, FERN)
+            }
+        }
+        _ => {
+            k.foliage(o.add(v3(0.0, s * 0.65, 0.0)), v3(s * 0.55, s * 0.55, s * 0.4), GREENS, max(s * 0.3, 0.07))
+            k.use(PETAL, VERMILION)
+            for i in 0..7 {
+                let p = o.add(v3(k.dice.sway(s * 0.45), s * k.dice.span(0.4, 1.0), s * 0.42))
+                k.dye = if i % 4 == 0 { MARIGOLD } else { VERMILION }
+                k.cm_kernel(p, p.add(v3(0.02, -s * 0.35, 0.02)), s * 0.06)
+            }
+        }
+    }
+}
+
+fn Kit.cm_herb_pot(mut k: Kit, x: f32, y: f32, z: f32, s: f32, kind: u64) {
+    k.clay_pot(x, y, z, s)
+    k.cm_herb(x, y + 0.25 * s, z, 0.30 * s, kind)
+}
+
+fn Kit.cm_beans(mut k: Kit, a: V3, b: V3, s: f32, bean: u32, flower: u32) {
+    k.use(BAMBOO, 0)
+    k.rod(a, b, 0.014, 5)
+    let l = b.sub(a).len()
+    let n = umax((l / 0.09).to_u64(), 4)
+    let line: Vec<V3> = []
+    for i in 0..n {
+        let t = f(i) / f(n)
+        let p = a.lerp(b, t * 0.97).add(v3(0.03 * sin(t * l * 9.0), 0.0, 0.02))
+        line.push(p)
+        if t < 0.06 { continue }
+        let sd: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let out = v3(sd, k.dice.span(-0.3, 0.5), k.dice.sway(0.6)).norm()
+        let hub = p.go(out, 0.07 * s)
+        for j in 0..3 {
+            k.use(BLADE, tone_of(GREENS, k.dice.span(0.15, 0.85)))
+            let e = out.add(v3(0.0, (f(j) - 1.0) * 0.8 - 0.2, k.dice.sway(0.4))).norm()
+            let q = 0.13 * s * k.dice.span(0.8, 1.2)
+            k.leaf(hub, e, v3(sd * 0.3, 0.4, 1.0).norm(), q, q * 0.75)
+        }
+        if i % 4 == 1 {
+            k.use(PETAL, bean)
+            for j in 0..3 {
+                let h = hub.add(v3(0.03 * f(j) - 0.03, 0.0, 0.05))
+                k.tube([h, h.add(v3(0.015, -0.10 * s, 0.01)), h.add(v3(0.0, -0.20 * s, 0.0))], [0.010, 0.018 * s, 0.005], 5)
+            }
+        }
+        if flower > 0 && i % 5 == 3 { k.use(PETAL, flower); for j in 0..3 { k.ball(hub.add(v3(sd * 0.06, 0.04 * f(j), 0.06)), v3(0.022, 0.02, 0.02), 6) } }
+    }
+    k.mark(line, 1.4, 6)
+}
+
+fn Kit.cm_grapes(mut k: Kit, p: V3, s: f32, c: u32) {
+    k.use(PETAL, c)
+    for j in 0..5 {
+        let n = 5 - j
+        for i in 0..n {
+            let a = f(i) / f(n) * TAU + f(j)
+            let r = 0.016 * f(n) * s
+            k.ball(p.add(v3(cos(a) * r, -0.04 * f(j) * s - 0.04, sin(a) * r)), v3(0.028, 0.03, 0.028).mul(s), 7)
+        }
+    }
+}
+
+fn Kit.cm_vine_run(mut k: Kit, a: V3, b: V3, sag: f32, grape: u32) {
+    let n = umax((b.sub(a).len() / 0.08).to_u64(), 6)
+    let line: Vec<V3> = [slung(a, b, sag, f(i) / f(n)) for i in 0..n + 1]
+    k.use(TREEBARK, 0)
+    k.tube(line, [0.02], 5)
+    for i in 1..n {
+        let p = line[i]
+        for s in [-1.0f32, 1.0] {
+            k.use(BLADE, tone_of(GREENS, k.dice.span(0.1, 0.9)))
+            let l = k.dice.span(0.13, 0.2)
+            k.leaf(p, v3(s * k.dice.span(0.3, 1.0), k.dice.span(-1.0, 0.5), 0.3).norm(), v3(0.0, 0.4, 1.0).norm(), l, l * 0.85)
+        }
+        if i % 6 == 3 { k.cm_grapes(p.add(v3(0.0, -0.03, 0.06)), 1.1, grape) }
+    }
+}
+
+fn Kit.cm_berry_basket(mut k: Kit, x: f32, y: f32, z: f32, drop: f32, s: f32) {
+    let c = y - drop
+    let r = 0.15 * s
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.5; k.mark([v3(x, y, z), v3(x, c + 0.35 * s, z), v3(x + cos(a) * r, c, z + sin(a) * r)], 1.1, 7) }
+    k.use(WICKER, 0)
+    k.turned(x, c - r, z, [v2(0.0, 0.0), v2(r * 0.6, r * 0.2), v2(r, r * 0.8), v2(r, r), v2(0.0, r * 0.95)], 14)
+    k.foliage(v3(x, c + r * 0.3, z), v3(r * 1.3, r * 0.7, r * 1.1), GREENS, 0.1)
+    for i in 0..6 {
+        let a = f(i) / 6.0 * PI - 0.2 + k.dice.sway(0.2)
+        let p = v3(x + cos(a) * r, c, z + sin(a) * r * 0.8 + 0.03)
+        let n = (k.dice.span(0.2, 0.6) * s / 0.08).to_u64()
+        let line: Vec<V3> = [p]
+        for j in 0..n {
+            p = p.add(v3(k.dice.sway(0.02) + cos(a) * 0.012, -0.08, 0.004))
+            line.push(p)
+            k.use(BLADE, [CLOVER, FERN, LICHEN][(i + j) % 3])
+            let sd: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+            k.leaf(p, v3(sd * 0.8, -0.5, 0.2).norm(), v3(0.0, 0.3, 1.0).norm(), 0.08, 0.07)
+            if j % 2 == 1 { k.use(PETAL, VERMILION); k.cm_kernel(p.add(v3(0.0, 0.0, 0.03)), p.add(v3(0.0, -0.06, 0.04)), 0.025) }
+        }
+        k.mark(line, 1.0, 6)
+    }
+}
+
+fn Kit.cm_chard(mut k: Kit, x: f32, y: f32, z: f32, s: f32, stem: u32) {
+    for i in 0..8 {
+        let a = f(i) * 2.4
+        let out = v3(cos(a), 0.0, sin(a) * 0.7)
+        let base = v3(x, y, z)
+        let neck = base.go(out, 0.10 * s).add(v3(0.0, 0.22 * s * k.dice.span(0.8, 1.2), 0.0))
+        k.use(PETAL, stem)
+        k.rod(base, neck.go(out, 0.05 * s).add(v3(0.0, 0.1 * s, 0.0)), 0.012 * s, 5)
+        k.use(BLADE, if i % 2 == 0 { FERN } else { CLOVER })
+        k.leaf(neck, out.add(v3(0.0, 1.3, 0.0)).norm(), v3(out.x * 0.5, 0.4, 1.0).norm(), 0.32 * s, 0.2 * s)
+    }
+}

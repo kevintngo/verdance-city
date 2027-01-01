@@ -1,0 +1,332 @@
+namespace town
+
+const TR_BACK: f32 = -8.0
+const TR_W0: f32 = -3.0
+const TR_W1: f32 = -3.8
+const TR_W2: f32 = -4.6
+const TR_W3: f32 = -6.0
+const TR_X1: f32 = -4.3
+const TR_X2: f32 = -1.7
+
+fn tr_flat(x0: f32, x1: f32, y: f32) -> Vec<V2> { tr_line(x0, x1, umax(((x1 - x0) * 3.0).to_u64(), 2), { _ => y }) }
+
+fn tr_cap_at(x: f32) -> f32 {
+    through([v2(1.62, 8.72), v2(2.3, 8.98), v2(3.4, 9.16), v2(4.4, 9.08), v2(5.1, 8.78), v2(5.55, 8.35), v2(5.9, 7.8)], x)
+}
+fn tr_crown_at(x: f32) -> f32 { through([v2(-3.2, 8.6), v2(-2.1, 9.75), v2(-0.8, 10.75), v2(0.8, 11.35), v2(2.4, 11.5), v2(3.8, 11.2), v2(4.8, 10.5), v2(5.5, 9.6), v2(5.95, 8.7)], x) }
+
+fn Kit.tr_core(mut k: Kit, m: TrLooks, span: V2, low: f32, top: f32, bays: [TrBay]) {
+    k.use(m.earth, 0)
+    k.box(span.x, low, TR_BACK, span.y, top, -4.2)
+    let edge = span.x
+    for b in bays {
+        k.use(m.earth, 0)
+        k.box(edge, low, -4.2, b.x0 - 0.07, top, -0.30)
+        k.box(b.x0 - 0.07, b.y1 + 0.07, -4.2, b.x1 + 0.07, max(top, b.y1 + 0.1), -0.30)
+        edge = b.x1 + 0.07
+        k.tr_surround(m, b)
+    }
+    k.use(m.earth, 0)
+    k.box(edge, low, -4.2, span.y, top, -0.30)
+}
+
+fn Kit.tr_body(mut k: Kit, m: TrLooks, span: V2, y0: f32, y1: f32, bays: [TrBay]) {
+    let top = y1 - TR_ROOF
+    let low = if y0 < 0.5 { -0.1 } else { y0 - 0.14 }
+    let holes: Vec<Vec<V2>> = [tr_mouth(b, 0.0) for b in bays]
+    k.use(m.earth, 0)
+    k.plate([v2(span.x - 0.06, low), v2(span.y + 0.06, low), v2(span.y, top + 0.03), v2(span.x, top + 0.03)], holes, -0.30, 0.06)
+    k.tr_core(m, span, low, top, bays)
+    k.tr_turf_roof(m, tr_flat(span.x - 0.12, span.y + 0.12, y1), 0.16, TR_BACK, 0.17)
+    k.tr_vigas(m, span.x + 0.1, span.y - 0.1, top + 0.06, 0.0, 0.30, 0.55)
+}
+
+fn Kit.tr_vigas(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, z: f32, out: f32, gap: f32) {
+    let n = umax(((x1 - x0) / gap + 0.5).to_u64(), 1)
+    for i in 0..n + 1 {
+        let x = mix(x0, x1, f(i) / f(n))
+        let e = z + out + k.dice.sway(0.03)
+        k.use(m.wood, 0)
+        k.rod(v3(x, y, z), v3(x, y, e), 0.055, 10)
+        k.use(PAINTED, TR_OCHRE)
+        k.spot2(x, y, e + 0.004, 0.045, 0.045)
+    }
+}
+
+fn Kit.tr_surround(mut k: Kit, m: TrLooks, b: TrBay) {
+    let line = tr_mouth(b, 0.0)
+    k.use(m.blush, 0)
+    k.sweep(lift(line, 0.06), [v2(-0.15, -0.02), v2(-0.14, 0.04), v2(-0.10, 0.08), v2(-0.04, 0.08), v2(0.0, 0.05), v2(0.01, 0.0), v2(0.01, -0.42)], v3(0.0, 0.0, 1.0), false)
+    k.use(m.zellige, 0)
+    k.sweep(lift(line, 0.06), [v2(-0.205, -0.01), v2(-0.205, 0.02), v2(-0.13, 0.02)], v3(0.0, 0.0, 1.0), false)
+    k.tr_box(m.pave, 0, b.x0 - 0.2, b.y0 - 0.09, -0.05, b.x1 + 0.2, b.y0 + 0.004, 0.17)
+}
+
+fn tr_offset(line: [V2], d: f32) -> Vec<V2> {
+    let n = line.len()
+    let out: Vec<V2> = []
+    for i in 0..n {
+        let e = line[umin(i + 1, n - 1)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+        out.push(v2(line[i].x - e.y * d, line[i].y + e.x * d))
+    }
+    out
+}
+fn tr_ribbon(line: [V2], lo: f32, hi: f32) -> Vec<V2> {
+    let out = tr_offset(line, lo)
+    let up = tr_offset(line, hi)
+    for i in 0..up.len() { out.push(up[up.len() - 1 - i]) }
+    out
+}
+fn tr_slice(line: [V2], x0: f32, x1: f32) -> Vec<V2> {
+    let out: Vec<V2> = []
+    for p in line { if p.x >= x0 && p.x <= x1 { out.push(p) } }
+    out
+}
+
+fn Kit.tr_vault_roof(mut k: Kit, m: TrLooks, line: [V2], d0: f32, d1: f32, zf: f32, zb: f32, skin_: u32, dye: u32) {
+    k.use(m.wood, 0)
+    k.prism(tr_ribbon(tr_slice(line, d0, d1), -TR_ROOF, -0.30), zb, zf - 0.08)
+    k.use(m.blush, 0)
+    k.prism(tr_ribbon(line, -0.32, -0.10), zb, zf)
+    k.use(skin_, dye)
+    k.prism(tr_ribbon(line, -0.12, 0.0), zb, zf + 0.05)
+}
+
+fn Kit.tr_vault_ribs(mut k: Kit, m: TrLooks, line: [V2], z0: f32, z1: f32, n: u64) {
+    k.use(m.blush, 0)
+    for i in 0..n {
+        let z = mix(z0, z1, f(i) / f(umax(n, 2) - 1))
+        k.tube(lift(line, z), [0.07], 8)
+    }
+}
+
+fn Kit.tr_shells(mut k: Kit, m: TrLooks) {
+    k.tr_body(m, TR_B0, TR_F0, TR_F1, [TR_STUDIO, TR_KITCHEN])
+    k.tr_body(m, TR_B1, TR_F1, TR_F2, [TR_LIVING])
+    k.tr_box(m.stone, 0, TR_B0.x - 0.1, -0.05, -0.2, TR_B0.y + 0.1, 0.14, 0.10)
+
+    let b = TR_MUSIC
+    let right = TR_B2.y
+    let cap_ = tr_line(1.62, 5.72, 48, { x => tr_cap_at(x) })
+    let face_: Vec<V2> = [v2(TR_B2.x - 0.04, TR_F2 - 0.14), v2(right + 0.04, TR_F2 - 0.14)]
+    let under = tr_line(TR_B2.x, right, 36, { x => tr_cap_at(x) - 0.25 })
+    for i in 0..under.len() { face_.push(under[under.len() - 1 - i]) }
+    k.use(m.earth, 0)
+    k.plate(face_, [tr_mouth(b, 0.0)], -0.30, 0.06)
+    k.use(m.earth, 0)
+    k.tr_under(under, -0.05, TR_F2 - 0.3, TR_BACK, -4.2)
+    k.tr_core(m, v2(TR_B2.x, right), TR_F2 - 0.14, 8.05, [b])
+    k.use(m.earth, 0)
+    k.tr_under(tr_slice(under, 0.0, b.x0), 0.0, 8.0, -4.2, -0.30)
+    k.tr_under(tr_slice(under, b.x1, 9.0), 0.0, 8.0, -4.2, -0.30)
+    k.tr_under(under, 0.0, 8.0, -4.2, -3.9)
+    k.tr_vault_roof(m, cap_, 0.0, 7.0, 0.16, -5.4, m.tile, 0)
+    k.tr_vault_ribs(m, tr_offset(cap_, 0.0), -1.6, -5.2, 3)
+    k.tr_medallion(m, b.mid(), 8.86, 0.17, 0.2)
+}
+
+fn Kit.tr_medallion(mut k: Kit, m: TrLooks, x: f32, y: f32, z: f32, r: f32) {
+    k.use(m.blush, 0); k.tr_disc(x, y, z, r, 0.2)
+    k.use(m.clay, TR_TILE); k.tr_disc(x, y, z + 0.01, r * 0.82, 0.02)
+    k.dye = TR_CREAM
+    for i in 0..12 {
+        let a = f(i) / 12.0 * TAU
+        k.spot2(x + cos(a) * r * 0.66, y + sin(a) * r * 0.66, z + 0.014, r * 0.08, r * 0.08)
+    }
+    k.dye = TR_OCHRE
+    k.prism([v2(x, y - r * 0.48), v2(x + r * 0.48, y), v2(x, y + r * 0.48), v2(x - r * 0.48, y)], z + 0.01, z + 0.02)
+    k.dye = TR_CREAM
+    k.prism([v2(x, y - r * 0.24), v2(x + r * 0.24, y), v2(x, y + r * 0.24), v2(x - r * 0.24, y)], z + 0.02, z + 0.026)
+}
+
+fn Kit.tr_glimpse(mut k: Kit, m: TrLooks, a: f32, b: f32, y0: f32, h: f32, z: f32, kind: u64, seed: u32) {
+    let d = dice(seed)
+    let w = b - a
+    let c = (a + b) * 0.5
+    k.use(m.inner, 0)
+    k.tr_quad(a, y0, b, y0 + h * 0.42, z + 0.012)
+    k.use(m.inner2, CEDAR)
+    k.tr_quad(a, y0, b, y0 + 0.10, z + 0.014)
+    let tone = [MADDER, TR_TILE, TR_SAGE3, INDIGO, TR_OCHRE, PLUM][d.among(6)]
+    match kind % 5 {
+        0 => {
+            let top = y0 + min(h * 0.8, 1.3)
+            k.use(m.inner2, UMBER); k.tr_quad(a + 0.08, y0, b - 0.08, top, z + 0.016)
+            for r in 0..4 {
+                let y = y0 + 0.08 + 0.3 * f(r)
+                if y + 0.25 > top { break }
+                k.dye = CEDAR; k.tr_quad(a + 0.08, y - 0.03, b - 0.08, y, z + 0.019)
+                let x = a + 0.18
+                while x < b - 0.16 {
+                    let q = d.span(0.05, 0.075)
+                    k.dye = [TERRACOTTA, OCHRE, TR_TILE, OATMEAL, TR_SAGE2, BARNRED][d.among(6)]
+                    k.spot2(x, y + q * 1.1, z + 0.018, q, q * 1.15)
+                    k.tr_quad(x - q * 0.5, y + q * 1.8, x + q * 0.5, y + q * 2.6, z + 0.018)
+                    x += q * 2.0 + 0.03
+                }
+            }
+        }
+        1 => {
+            k.use(m.inner2, UMBER)
+            k.tr_quad(c - 0.26, y0 + 0.3, c + 0.26, y0 + 0.36, z + 0.02)
+            k.tr_quad(c - 0.22, y0, c - 0.18, y0 + 0.3, z + 0.02); k.tr_quad(c + 0.18, y0, c + 0.22, y0 + 0.3, z + 0.02)
+            k.dye = tone; k.tr_quad(c - 0.22, y0 + 0.36, c + 0.22, y0 + 0.42, z + 0.02)
+            let top = y0 + min(h * 0.85, 1.25)
+            let low = min(y0 + 0.62, top - 0.2)
+            k.tr_quad(c - 0.18, low, c + 0.18, top, z + 0.016)
+            k.dye = OATMEAL
+            for i in 0..3 { let y = mix(low, top, 0.2 + 0.3 * f(i)); k.tr_quad(c - 0.18, y - 0.025, c + 0.18, y + 0.025, z + 0.018) }
+        }
+        2 => {
+            k.use(m.inner2, TERRACOTTA); k.flat([v3(c - 0.1, y0, z + 0.02), v3(c + 0.1, y0, z + 0.02), v3(c + 0.13, y0 + 0.24, z + 0.02), v3(c - 0.13, y0 + 0.24, z + 0.02)])
+            for i in 0..11 {
+                let t = f(i) / 10.0
+                let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+                k.dye = if i % 3 == 0 { TR_SAGE1 } else { TR_SAGE3 }
+                k.leaf(v3(c, y0 + 0.24 + t * min(h * 0.5, 0.7), z + 0.022 + 0.001 * f(i)), v3(s, 0.5 - t * 0.2, 0.0).norm(), v3(0.0, 0.0, 1.0), min(w * 0.4, 0.26), 0.12)
+            }
+        }
+        3 => {
+            k.use(m.inner2, UMBER); k.tr_quad(a + 0.06, y0 + 0.42, b - 0.06, y0 + 0.47, z + 0.02)
+            k.tr_quad(a + 0.12, y0, a + 0.16, y0 + 0.42, z + 0.02); k.tr_quad(b - 0.16, y0, b - 0.12, y0 + 0.42, z + 0.02)
+            k.dye = tone; k.spot2(c - 0.08, y0 + 0.56, z + 0.02, 0.07, 0.09); k.tr_quad(c - 0.11, y0 + 0.6, c - 0.05, y0 + 0.72, z + 0.02)
+            k.dye = MARIGOLD; k.spot2(c + 0.12, y0 + 0.51, z + 0.021, 0.08, 0.04)
+            if h > 1.15 {
+                k.dye = UMBER; k.tr_quad(a + 0.08, y0 + 0.95, b - 0.08, y0 + 0.98, z + 0.02)
+                for i in 0..3 { k.dye = [OATMEAL, TR_TILE, TERRACOTTA][i]; k.spot2(mix(a + 0.18, b - 0.18, f(i) / 2.0), y0 + 1.03, z + 0.021, 0.06, 0.05) }
+            }
+        }
+        _ => {
+            k.use(m.inner2, UMBER); k.prism(rounded2(a + 0.04, y0, b - 0.04, y0 + 0.62, 0.08), z + 0.015, z + 0.017)
+            k.dye = tone; k.prism(rounded2(a + 0.02, y0 + 0.08, b - 0.02, y0 + 0.40, 0.06), z + 0.018, z + 0.02)
+            k.dye = IVORY; k.spot2(c, y0 + 0.46, z + 0.021, w * 0.3, 0.07)
+            if h > 1.15 {
+                k.dye = if tone == MADDER { TR_TILE } else { MADDER }; k.tr_quad(c - 0.2, y0 + 0.8, c + 0.2, y0 + 1.08, z + 0.016)
+                k.dye = SAFFRON; k.prism([v2(c, y0 + 0.84), v2(c + 0.12, y0 + 0.94), v2(c, y0 + 1.04), v2(c - 0.12, y0 + 0.94)], z + 0.017, z + 0.019)
+            }
+        }
+    }
+}
+
+fn Kit.tr_window(mut k: Kit, m: TrLooks, x: f32, y: f32, w: f32, h: f32, z: f32, kind: u64, seed: u32) {
+    let d = dice(seed)
+    let a = w * 0.5
+    let mouth = hole(x, y, w, h, .Round)
+    let spring = y + h - a
+    k.use(if kind == 1 { m.shade } else if kind == 2 { m.dim } else { m.sky }, 0)
+    k.prism(mouth, z, z + 0.01)
+    match kind {
+        1 => k.tr_glimpse(m, x - a + 0.03, x + a - 0.03, y, spring - y + a * 0.3, z, seed.to_u64(), d.seed())
+        2 => {
+            k.use(m.inner, 0); k.prism(hole(x, y + 0.05, w - 0.1, h - 0.1, .Round), z + 0.01, z + 0.012)
+            k.use(OAK, TR_OCHRE)
+            let n = umax((w / 0.11).to_u64(), 3)
+            for i in 1..n {
+                let q = x - a + w * f(i) / f(n)
+                let t = (q - x) / a
+                k.box(q - 0.012, y, z + 0.03, q + 0.012, spring + a * sqrt(1.0 - t * t), z + 0.05)
+            }
+            let r = y + 0.11
+            while r < y + h - 0.05 {
+                let hw = if r < spring { a } else { sqrt(a * a - (r - spring) * (r - spring)) }
+                k.box(x - hw, r - 0.012, z + 0.03, x + hw, r + 0.012, z + 0.055)
+                r += 0.11
+            }
+        }
+        _ => {
+            k.use(m.glass2, 0)
+            k.ridge(x - a, x + a, y, z + 0.012, 6, { u => y + min(h * 0.6, 0.95) + 0.06 * sin((x + u) * 3.0) })
+            k.use(m.glass, 0)
+            k.ridge(x - a, x + a, y, z + 0.014, 6, { u => y + min(h * 0.42, 0.7) + 0.08 * sin((x + u) * 2.3) })
+            k.use(m.far, 0)
+            k.ridge(x - a, x + a, y, z + 0.016, 6, { u => y + min(h * 0.25, 0.4) + 0.05 * sin((x + u) * 5.0) })
+            k.faint_mark([v3(x - a * 0.5, y + h * 0.45, z + 0.024), v3(x + a * 0.2, y + h * 0.72, z + 0.024)], 2.2, 1, 0.6)
+        }
+    }
+    if kind != 2 {
+        k.tr_box(m.wood, 0, x - 0.018, y, z, x + 0.018, y + h, z + 0.05)
+        k.box(x - a, spring - 0.018, z, x + a, spring + 0.018, z + 0.05)
+        if kind == 1 || d.roll() < 0.4 {
+            k.use(FABRIC, [TR_CREAM, TR_SAGE1, TR_OCHRE, MADDER][d.among(4)])
+            let cw = w * d.span(0.2, 0.3)
+            let sg: f32 = if d.roll() < 0.5 { 1.0 } else { -1.0 }
+            let c = x - sg * a
+            k.sheet(6, 6, { u, v => let g = cw * (1.0 - 0.45 * sin(v * PI) * (1.0 - v * 0.5)); v3(c + sg * u * g, mix(y, spring, v), z + 0.035 + 0.01 * sin(u * 14.0)) })
+        }
+    }
+    k.use(m.blush, 0)
+    k.sweep(lift(mouth, z), [v2(-0.10, -0.01), v2(-0.09, 0.05), v2(-0.04, 0.07), v2(0.0, 0.05), v2(0.01, 0.0)], v3(0.0, 0.0, 1.0), false)
+    k.tr_box(m.blush, 0, x - a - 0.12, y - 0.1, z, x + a + 0.12, y, z + 0.12)
+    k.tr_box(m.zellige, 0, x - a, y - 0.2, z, x + a, y - 0.1, z + 0.02)
+    if kind == 3 {
+        for s in [-1.0f32, 1.0] {
+            let c = x + s * (a + 0.1 + a * 0.45)
+            k.tr_box(SLATS, TR_TILE, c - a * 0.45, y + 0.02, z + 0.02, c + a * 0.45, spring, z + 0.06)
+            k.use(m.wood, 0)
+            for q in [0.2f32, 0.8] { let yy = mix(y, spring, q); k.box(c - a * 0.45, yy - 0.02, z + 0.06, c + a * 0.45, yy + 0.02, z + 0.075) }
+        }
+    }
+}
+
+fn Kit.tr_arcade(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, h: f32, z: f32, kinds: [u64], seed: u32) {
+    let n = kinds.len()
+    let bay = (x1 - x0) / f(n)
+    for i in 0..n {
+        let w = min(bay * if kinds[i] == 3 { 0.48 } else { 0.66 }, 0.85)
+        k.tr_window(m, x0 + bay * (f(i) + 0.5), y, w, h, z, kinds[i], seed + i.to_u32() * 7)
+    }
+}
+
+fn Kit.tr_awning(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, z: f32, out: f32, drop: f32, cloth_: u32) {
+    let n = umax(((x1 - x0) / 0.5).to_u64(), 1)
+    k.skin(n * 6, 6, { _, _ => (cloth_, 0u32) }, { u, v => v2(v * out, u * (x1 - x0)) }, { u, v =>
+        let q = u * f(n)
+        let sag = 0.05 * sin((q - std.f32.floor(q)) * PI)
+        v3(mix(x0, x1, u), y - drop * v - sag * v - 0.05 * sin(v * PI), z + out * v)
+    })
+    k.skin(n * 6, 2, { _, _ => (cloth_, 0u32) }, { u, v => v2(v * 0.2, u * (x1 - x0)) }, { u, v =>
+        let q = u * f(n)
+        let sag = 0.05 * sin((q - std.f32.floor(q)) * PI)
+        v3(mix(x0, x1, u), y - drop - sag - v * (0.14 + 0.06 * sin((q * 3.0 - std.f32.floor(q * 3.0)) * PI)), z + out)
+    })
+    k.use(m.wood, 0)
+    for x in [x0 + 0.05, x1 - 0.05] { k.rod(v3(x, y - drop - 0.55, z), v3(x, y - drop, z + out), 0.022, 6) }
+    k.rod(v3(x0, y - drop, z + out), v3(x1, y - drop, z + out), 0.02, 6)
+}
+
+fn Kit.tr_parapet(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, z: f32, h: f32) {
+    k.tr_box(m.cob, 0, x0, y - 0.05, z - 0.16, x1, y + h - 0.06, z)
+    k.use(m.blush, 0)
+    k.tube([v3(x0, y + h - 0.07, z - 0.08), v3(x1, y + h - 0.07, z - 0.08)], [0.09], 10)
+    for x in [x0, x1] { k.ball(v3(x, y + h - 0.07, z - 0.08), v3(0.09, 0.09, 0.09), 10) }
+}
+
+fn Kit.tr_wing(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, seed: u32, kinds: [u64]) {
+    let top = y1 - TR_ROOF
+    k.tr_box(m.earth, 0, x0, y0 - 0.6, TR_BACK, x1, top + 0.02, z)
+    k.tr_arcade(m, x0 + 0.2, x1 - 0.25, y0 + 0.62, 1.5, z, kinds, seed)
+    k.tr_turf_roof(m, tr_flat(x0 - 0.12, x1, y1), z + 0.26, TR_BACK, 0.17)
+    k.tr_vigas(m, x0 + 0.15, x1 - 0.2, top - 0.04, z, 0.36, 0.6)
+}
+
+fn Kit.tr_wings(mut k: Kit, m: TrLooks) {
+    k.tr_wing(m, TR_X1, TR_B1.x + 0.1, TR_F1, TR_F2, TR_W1, 5, [3u64, 1, 2, 0])
+    k.tr_wing(m, TR_X2, TR_B2.x + 0.4, TR_F2, TR_F3, TR_W2, 9, [1u64, 2, 3])
+    k.tr_awning(m, -4.15, -2.3, TR_F1 + 2.3, TR_W1, 0.85, 0.2, m.weave2)
+
+    let line = tr_line(-3.1, 5.9, 60, { x => tr_crown_at(x) })
+    k.use(m.earth, 0)
+    k.tr_under(tr_line(-3.0, 5.8, 56, { x => tr_crown_at(x) }), -0.25, TR_F3 - 0.6, TR_BACK - 1.5, TR_W3)
+    let kinds: [u64; 6] = [2, 1, 0, 1, 2, 1]
+    for i in 0..6 {
+        let x = -1.0 + 1.02 * f(i)
+        let h = min(tr_crown_at(x - 0.4), tr_crown_at(x + 0.4)) - TR_ROOF - 0.2 - (TR_F3 + 0.4)
+        k.tr_window(m, x, TR_F3 + 0.4, 0.66, min(h, 1.7), TR_W3, kinds[i], 13 + i.to_u32() * 3)
+    }
+    k.tr_medallion(m, -2.05, TR_F3 + 0.42, TR_W3 + 0.03, 0.22)
+    k.tr_vault_roof(m, line, -2.0, 5.2, TR_W3 + 0.3, TR_BACK - 1.5, m.adobe, 0)
+    k.use(m.tile, 0)
+    k.prism(tr_ribbon(line, -0.05, 0.03), TR_W3 - 1.0, TR_W3 + 0.1)
+    k.tr_vault_ribs(m, line, TR_W3 + 0.2, TR_BACK - 1.2, 5)
+    k.tr_box(m.earth, 0, -2.9, TR_F1, TR_BACK - 1.5, 5.5, TR_F3 - 0.5, TR_W3 - 0.6)
+}

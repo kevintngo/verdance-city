@@ -1,0 +1,265 @@
+namespace town
+
+const CM_LAPIS: u32 = 150
+const CM_COBALT: u32 = 151
+const CM_TURQ: u32 = 152
+const CM_DEEPTEAL: u32 = 153
+const CM_SAFFRON: u32 = 154
+const CM_IVORY: u32 = 155
+const CM_NIGHT: u32 = 156
+const CM_APRICOT: u32 = 157
+const CM_AQUA: u32 = 158
+const CM_LIME: u32 = 164
+const CM_BUFF: u32 = 165
+const CM_HONEYWOOD: u32 = 166
+const CM_DARKWOOD: u32 = 167
+const CM_CLAYWALL: u32 = 169
+const CM_MADDER: u32 = 172
+const CM_STONEWARM: u32 = 174
+const CM_BRONZE: u32 = 175
+const CM_AZURE: u32 = 176
+const CM_WHEAT: u32 = 181
+const CM_BARLEY: u32 = 182
+const CM_MAIZE: u32 = 183
+const CM_SORGHUM: u32 = 184
+const CM_MILLET: u32 = 185
+const CM_BLACKRICE: u32 = 186
+const CM_BLUEMAIZE: u32 = 187
+const CM_PEA: u32 = 188
+const CM_LENTIL: u32 = 189
+const CM_KIDNEY: u32 = 190
+const CM_CHICKPEA: u32 = 191
+const CM_FLAX: u32 = 192
+const CM_AMARANTH: u32 = 193
+const CM_OATS: u32 = 194
+const CM_SACK: u32 = 195
+const CM_SACK2: u32 = 196
+const CM_CLAYPOT: u32 = 197
+const CM_CLAYPOT2: u32 = 198
+const CM_LINING: u32 = 199
+const CM_BEDDING: u32 = 207
+
+fn cm_paints(mut p: Vec<V3>) {
+    while p.len() < 150 { p.push(v3(1.0, 0.0, 1.0)) }
+    for c in [
+        v3(0.13, 0.25, 0.62), v3(0.20, 0.38, 0.74), v3(0.16, 0.62, 0.66), v3(0.07, 0.38, 0.44), v3(0.93, 0.64, 0.22),
+        v3(0.96, 0.91, 0.80), v3(0.10, 0.14, 0.36), v3(0.86, 0.45, 0.30), v3(0.52, 0.82, 0.80), v3(0.86, 0.93, 0.97),
+        v3(0.68, 0.82, 0.90), v3(0.50, 0.66, 0.78), v3(0.36, 0.48, 0.60), v3(0.20, 0.30, 0.42), v3(0.95, 0.90, 0.80),
+        v3(0.86, 0.74, 0.56), v3(0.84, 0.60, 0.36), v3(0.46, 0.30, 0.20), v3(0.62, 0.68, 0.52), v3(0.88, 0.70, 0.56),
+        v3(0.72, 0.93, 1.0), v3(0.42, 0.70, 0.86), v3(0.66, 0.26, 0.20), v3(0.74, 0.79, 0.66), v3(0.84, 0.78, 0.68),
+        v3(0.62, 0.46, 0.26), v3(0.36, 0.58, 0.84), v3(0.62, 0.50, 0.54),
+        v3(0.30, 0.50, 0.60), v3(0.42, 0.50, 0.66), v3(0.56, 0.82, 0.95),
+    ] { p.push(c) }
+    for c in [
+        0xeaa92au32, 0xcf8a3c, 0xf5c21a, 0xb8432a, 0xead08a, 0x3e3040, 0x4a5c9c, 0x86a83a,
+        0xe8762a, 0x8c2426, 0xe8c48e, 0x7a4a2a, 0xb82c58, 0xf2e6c4,
+        0xc8a06a, 0xa8824f, 0xc0582e, 0xd98a4a,
+        0x10204a, 0x152c60, 0x1b3c78, 0x24508e, 0x3468a4, 0x5688b8, 0x94b6cc, 0xe6e8dc,
+        0xf1e8d4, 0xd8c8ac, 0xb9a68c, 0xc4b296,
+    ] { p.push(hex(c)) }
+}
+
+fn cm_paint(i: u32) -> V3 {
+    let p = dyes()
+    hothouse_paints(mut p)
+    more_paints(mut p)
+    cm_paints(mut p)
+    p[i.to_u64()]
+}
+
+@derive(Copy)
+struct CmLooks {
+    glaze: u32 = 0
+    field: u32 = 0
+    field2: u32 = 0
+    dado: u32 = 0
+    dome: u32 = 0
+    stone: u32 = 0
+    ashlar: u32 = 0
+    floor: u32 = 0
+    rug: u32 = 0
+    lam: u32 = 0
+    plaster: u32 = 0
+    matt: u32 = 0
+    water: u32 = 0
+    sky: u32 = 0
+    weave: u32 = 0
+    grain: u32 = 0
+    stave: u32 = 0
+    plank: u32 = 0
+    sack: u32 = 0
+    brick: u32 = 0
+    ceil: u32 = 0
+    spandrel: u32 = 0
+}
+
+fn Kit.cm_tile(mut k: Kit, lay: Lay, w: f32, h: f32, ground: u32, one: u32, two: u32, three: u32) -> u32 {
+    k.stuff(Look { lay, w, h, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.30, wash: cm_paint(ground), pair: one, net: two, spot: three, pitch: 8.5, ink: 8, edge: 8, most: 0.42, span: 10.0 })
+}
+
+fn Kit.cm_looks(mut k: Kit) -> CmLooks {
+    let m = CmLooks {}
+    m.glaze = k.stuff(Look { rough: 0.0, pale: 1.05, wash: v3(0.9, 0.9, 0.9), pitch: 8.0, ink: 8, edge: 8, line: 0.8, most: 0.40, motley: 0.0 })
+    m.field = k.cm_tile(.Flowered, 0.30, 0.30, CM_LAPIS, CM_TURQ, CM_IVORY, CM_SAFFRON)
+    m.field2 = k.cm_tile(.Octagons, 0.16, 0.16, CM_TURQ, CM_NIGHT, CM_IVORY, CM_SAFFRON)
+    m.dado = k.cm_tile(.Hexes, 0.15, 0.15, CM_DEEPTEAL, CM_TURQ, TEAL, CM_SAFFRON)
+    m.dome = k.stuff(Look { lay: .Glazed, w: 0.26, h: 0.24, bevel: 0.01, rough: 0.0, pale: 1.0, mixed: 0.1, motley: 0.4, wash: cm_paint(CM_TURQ), pair: CM_COBALT, net: CM_IVORY, spot: CM_SAFFRON, pitch: 8.5, ink: 9, edge: 8, most: 0.45, span: 8.0 })
+    m.stone = k.stuff(Look { rough: 0.06, pale: 0.98, wash: cm_paint(CM_STONEWARM), pitch: 8.0, ink: 7, most: 0.5 })
+    m.ashlar = k.stuff(Look { lay: .Ashlar, w: 0.9, h: 0.42, bevel: 0.016, rough: 0.06, pale: 0.98, mixed: 0.10, motley: 0.5, wash: cm_paint(CM_STONEWARM), pitch: 8.0, ink: 7, most: 0.5 })
+    m.floor = k.stuff(Look { lay: .Octagons, w: 0.42, h: 0.42, bevel: 0.01, rough: 0.0, pale: 1.0, mixed: 0.08, motley: 0.3, wash: v3(0.90, 0.82, 0.68), pair: CM_DEEPTEAL, pitch: 8.5, ink: 7, most: 0.35 })
+    m.rug = k.stuff(Look { lay: .Harlequin, w: 0.36, h: 0.36, bevel: 0.0, rough: 0.0, pale: 0.95, mixed: 0.06, wash: cm_paint(CM_MADDER), pair: OCHRE, net: CM_NIGHT, spot: CM_IVORY, pitch: 8.5, ink: 7, most: 0.3, span: 10.0 })
+    m.lam = k.stuff(Look { lay: .Plank, w: 8.0, h: 0.05, bevel: 0.004, rough: 0.03, pale: 1.05, mixed: 0.10, motley: 0.3, wash: v3(0.90, 0.70, 0.46), pitch: 7.0, ink: 7, edge: 7, line: 0.85, most: 0.45, upright: true })
+    m.plaster = k.stuff(Look { rough: 0.03, pale: 1.1, wash: cm_paint(CM_LIME), pitch: 8.0, ink: 16, line: 0.8, most: 0.30 })
+    m.matt = k.stuff(Look { rough: 0.0, pale: 1.05, wash: v3(0.9, 0.9, 0.9), pitch: 7.0, ink: 7, line: 0.75, most: 0.42 })
+    m.water = k.stuff(Look { lay: .Water, pale: 0.8, rough: 0.03, shine: 0.5, wash: v3(0.16, 0.50, 0.62), pitch: 13.0, ink: 9, edge: 9, line: 0.8 })
+    m.sky = k.stuff(Look { rough: 0.0, pale: 1.0, glow: 1.0, wash: v3(0.80, 0.90, 0.90), lined: false, ink: 21, edge: 21, line: 0.3 })
+    m.weave = k.stuff(Look { lay: .Gingham, w: 0.08, h: 0.08, bevel: 0.0, rough: 0.0, pale: 0.95, wash: cm_paint(CM_IVORY), pair: OCHRE, net: CM_MADDER, pitch: 8.0, ink: 7, most: 0.3 })
+    m.grain = k.stuff(Look { rough: 0.35, pale: 1.15, wash: v3(0.9, 0.7, 0.3), pitch: 4.5, ink: 7, edge: 7, line: 0.55, most: 0.35, least: 0.12 })
+    m.stave = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.11, bevel: 0.010, rough: 0.03, pale: 1.1, mixed: 0.14, motley: 0.5, wash: v3(0.80, 0.56, 0.34), pitch: 7.0, ink: 7, edge: 7, line: 0.85, most: 0.45, upright: true })
+    m.plank = k.stuff(Look { lay: .Plank, w: 3.0, h: 0.13, bevel: 0.010, rough: 0.03, pale: 1.1, mixed: 0.14, motley: 0.5, wash: v3(0.82, 0.60, 0.38), pitch: 7.0, ink: 7, edge: 7, line: 0.85, most: 0.45, level: true })
+    m.sack = k.stuff(Look { rough: 0.12, pale: 1.1, wash: v3(0.8, 0.66, 0.47), pitch: 5.5, ink: 7, edge: 7, line: 0.75, most: 0.45 })
+    m.brick = k.stuff(Look { lay: .Subway, w: 0.20, h: 0.08, bevel: 0.010, rough: 0.05, pale: 1.1, mixed: 0.16, motley: 0.7, wash: v3(0.74, 0.40, 0.28), pitch: 8.0, ink: 7, most: 0.42 })
+    m.ceil = k.stuff(Look { lay: .Plank, w: 4.0, h: 0.16, bevel: 0.006, rough: 0.02, pale: 1.25, mixed: 0.12, motley: 0.4, wash: v3(0.88, 0.70, 0.50), pitch: 7.5, ink: 7, most: 0.35 })
+    m.spandrel = k.stuff(Look { lay: .Tiles, w: 0.20, h: 0.20, bevel: 0.006, rough: 0.0, pale: 1.0, mixed: 0.08, motley: 0.3, wash: v3(0.10, 0.20, 0.55), pair: CM_LAPIS, net: CM_COBALT, spot: CM_COBALT, pitch: 8.5, ink: 8, edge: 8, most: 0.35, span: 10.0 })
+    m
+}
+
+fn Kit.cm_quad(mut k: Kit, a: V2, b: V2, c: V2, d: V2, z: f32) {
+    k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(c.x, c.y, z))
+    k.flat3(v3(a.x, a.y, z), v3(c.x, c.y, z), v3(d.x, d.y, z))
+}
+fn Kit.cm_rect(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) { k.cm_quad(v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1), z) }
+
+fn Kit.cm_fan(mut k: Kit, c: V2, p: [V2], z: f32) {
+    for i in 0..p.len() { let a = p[i]; let b = p[(i + 1) % p.len()]; k.flat3(v3(c.x, c.y, z), v3(a.x, a.y, z), v3(b.x, b.y, z)) }
+}
+fn Kit.cm_disc(mut k: Kit, x: f32, y: f32, r: f32, z: f32) { k.cm_fan(v2(x, y), ring2(x, y, r, if r > 0.3 { 40 } else { 18 }), z) }
+fn cm_polar(x: f32, y: f32, r: f32, a: f32) -> V2 { v2(x + cos(a) * r, y + sin(a) * r) }
+fn cm_khatam_line(x: f32, y: f32, r: f32, inner: f32, n: u64, spin: f32) -> Vec<V2> {
+    [cm_polar(x, y, if i % 2 == 0 { r } else { r * inner }, spin + f(i) / f(n * 2) * TAU) for i in 0..n * 2]
+}
+fn Kit.cm_khatam(mut k: Kit, x: f32, y: f32, r: f32, inner: f32, n: u64, spin: f32, z: f32) { k.cm_fan(v2(x, y), cm_khatam_line(x, y, r, inner, n, spin), z) }
+
+fn Kit.cm_petal(mut k: Kit, a: V2, b: V2, w: f32, z: f32) {
+    let e = b.sub(a)
+    let n = v2(-e.y, e.x).norm()
+    let steps: u64 = 6
+    for i in 0..steps {
+        let t0 = f(i) / f(steps)
+        let t1 = f(i + 1) / f(steps)
+        let w0 = w * sin(PI * t0) * (1.15 - 0.4 * t0)
+        let w1 = w * sin(PI * t1) * (1.15 - 0.4 * t1)
+        let p = a.add(e.mul(t0))
+        let q = a.add(e.mul(t1))
+        k.cm_quad(p.sub(n.mul(w0)), q.sub(n.mul(w1)), q.add(n.mul(w1)), p.add(n.mul(w0)), z)
+    }
+}
+
+fn Kit.cm_ribbon(mut k: Kit, p: [V2], w: f32, z: f32) {
+    for i in 0..p.len() - 1 {
+        let a = p[i]
+        let b = p[i + 1]
+        let e0 = b.sub(p[if i > 0 { i - 1 } else { 0 }]).norm()
+        let e1 = p[umin(i + 2, p.len() - 1)].sub(a).norm()
+        let n0 = v2(-e0.y, e0.x).mul(w * 0.5)
+        let n1 = v2(-e1.y, e1.x).mul(w * 0.5)
+        k.cm_quad(a.sub(n0), b.sub(n1), b.add(n1), a.add(n0), z)
+    }
+}
+
+fn Kit.cm_frame(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, z: f32) {
+    k.cm_rect(x0, y0, x1, y0 + w, z)
+    k.cm_rect(x0, y1 - w, x1, y1, z)
+    k.cm_rect(x0, y0 + w, x0 + w, y1 - w, z)
+    k.cm_rect(x1 - w, y0 + w, x1, y1 - w, z)
+}
+
+fn cm_curve2(p: [V2], fine: u64) -> Vec<V2> { [v2(q.x, q.y) for q in curve([v3(a.x, a.y, 0.0) for a in p], fine)] }
+
+fn cm_arch(half: f32, sharp: f32, t: f32, grow: f32) -> V2 {
+    let r = half * sharp
+    let end = std.f32.acos(clamp_((r - half) / (r + grow), -1.0, 1.0))
+    let a = end * t
+    v2(half - r + (r + grow) * cos(a), (r + grow) * sin(a))
+}
+fn cm_rise(half: f32, sharp: f32, grow: f32) -> f32 { cm_arch(half, sharp, 1.0, grow).y }
+
+fn cm_portal(x: f32, y: f32, foot: f32, half: f32, sharp: f32, grow: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half + grow, foot)]
+    for i in 0..n + 1 { let q = cm_arch(half, sharp, f(i) / f(n), grow); out.push(v2(x + q.x, y + q.y)) }
+    for i in 0..n { let q = cm_arch(half, sharp, f(n - 1 - i) / f(n), grow); out.push(v2(x - q.x, y + q.y)) }
+    out.push(v2(x - half - grow, foot))
+    out
+}
+
+fn cm_arch_half(half: f32, sharp: f32, dy: f32) -> f32 {
+    if dy <= 0.0 { return half }
+    let r = half * sharp
+    max(half - r + sqrt(r * r - dy * dy), 0.0)
+}
+
+fn Kit.cm_archband(mut k: Kit, x: f32, y: f32, foot: f32, half: f32, sharp: f32, g0: f32, g1: f32, z: f32) {
+    let a = cm_portal(x, y, foot, half, sharp, g0, 16)
+    let b = cm_portal(x, y, foot, half, sharp, g1, 16)
+    for i in 0..a.len() - 1 { k.cm_quad(a[i], b[i], b[i + 1], a[i + 1], z) }
+}
+
+fn Kit.cm_beam(mut k: Kit, path: [V3], w0: f32, w1: f32, d: f32, side: V3) {
+    let n = path.len()
+    let rings: Vec<V3> = []
+    let run: Vec<f32> = [0.0]
+    for i in 0..n {
+        let e = path[umin(i + 1, n - 1)].sub(path[if i > 0 { i - 1 } else { 0 }]).norm()
+        let s = side.go(e, -side.dot(e)).norm()
+        let u = s.cross(e).norm()
+        let w = mix(w0, w1, f(i) / f(n - 1)) * 0.5
+        let h = d * 0.5
+        rings.push(path[i].go(u, w).go(s, h))
+        rings.push(path[i].go(u, -w).go(s, h))
+        rings.push(path[i].go(u, -w).go(s, -h))
+        rings.push(path[i].go(u, w).go(s, -h))
+        if i > 0 { run.push(run[i - 1] + path[i].sub(path[i - 1]).len()) }
+    }
+    for q in 0..4 {
+        let _ = k.fresh()
+        let q2 = (q + 1) % 4
+        let across = rings[q].sub(rings[q2]).len()
+        for i in 0..n - 1 {
+            let a = rings[i * 4 + q]
+            let b = rings[i * 4 + q2]
+            let c = rings[(i + 1) * 4 + q2]
+            let e = rings[(i + 1) * 4 + q]
+            let mid = path[i].lerp(path[i + 1], 0.5)
+            let nn = a.add(c).mul(0.5).sub(mid).norm()
+            k.tri(a, b, c, nn, nn, nn, v2(0.0, run[i]), v2(across, run[i]), v2(across, run[i + 1]))
+            k.tri(a, c, e, nn, nn, nn, v2(0.0, run[i]), v2(across, run[i + 1]), v2(0.0, run[i + 1]))
+        }
+    }
+}
+
+fn Kit.cm_annulus(mut k: Kit, c: V3, r0: f32, r1: f32, a0: f32, a1: f32, y0: f32, y1: f32, n: u64) {
+    let plan: Vec<V2> = []
+    for i in 0..n + 1 { let a = mix(a0, a1, f(i) / f(n)); plan.push(v2(c.x + cos(a) * r1, c.z + sin(a) * r1)) }
+    if r0 > 0.001 { for i in 0..n + 1 { let a = mix(a1, a0, f(i) / f(n)); plan.push(v2(c.x + cos(a) * r0, c.z + sin(a) * r0)) } } else { plan.push(v2(c.x, c.z)) }
+    k.solid(plan, y0, y1)
+}
+
+fn Kit.cm_cyl(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) { k.turned(x, y, z, [v2(0.0, 0.0), v2(r, 0.0), v2(r, h), v2(0.0, h)], if r > 0.5 { 48 } else if r > 0.15 { 24 } else { 14 }) }
+
+fn Kit.cm_prune(mut k: Kit, from: u64, x0: f32, x1: f32) {
+    let kept: Vec<Tri> = []
+    for i in 0..k.tris.len() {
+        let t = k.tris[i]
+        if i >= from && (min(t.a.x, min(t.b.x, t.c.x)) < x0 || max(t.a.x, max(t.b.x, t.c.x)) > x1) { continue }
+        kept.push(t)
+    }
+    k.tris = kept
+}
+
+fn Kit.cm_fill_light(mut k: Kit, p: V3, power_: f32, reach: f32) { k.lamp(p, power_, 0.5, reach, v3(1.0, 0.92, 0.82)) }
+
+fn cm_ahead(at: V3, turn: f32, left: f32, up: f32, ahead: f32) -> V3 {
+    v3(at.x + cos(turn) * left + sin(turn) * ahead, at.y + up, at.z - sin(turn) * left + cos(turn) * ahead)
+}
+
+fn Kit.cm_lozenge(mut k: Kit, x: f32, y: f32, rx: f32, ry: f32, z: f32) { k.cm_quad(v2(x, y - ry), v2(x + rx, y), v2(x, y + ry), v2(x - rx, y), z) }

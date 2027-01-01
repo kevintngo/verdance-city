@@ -1,0 +1,188 @@
+namespace town
+
+const CN_UEYE: V3 = V3 { x: 0.0, y: -0.3, z: 11.0 }
+const CN_BASIN: f32 = -7.78
+const CN_LX: f32 = -1.1
+const CN_LZ: f32 = -3.1
+const CN_LTURN: f32 = -0.62
+const CN_LHALF: f32 = 1.15
+const CN_LEND: f32 = 11.4
+const CN_BYWASH: f32 = 2.85
+const CN_GATES: [f32; 3] = [0.0, 5.0, 8.0]
+const CN_SUMMIT: f32 = 3.0
+const CN_COPES: [f32; 3] = [1.2, 2.2, 3.35]
+const CN_TOW_Y: f32 = 0.40
+const CN_TOW_Z: f32 = -5.1
+
+fn cn_flight() -> Xf { stand_at(CN_LX, CN_BASIN, CN_LZ, CN_LTURN) }
+fn cn_run(x: f32, y: f32, s: f32) -> V3 { cn_flight().point(v3(x, y, -s)) }
+fn cn_run_of(x: f32, z: f32) -> V2 {
+    let dx = x - CN_LX
+    let dz = z - CN_LZ
+    let c = cos(CN_LTURN)
+    let n = sin(CN_LTURN)
+    v2(dx * c - dz * n, -(dx * n + dz * c))
+}
+fn cn_useen(p: V3) -> V2 { seen_at(CN_UEYE, p) }
+fn cn_uon(x: f32, y: f32, h: f32) -> V3 { let t = (CN_UEYE.y - y) / (CN_UEYE.y - h); v3(CN_UEYE.x + (x - CN_UEYE.x) / t, h, CN_UEYE.z - CN_UEYE.z / t) }
+
+fn cn_bank_line(s: f32, soft: f32) -> f32 {
+    let h = CN_COPES[0]
+    for i in 1..3 { h += (CN_COPES[i] - CN_COPES[i - 1]) * step(CN_GATES[i] - 0.6 - soft, CN_GATES[i] + 1.2 + soft * 0.5, s) }
+    h
+}
+
+fn cn_shore(x: f32) -> f32 { 3.6 + 0.25 * sin(x * 0.7 + 1.0) + 4.2 * step(-1.5, 2.5, x) * (1.0 - step(4.0, 9.0, x) * 0.5) - 7.5 * step(4.2, 6.0, abs(x)) }
+
+fn cn_ground(x: f32, z: f32) -> f32 {
+    let d = -z
+    let q = cn_run_of(x, z)
+    let sh = cn_shore(x)
+    let wob = noise2(x * 0.45, z * 0.45, 61)
+    let base = mix(-0.62, CN_TOW_Y, step(sh - 0.6, sh + 0.5, d)) + 0.8 * step(6.6, 16.0, d) + 0.25 * wob * step(6.4, 9.0, d)
+    let out = abs(q.x) - CN_LHALF
+    let far_side = q.x < 0.0
+    let flat: f32 = if far_side { 1.7 } else { 0.6 }
+    let fall: f32 = if far_side { 0.50 } else { 0.70 }
+    let away = max(out - flat, 0.0)
+    let hill = cn_bank_line(min(q.y, CN_LEND), min(away, 2.0)) - 0.04 - fall * away * (0.6 + 0.4 * sat(away / 2.0)) + 0.3 * wob * sat(away / 2.0)
+    hill -= (if far_side { 1.1 } else { 3.0 }) * max(0.3 - q.y, 0.0)
+    if !far_side { hill -= 6.0 * (1.0 - step(5.0, 7.5, q.y)) }
+    hill -= 0.9 * max(q.y - CN_LEND - 1.0, 0.0)
+    let h = max(base, hill)
+    let cut = (1.0 - step(0.5, 1.3, abs(q.x - CN_BYWASH))) * step(4.5, 5.5, q.y) * (1.0 - step(11.0, 11.8, q.y))
+    if cut > 0.0 { h = mix(h, min(h, mix(0.5, CN_SUMMIT - 0.6, sat((q.y - 5.7) / 4.5))), cut) }
+    let tow = (1.0 - step(0.9, 1.8, abs(z - CN_TOW_Z))) * (1.0 - step(-3.4, -2.6, x))
+    h = mix(h, CN_TOW_Y, tow)
+    let edge = (1.0 - step(0.0, 1.8, 6.0 - abs(x))) * (1.0 - step(0.5, 4.0, d))
+    mix(h, UNDER_SEAM - CN_BASIN, edge)
+}
+fn cn_ground_y(x: f32, z: f32) -> f32 { CN_BASIN + cn_ground(x, z) }
+fn cn_on_ground(x: f32, z: f32) -> V3 { v3(x, cn_ground_y(x, z), z) }
+
+fn cn_land_at(lx: f32, s: f32) -> V3 {
+    let p = cn_run(lx, 0.0, s)
+    let z = min(p.z, -0.002)
+    v3(p.x, cn_ground_y(p.x, z), z)
+}
+
+fn Kit.cn_under(mut k: Kit) {
+    for s in [-1.0f32, 1.0] { k.half_pier(s * 6.0, s, CN_BRICK) }
+    k.cn_causeway_arch()
+    k.cn_land()
+    k.cn_basin()
+    k.cn_basins()
+    k.cn_poolside()
+    k.cn_section()
+    for p in [v3(-5.0, -3.2, 1.5), v3(0.5, -2.6, 1.0), v3(5.0, -3.0, 1.0)] { k.lamp(p, 16.0, 1.5, 16.0, v3(1.0, 0.97, 0.92)) }
+    k.lamp(cn_run(-1.0, 6.5, 6.0), 10.0, 1.5, 12.0, v3(1.0, 0.97, 0.92))
+    k.lamp(v3(-7.5, -3.5, -4.0), 14.0, 1.5, 12.0, v3(1.0, 0.97, 0.92))
+}
+
+fn Kit.cn_causeway_arch(mut k: Kit) {
+    let half: f32 = 6.0
+    let rise: f32 = 0.75
+    let line: Vec<V2> = [v2(-half, DECK_UNDER + 0.05), v2(-half, DECK_UNDER - rise - 0.25)]
+    let inner: Vec<V2> = []
+    for i in 0..41 {
+        let t = f(i) / 40.0
+        let u = t * 2.0 - 1.0
+        let p = v2(mix(-half + 0.4, half - 0.4, t), DECK_UNDER - 0.16 - rise * (1.0 - sqrt(max(1.0 - u * u, 0.0))))
+        line.push(p)
+        inner.push(p)
+    }
+    line.push(v2(half, DECK_UNDER - rise - 0.25))
+    line.push(v2(half, DECK_UNDER + 0.05))
+    k.use(CN_BRICK, 0)
+    k.prism(line, 1.6, 2.7)
+    k.use(CN_TRIM, 0)
+    for i in 0..40 {
+        if i % 2 == 1 { continue }
+        let a = inner[i]
+        let b = inner[i + 1]
+        k.prism([a, b, v2(b.x, min(b.y + 0.16, DECK_UNDER)), v2(a.x, min(a.y + 0.16, DECK_UNDER))], 2.7, 2.73)
+    }
+    k.use(CN_DELFT_BIG, 0)
+    for s in [-1.0f32, 1.0] {
+        let e = k.put(shift(s * 5.05, DECK_UNDER - 0.36, 2.7))
+        k.prism(ring2(0.0, 0.0, 0.2, 18), 0.0, 0.03)
+        k.at = e
+    }
+}
+
+fn Kit.cn_land(mut k: Kit) {
+    let reach_: f32 = 24.0
+    let s0: f32 = -16.0
+    let s1: f32 = 24.0
+    k.use(CN_TURF, 0)
+    for side in [-1.0f32, 1.0] {
+        k.sheet(64, 120, { u, v =>
+            let out = CN_LHALF + 0.25 + (reach_ - CN_LHALF) * power(u, 1.7)
+            cn_land_at(side * out, mix(s0, s1, v))
+        })
+    }
+    k.sheet(10, 40, { u, v => cn_land_at(mix(-CN_LHALF - 0.25, CN_LHALF + 0.25, u), mix(s0, -0.9, v)) })
+    k.sheet(10, 30, { u, v => cn_land_at(mix(-CN_LHALF - 0.25, CN_LHALF + 0.25, u), mix(CN_LEND + 0.3, s1, v)) })
+
+    k.use(CN_PATH, 0)
+    k.sheet(70, 2, { u, v =>
+        let x = mix(-16.0, -3.3, u)
+        let end = sat((x + 4.2) / 0.9)
+        let w = (0.85 + 0.06 * noise2(x * 1.3, v * 3.0, 7)) * sqrt(max(1.0 - end * end, 0.0))
+        let z = CN_TOW_Z + (v * 2.0 - 1.0) * w
+        v3(x, cn_ground_y(x, z) + 0.025, z)
+    })
+}
+
+fn Kit.cn_basin(mut k: Kit) {
+    let d = dice(909)
+    let bands: u64 = 6
+    for i in 0..bands {
+        let y0 = mix(CN_BASIN, -4.6, f(i) / f(bands))
+        let y1 = mix(CN_BASIN, -4.6, f(i + 1) / f(bands))
+        k.use(CN_WATER + (1 + i).to_u32(), 0)
+        k.sheet(40, 2, { u, v =>
+            let x = mix(-8.0, 8.0, u)
+            let wob = 0.06 * noise2(u * 10.0, f(i) + v, 15)
+            let y = if i == 0 && v < 0.1 { y0 } else if i + 1 == bands && v > 0.9 { -3.0 } else { mix(y0, y1, v) + wob * (if v > 0.9 || v < 0.1 { 1.0 } else { 0.0 }) }
+            let p = cn_uon(x, y, CN_BASIN)
+            v3(p.x, CN_BASIN, min(p.z, 0.0))
+        })
+    }
+    for i in 0..260 {
+        let y = CN_BASIN + 0.05 + 2.6 * power(d.roll(), 1.2)
+        let x = d.span(-6.2, 6.2)
+        let near = 1.0 - (y - CN_BASIN) / 3.0
+        let t = 1.0 + (y - CN_BASIN) / 3.18 * 6.0 + d.sway(1.5)
+        k.cn_udab(x, y, mix(0.1, 0.45, near) * d.span(0.5, 1.3), mix(0.008, 0.022, near), cn_tone(t), 0.006 + 0.00002 * f(i))
+    }
+    for i in 0..70 {
+        let y = CN_BASIN + 0.08 + 2.4 * power(d.roll(), 1.3)
+        let x = d.span(-6.0, 6.0)
+        let w = d.span(0.12, 0.35)
+        let h = CN_BASIN + 0.02
+        k.faint_mark([cn_uon(x - w, y, h), cn_uon(x - w * 0.3, y + 0.012, h), cn_uon(x + w * 0.3, y - 0.006, h), cn_uon(x + w, y + 0.004, h)], if i % 3 == 0 { 2.0 } else { 1.3 }, if i % 3 == 0 { 1 } else { 8 }, 0.7)
+    }
+    for i in 0..12 { k.glint(cn_uon(d.span(-4.5, 4.5), CN_BASIN + d.span(0.2, 1.6), CN_BASIN + 0.03), d.span(0.15, 0.35), 2.0, 1) }
+}
+
+fn Kit.cn_udab(mut k: Kit, x: f32, y: f32, half: f32, tall: f32, look_: u32, lift: f32) {
+    if y - tall < CN_BASIN + 0.01 { return }
+    k.use(look_, 0)
+    k.sheet(6, 1, { u, v =>
+        let q = u * 2.0 - 1.0
+        let h = tall * (0.15 + 0.85 * sqrt(max(1.0 - q * q, 0.0)))
+        cn_uon(x + q * half, y + (v - 0.5) * 2.0 * h, CN_BASIN + lift)
+    })
+}
+
+fn Kit.cn_umirror(mut k: Kit, a: V3, b: V3, tall: f32, dab: u64, n: u64) {
+    let d = dice((abs(a.x * 31.0 + a.z * 7.0) * 10.0).to_u32() + 5)
+    for i in 0..n {
+        let t = d.roll()
+        if d.roll() < t * 0.8 { continue }
+        let p = a.lerp(b, d.roll())
+        let c = cn_useen(v3(p.x, CN_BASIN - t * tall, p.z))
+        k.cn_udab(c.x + d.sway(0.04), c.y, d.span(0.08, 0.26) * (1.0 - 0.4 * t), d.span(0.01, 0.022), CN_DAB + dab.to_u32(), 0.014 + 0.00002 * f(i))
+    }
+}

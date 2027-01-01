@@ -1,0 +1,224 @@
+namespace town
+
+pub const DOTS: f32 = 180.0
+pub const FINER: f32 = 240.0
+pub const LEAN: f32 = 0.25
+pub const EYE: V3 = V3 { x: 0.0, y: -0.242536, z: -0.970143 }
+pub const RIGHT: V3 = V3 { x: 1.0, y: 0.0, z: 0.0 }
+pub const UP: V3 = V3 { x: 0.0, y: 0.970143, z: -0.242536 }
+const ZERO: f32 = 100.0
+const REACH: f32 = 14.0
+
+@derive(Copy)
+pub struct Front { pub x0: f32 = 0.0, pub y0: f32 = 0.0, pub x1: f32 = 0.0, pub y1: f32 = 0.0, pub eye: V3 = V3 {}, pub eave: f32 = 1000.0, pub top: f32 = 0.0, pub mood: V3 = V3 { x: 1.0, y: 1.0, z: 1.0 }, pub half: f32 = 0.0, pub open: bool = false, pub deepest: f32 = 400.0 }
+pub fn Front.span_of(o: Front) -> f32 { if o.half > 0.0 { o.half } else { max(abs(o.eye.x - o.x0), abs(o.eye.y - o.y0)) } }
+const FRONTS: u64 = 12
+
+fn Front.holds(o: Front, x: f32, y: f32, slack: f32) -> bool {
+    if x < o.x0 - slack || x > o.x1 + slack || y < o.y0 - slack || y > o.y1 + slack { return false }
+    if y < o.eave { return true }
+    abs(x - (o.x0 + o.x1) * 0.5) <= mix((o.x1 - o.x0) * 0.5, o.top, (y - o.eave) / max(o.y1 - o.eave, 0.001)) + slack
+}
+
+@derive(Copy)
+pub struct Frame {
+    pub w: u64
+    pub h: u64
+    pub ppm: f32
+    pub cx: f32
+    pub cy: f32
+    pub fronts: [Front; 12]
+    pub count: u64
+    pub east: f32 = 0.0
+}
+
+pub fn Frame.new(w: u64, h: u64, ppm: f32, cx: f32, cy: f32, fronts: [Front]) -> Frame {
+    let list: [Front; 12] = [Front {}; 12]
+    assert fronts.len() <= FRONTS
+    for i in 0..fronts.len() { list[i] = fronts[i] }
+    Frame { w, h, ppm, cx, cy, fronts: list, count: fronts.len() }
+}
+
+pub fn Frame.only(fr: Frame, p: V3) -> Frame {
+    let list: [Front; 12] = [Front {}; 12]
+    let count: u64 = 0
+    if p.z < 0.0 { for i in 0..fr.count { if fr.fronts[i].holds(p.x, p.y, 0.06) { list[0] = Front { x0: -1.0e6, y0: -1.0e6, x1: 1.0e6, y1: 1.0e6, eye: fr.fronts[i].eye, mood: fr.fronts[i].mood, half: fr.fronts[i].span_of() }; count = 1; break } } }
+    Frame { fronts: list, count, ..fr }
+}
+
+@inline
+fn Frame.front(fr: Frame, px: f32, py: f32) -> V3 { v3((px - fr.cx) / fr.ppm, (fr.cy - py) / fr.ppm, 0.0) }
+
+fn Frame.mood(fr: Frame, px: f32, py: f32) -> V3 {
+    let q = fr.front(px, py)
+    for i in 0..fr.count { if fr.fronts[i].holds(q.x, q.y, 0.0) { return fr.fronts[i].mood } }
+    v3(1.0, 1.0, 1.0)
+}
+
+fn Frame.aim(fr: Frame, q: V3) -> V3 {
+    for i in 0..fr.count { if fr.fronts[i].holds(q.x, q.y, 0.0) { return q.sub(fr.fronts[i].eye).norm() } }
+    EYE
+}
+
+fn Frame.limit(fr: Frame, q: V3, d: V3) -> f32 {
+    for i in 0..fr.count { if fr.fronts[i].holds(q.x, q.y, 0.0) { return if fr.fronts[i].deepest < 400.0 { fr.fronts[i].deepest / -d.z } else { 400.0 } } }
+    400.0
+}
+
+pub fn Frame.at(fr: Frame, px: f32, py: f32, deep: f32) -> V3 {
+    let q = fr.front(px, py)
+    let z = ZERO - deep
+    let d = if z >= 0.0 { EYE } else { fr.aim(q) }
+    q.go(d, z / d.z)
+}
+pub fn Frame.way(fr: Frame, px: f32, py: f32, deep: f32) -> V3 { if deep <= ZERO { EYE } else { fr.aim(fr.front(px, py)) } }
+
+pub fn Frame.flat(fr: Frame, p: V3) -> (V2, f32) {
+    if p.z < 0.0 { for i in 0..fr.count { if fr.fronts[i].holds(p.x, p.y, 0.06) {
+        let e = fr.fronts[i].eye
+        let t = e.z / (e.z - p.z)
+        return (v2(e.x + (p.x - e.x) * t, e.y + (p.y - e.y) * t), t)
+    } } }
+    (v2(p.x, p.y - p.z * LEAN), 1.0)
+}
+
+pub fn Frame.sheet(fr: Frame, p: V3) -> V2 {
+    let q = fr.flat(p).0
+    v2(fr.cx + q.x * fr.ppm, fr.cy - q.y * fr.ppm)
+}
+
+@inline(always)
+pub fn depth_of(p: V3) -> f32 { ZERO - p.z }
+
+pub fn Frame.look(fr: Frame, tree: Tree, px: f32, py: f32) -> (Hit, V3, V3) {
+    let q = fr.front(px, py)
+    let hit = tree.meet(q.go(EYE, -REACH), EYE, 0.0, REACH + 0.001)
+    if hit.t >= 0.0 { return (hit, q.go(EYE, hit.t - REACH), EYE) }
+    let d = fr.aim(q)
+    hit = tree.meet(q, d, 0.0, fr.limit(q, d))
+    (hit, q.go(d, hit.t), d)
+}
+
+pub fn Frame.covered(fr: Frame, tree: Tree, px: f32, py: f32, deep: f32) -> bool {
+    let q = fr.front(px, py)
+    let z = ZERO - deep
+    if z >= 0.0 { return tree.blocked(q.go(EYE, -REACH), EYE, 0.0, REACH + z / EYE.z - 0.008) }
+    if tree.blocked(q.go(EYE, -REACH), EYE, 0.0, REACH + 0.001) { return true }
+    let d = fr.aim(q)
+    tree.blocked(q, d, 0.0, z / d.z - 0.008)
+}
+
+@derive(Copy)
+pub struct Spot {
+    pub deep: f32
+    pub n: V3
+    pub flat: V3
+    pub grain: V2
+    pub part: u32
+    pub look: u32
+    pub dye: u32
+    pub piece: u32
+    pub seam: f32
+    pub round: bool
+    pub fine: f32
+    pub folk: bool = false
+}
+
+pub fn look_once(tree: Tree, tris: [Tri], looks: [Look], fr: Frame) -> Vec<Spot> needs { std.tasks.Tasks } {
+    let blank = Spot { deep: -1.0, n: V3 {}, flat: V3 {}, grain: V2 {}, part: 0, look: 0, dye: 0, piece: 0, seam: 9.0, round: false, fine: 1.0 }
+    let out = Vec.filled<Spot>(fr.w * fr.h, blank)
+    std.tasks.par_for_chunks_mut(mut out, fr.w * 8, { b, mut rows =>
+        for i in 0..rows.len() {
+            let x = i % fr.w
+            let y = b * 8 + i / fr.w
+            let got = fr.look(tree, f(x) + 0.5, f(y) + 0.5)
+            if got.0.t < 0.0 { continue }
+            rows[i] = describe(tris[got.0.tri.to_u64()], got.0, got.1, got.2, looks)
+        }
+    })
+    size_up(mut out)
+    out
+}
+
+pub fn look_at_guest(sc: Scene, g: Guest, fr: Frame, hides: bool, mut cover: Vec<u8>) -> Vec<Spot> needs { std.tasks.Tasks } {
+    let blank = Spot { deep: -1.0, n: V3 {}, flat: V3 {}, grain: V2 {}, part: 0, look: 0, dye: 0, piece: 0, seam: 9.0, round: false, fine: 1.0 }
+    let out = Vec.filled<Spot>(fr.w * fr.h, blank)
+    std.tasks.par_for_chunks_mut(mut out, fr.w * 8, { b, mut rows =>
+        for i in 0..rows.len() {
+            let got = fr.look(g.tree, f(i % fr.w) + 0.5, f(b * 8 + i / fr.w) + 0.5)
+            if got.0.t < 0.0 { continue }
+            rows[i] = describe(g.tris[got.0.tri.to_u64()], got.0, got.1, got.2, sc.looks)
+        }
+    })
+    let hidden = Vec.filled<u8>(fr.w * fr.h, 0)
+    std.tasks.par_for_chunks_mut(mut hidden, fr.w * 8, { b, mut rows =>
+        for i in 0..rows.len() {
+            let s = out[b * 8 * fr.w + i]
+            if s.deep < 0.0 { continue }
+            rows[i] = if hides && fr.covered(sc.all, f(i % fr.w) + 0.5, f(b * 8 + i / fr.w) + 0.5, s.deep) { 2 } else { 1 }
+        }
+    })
+    let short = umax((fr.ppm / DOTS + 0.5).to_u64(), 1)
+    cover.clear()
+    for i in 0..hidden.len() { cover.push(hidden[i]) }
+    if hides {
+        for i in 0..hidden.len() {
+            if hidden[i] != 2 { continue }
+            let x = i % fr.w
+            let y = i / fr.w
+            for q in y - umin(y, short)..umin(y + short + 1, fr.h) { for r in x - umin(x, short)..umin(x + short + 1, fr.w) {
+                if hidden[q * fr.w + r] == 1 { cover[q * fr.w + r] = 2 }
+            } }
+        }
+    }
+    for i in 0..out.len() { if cover[i] != 1 { out[i] = blank } }
+    size_up(mut out)
+    out
+}
+
+fn size_up(mut spots: Vec<Spot>) needs { std.tasks.Tasks } {
+    let top: u32 = 0
+    for s in spots { if s.part > top { top = s.part } }
+    let seen = Vec.filled<u32>(top.to_u64() + 1, 0)
+    for s in spots { if s.deep >= 0.0 { seen[s.part.to_u64()] = seen[s.part.to_u64()] + 1 } }
+    std.tasks.par_for_chunks_mut(mut spots, 65536, { _, mut run =>
+        for i in 0..run.len() {
+            let s = run[i]
+            if s.deep >= 0.0 { run[i] = Spot { fine: mix(0.56, 1.0, step(40.0, 420.0, sqrt(seen[s.part.to_u64()].to_f32()))), ..s } }
+        }
+    })
+}
+
+pub fn describe(t: Tri, hit: Hit, p: V3, d: V3, looks: [Look]) -> Spot {
+    let w = 1.0 - hit.u - hit.v
+    let n = t.na.mul(w).go(t.nb, hit.u).go(t.nc, hit.v).norm()
+    let face = t.b.sub(t.a).cross(t.c.sub(t.a))
+    if face.dot(d) > 0.0 { face = face.mul(-1.0) }
+    if n.dot(face) < 0.0 { n = n.mul(-1.0) }
+    let grain = v2(t.ua.x * w + t.ub.x * hit.u + t.uc.x * hit.v, t.ua.y * w + t.ub.y * hit.u + t.uc.y * hit.v)
+    let lk = looks[t.look.to_u64()]
+    let way = cell(n.x * 3.0) * 7 + cell(n.z * 3.0) * 31 + cell(n.y * 3.0)
+    let pc = piece_at(lk, grain, way)
+    let round = t.na.dot(t.nb) < 0.99999 || t.nb.dot(t.nc) < 0.99999
+    let bent = n
+    let tu = if abs(n.y) > 0.98 { v3(1.0, 0.0, 0.0) } else { v3(n.z, 0.0, -n.x).norm() }
+    let tv = if abs(n.y) > 0.98 { v3(0.0, 0.0, 1.0) } else { n.cross(tu) }
+    if pc.seam < lk.bevel {
+        let k = 1.0 - pc.seam / lk.bevel
+        bent = bent.go(tu, pc.du * k * 0.9).go(tv, pc.dv * k * 0.9)
+    }
+    if pc.id != 0 {
+        bent = bent.go(tu, sway(pc.id) * 0.07).go(tv, sway(hash(pc.id)) * 0.07)
+    }
+    if lk.rough > 0.0 {
+        let e: f32 = 0.03
+        let q = p.mul(1.7)
+        let h = cloud3(q, 91, 4)
+        let gx = cloud3(q.add(v3(e, 0.0, 0.0)), 91, 4) - h
+        let gy = cloud3(q.add(v3(0.0, e, 0.0)), 91, 4) - h
+        let gz = cloud3(q.add(v3(0.0, 0.0, e)), 91, 4) - h
+        let g = v3(gx, gy, gz).mul(lk.rough / e)
+        bent = bent.sub(g.go(n, -g.dot(n)))
+    }
+    Spot { deep: depth_of(p), n: bent.norm(), flat: n, grain, part: t.part, look: t.look, dye: t.dye, piece: pc.id, seam: pc.seam, round, fine: 1.0, folk: t.folk }
+}

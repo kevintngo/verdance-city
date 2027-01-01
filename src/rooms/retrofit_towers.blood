@@ -1,0 +1,100 @@
+namespace town
+
+const RF_FZ: f32 = -0.10
+
+fn Kit.rf_front(mut k: Kit, m: RfLooks, x0: f32, x1: f32, i: u64, bays: [(u64, u64, u32, u32)]) {
+    let y0 = rf_lv(i)
+    let y1 = rf_up(i)
+    k.rf_mass(m, x0, x1, y0, y1, RF_FZ)
+    k.rf_post(m, x0, x0 + RF_WALL, y0, y1, false)
+    k.rf_post(m, x1 - RF_WALL, x1, y0, y1, false)
+    let w = (x1 - x0 - 2.0 * RF_WALL) / f(bays.len())
+    for b in 0..bays.len() {
+        let q = bays[b]
+        let x = x0 + RF_WALL + w * f(b)
+        if q.0 == 99 { k.rf_glassdoor(m, x, x + w, y0, y1, RF_FZ, q.2, q.1 == 1) } else { k.rf_bay(m, x, x + w, y0, y1, RF_FZ, q.0, q.1, q.2, q.3) }
+    }
+}
+
+fn Kit.rf_racing(mut k: Kit, m: RfLooks, x0: f32, x1: f32, y: f32, z: f32, shift_: u64) {
+    k.use(m.paint, 0)
+    let h = RF_SLAB - 0.02
+    for i in 0..3 {
+        k.dye = [RF_CORAL, RF_MUSTARD, RF_COBALT, RF_MINT][(i + shift_) % 4]
+        let a = y - RF_SLAB + 0.01 + h * f(i) / 3.0
+        let end = x1 - (x1 - x0) * 0.12 * f(i)
+        k.rf_shape([v2(x0, a), v2(end, a), v2(end + 0.07, a + h / 3.0), v2(x0, a + h / 3.0)], z)
+    }
+}
+
+fn Kit.rf_low_slab(mut k: Kit, m: RfLooks) {
+    k.use(m.concrete, 0); k.box(RF_L0, -0.1, -RF_DEEP, RF_L1, -0.01, 0.0)
+    for i in 1..4 { k.rf_slab(m, RF_L0, RF_L1, rf_lv(i), i < 3) }
+    k.use(m.concrete, 0); k.box(RF_L0, -0.12, -0.3, RF_L1, rf_lv(0) - 0.008, 0.06)
+    k.rf_front(m, RF_L0, RF_L1, 2, [(10, 10, RF_CORAL, 0), (16, 2, RF_MUSTARD, 0), (15, 14, RF_COBALT, RF_MINT), (99, 1, RF_COBALT, 0)])
+    k.rf_windowbox(RF_L0 + 1.66, rf_lv(2) + 0.70, RF_FZ + 0.06, 0.74, RF_COBALT)
+    k.rf_racing(m, RF_L0, RF_L1 - 0.1, rf_lv(3), 0.046, 0)
+    k.pipe([v3(RF_L1 - 0.09, rf_lv(3), 0.10), v3(RF_L1 - 0.09, 0.9, 0.10), v3(RF_L1 + 0.12, 0.7, 0.10)], 0.045, RF_COBALT)
+    k.ivy(RF_L1 - 0.5, RF_L1, rf_lv(2), rf_lv(3), 0.06, 0.8)
+    k.spill(RF_L1 - 1.5, RF_L1 - 0.1, rf_lv(3) + 0.12, 0.12, 0.9, 1.2, 0)
+    k.spill(RF_L0 + 0.1, RF_L0 + 0.9, rf_lv(3) + 0.12, 0.12, 1.3, 1.3, CORAL)
+}
+
+fn Kit.rf_column(mut k: Kit, m: RfLooks, x: f32, z: f32, y0: f32, y1: f32, band: u32) {
+    k.use(m.concrete, 0)
+    k.turned(x, y0, z, [v2(0.15, 0.0), v2(0.15, y1 - y0 - 0.3), v2(0.30, y1 - y0), v2(0.0, y1 - y0)], 20)
+    if band > 0 {
+        k.use(m.paint, band); k.turned(x, y0, z, [v2(0.156, 0.0), v2(0.156, 0.9)], 20)
+        k.dye = RF_CHALK; k.turned(x, y0, z, [v2(0.157, 0.9), v2(0.157, 1.0)], 20)
+        k.dye = band; k.turned(x, y0, z, [v2(0.157, 1.0), v2(0.157, 1.12)], 20)
+    }
+}
+
+fn Kit.rf_tall_slab(mut k: Kit, m: RfLooks) {
+    k.rf_undercroft(m)
+    k.rf_grove_floor(m)
+
+    k.rf_slab(m, RF_R0, RF_R1, rf_lv(2), false)
+    k.rf_slab(m, RF_R0, RF_R1, rf_lv(4), true)
+    k.rf_slab(m, RF_R0, RF_R1, rf_lv(5), false)
+    k.rf_racing(m, RF_R0, RF_R1 - 0.1, rf_lv(5), 0.046, 1)
+
+    k.use(m.concrete, 0); k.box(RF_R0, rf_lv(2) - 0.02, RF_BACK, RF_RM + 0.01, rf_up(3) + 0.02, 0.0)
+    k.rf_big_mural(m, RF_R0 + 0.08, rf_lv(2) + 0.06, RF_RM - 0.02, rf_up(3) - 0.06, 0.006)
+
+    let y = rf_lv(3)
+    for q in 0..2 {
+        let x = if q == 0 { RF_RM + RF_WALL } else { RF_R1 - RF_WALL }
+        let d: f32 = if q == 0 { 1.0 } else { -1.0 }
+        k.use(m.concrete, 0); k.prism(if d > 0.0 { [v2(x, y - RF_SLAB), v2(x + 0.14, y - RF_SLAB), v2(x + 0.21, y - 0.12), v2(x + 0.16, y), v2(x, y)] } else { [v2(x, y - RF_SLAB), v2(x, y), v2(x - 0.16, y), v2(x - 0.21, y - 0.12), v2(x - 0.14, y - RF_SLAB)] }, -0.4, 0.03)
+        for i in 0..3 { let yy = y - 0.05 - 0.06 * f(i); k.mark([v3(x + d * 0.13, yy, 0.0), v3(x + d * (0.30 + 0.05 * f(i % 2)), yy - 0.03 * f(i), 0.0)], 1.8, 16) }
+    }
+    k.spill(RF_R1 - 1.2, RF_R1 - 0.15, rf_lv(5) + 0.12, 0.12, 0.8, 1.2, 0)
+    k.pipe([v3(RF_R1 - 0.09, rf_lv(5), 0.10), v3(RF_R1 - 0.09, rf_lv(2) + 0.3, 0.10), v3(RF_R1 - 0.3, rf_lv(2) + 0.05, 0.10)], 0.045, RF_MUSTARD)
+}
+
+fn Kit.rf_undercroft(mut k: Kit, m: RfLooks) {
+    k.use(m.asphalt, 0)
+    k.box(RF_R0, -0.1, RF_BACK, RF_R1, 0.06, 0.0)
+    let bz = -2.7
+    k.rf_mass(m, RF_R0, RF_R1, 0.0, rf_up(0), bz)
+    k.rf_glassdoor(m, RF_R0 + 0.35, RF_R0 + 1.35, 0.02, rf_up(0), bz, RF_CORAL, true)
+    k.rf_bay(m, RF_R0 + 0.02, RF_R0 + 0.35, 0.02, rf_up(0), bz, 12, 0, RF_MINT, 0)
+    k.rf_bay(m, RF_R0 + 1.35, RF_R0 + 2.15, 0.02, rf_up(0), bz, 15, 1, RF_COBALT, 0)
+    k.rf_bay(m, RF_R0 + 2.15, RF_R0 + 3.0, 0.02, rf_up(0), bz, 13, 14, RF_MUSTARD, RF_CORAL)
+    k.batteries(RF_R0 + 3.2, 0.02, bz - 0.1, 2, CHALK)
+    for i in 0..3 { for j in 0..3 { k.use(ENAMEL, RF_PATCH[(i * 3 + j * 2) % 10]); k.box(RF_R0 + 1.47 + 0.19 * f(i), 0.95 + 0.16 * f(j), bz + 0.08, RF_R0 + 1.64 + 0.19 * f(i), 1.09 + 0.16 * f(j), bz + 0.2) } }
+    k.rf_column(m, RF_R0 + 0.2, -0.30, 0.0, rf_up(0), RF_COBALT)
+    k.rf_column(m, RF_NOTCH - 0.2, -0.30, 0.0, rf_up(0), RF_CORAL)
+    k.rf_column(m, RF_NOTCH - 0.1, -2.0, 0.0, rf_up(0), 0)
+    k.rf_column(m, RF_R1 - 0.25, -1.75, 0.0, rf_up(0), RF_MUSTARD)
+    k.use(m.paint, RF_MUSTARD)
+    for i in 0..5 { let z = -0.3 - 0.48 * f(i); k.rf_chevron(RF_R0 + 0.85, z) }
+    k.rf_fill(v3(RF_R0 + 1.2, 2.3, -1.0), 2.4, 4.5)
+    k.rf_fill(v3(RF_R0 + 3.6, 2.2, -1.4), 2.0, 4.5)
+}
+fn Kit.rf_chevron(mut k: Kit, x: f32, z: f32) {
+    let y: f32 = 0.068
+    k.flat([v3(x - 0.3, y, z + 0.1), v3(x, y, z - 0.12), v3(x, y, z - 0.26), v3(x - 0.3, y, z - 0.04)])
+    k.flat([v3(x + 0.3, y, z + 0.1), v3(x + 0.3, y, z - 0.04), v3(x, y, z - 0.26), v3(x, y, z - 0.12)])
+}

@@ -1,0 +1,303 @@
+namespace town
+
+const SW_OPERATOR: V3 = V3 { x: 4.66, y: SW_PY0, z: -1.35 }
+const SW_OP_TURN: f32 = -1.2
+const SW_CRATE: V3 = V3 { x: 4.68, y: SW_PY0, z: -0.5 }
+const SW_PISTON: V3 = V3 { x: 3.56, y: SW_PY0 + 0.62, z: -2.30 }
+const SW_FLY: V3 = V3 { x: 3.04, y: SW_PY0 + 0.62, z: -2.40 }
+
+fn Kit.sw_pumphouse(mut k: Kit) {
+    let x0 = SW_PX0
+    let x1 = SW_PX1
+    let y0 = SW_PY0
+    let y1 = SW_PY1
+    let zb = -SW_PDEPTH
+    k.interior(x0, x1, y0, y1, Shell { wall: SW_PLASTER, wall_dye: 0, floor: SW_FLOOR, ceil: BOARDS, ceil_dye: CELADON, frame: PEACOCK, joists: 4, deep: SW_PDEPTH, fill: 1.3 }, [Win { x: 4.52, y: y0 + 1.15, w: 0.56, h: 1.05, brow: .Round, cols: 2, rows: 3, view: 2 }])
+    k.use(HONEYCOMB, 0)
+    k.box(x0, y0, zb, x1, y0 + 0.95, zb + 0.015)
+    k.box(x0, y0, zb, x0 + 0.015, y0 + 0.95, -0.01)
+    k.box(x1 - 0.015, y0, zb, x1, y0 + 0.95, -0.01)
+    k.use(SW_TRIM, 0)
+    k.box(x0, y0 + 0.95, zb, x1, y0 + 1.0, zb + 0.04)
+    k.box(x0, y0 + 0.95, zb, x0 + 0.04, y0 + 1.0, -0.01)
+    k.box(x1 - 0.04, y0 + 0.95, zb, x1, y0 + 1.0, -0.01)
+
+    k.sw_pump_shell()
+    k.sw_pump_works()
+    k.sw_pump_bench()
+    k.sw_fill(v3(3.3, y1 - 0.76, -1.2), 3.0, 3.8)
+    k.sw_fill(v3(4.45, y1 - 0.78, -1.5), 2.4, 3.8)
+}
+
+fn Kit.sw_pump_shell(mut k: Kit) {
+    let x0 = SW_PX0
+    let x1 = SW_PX1
+    let y0 = SW_PY0
+    let y1 = SW_PY1
+    let t: f32 = 0.24
+    let zb = -SW_PDEPTH - 0.2
+    k.use(SW_STONE, 0)
+    k.box(x0 - t, 0.0, zb, x0 - 0.06, y1 + 0.3, -0.1)
+    k.box(x1 + 0.06, 0.0, zb, x1 + t, y1 + 0.3, -0.1)
+    k.box(x1 - 0.1, 0.0, zb - 0.6, x1 + t, y1 + 0.3, zb)
+    k.box(x0, 0.0, zb - 0.6, x1 + t, y1 + 0.3, zb - 0.5)
+    k.cut_frame(x0, x1, y0, y1, t, SW_STONE, 0)
+    k.use(SW_STONE, 0)
+    k.box(x1, 0.0, -0.1, x1 + t, y1, 0.095)
+    k.use(SW_WET, 0)
+    k.box(x0 - t - 0.03, -0.05, zb - 0.03, x1 + t + 0.04, y0 - 0.02, 0.12)
+    k.use(SW_TRIM, 0)
+    for i in 0..9 {
+        let y = y0 + 0.30 * f(i)
+        let w: f32 = if i % 2 == 0 { 0.26 } else { 0.17 }
+        k.box(x0 - t - 0.02, y, 0.0, x0 - t - 0.02 + w, y + 0.27, 0.11)
+        k.box(x1 + t + 0.02 - w, y, -0.1 - w, x1 + t + 0.02, y + 0.27, 0.12)
+    }
+    k.use(SW_TRIM, 0)
+    k.box(x0 - t - 0.04, y1 + 0.0, -0.1, x1 + t + 0.04, y1 + 0.30, 0.13)
+    k.box(x0 - t - 0.06, y1 + 0.26, zb - 0.05, x1 + t + 0.06, y1 + 0.33, 0.16)
+    k.use(SW_TILE, 0)
+    k.box(x0 + 0.1, y1 + 0.06, 0.13, x1 - 0.1, y1 + 0.24, 0.14)
+    let cx = (x0 + x1) * 0.5
+    k.use(SW_TRIM, 0)
+    k.sw_disc(cx, y1 + 0.15, 0.18, 0.24, 0.08)
+    k.use(ENAMEL, TEAL)
+    k.prism(sw_drop(cx, y1 + 0.12, 0.13), 0.18, 0.21)
+    k.use(SW_TRIM, KHAKI)
+    k.box(cx - 0.6, 0.0, 0.1, cx + 0.6, 0.11, 0.38)
+
+    let eave = y1 + 0.36
+    let peak = eave + 1.05
+    let zf: f32 = 0.30
+    let zr = zb - 0.2
+    let zm = (zf + zr) * 0.5
+    let r0 = x0 - t - 0.10
+    let r1 = x1 + t + 0.12
+    let hip: f32 = 0.62
+    k.sw_hip_roof(r0, r1, eave, peak, zf, zr, hip)
+    let slope = v3(0.0, peak - eave, zm - zf)
+    let nrm = v3(1.0, 0.0, 0.0).cross(slope).norm()
+    let up_ = slope.norm()
+    let o = v3(cx - 0.15, eave, zf).add(slope.mul(0.14)).go(nrm, 0.05)
+    let fr = k.put(Xf { x: v3(1.0, 0.0, 0.0), y: up_, z: nrm, o })
+    let fan: Vec<V2> = [v2(cos(f(i) / 20.0 * PI) * 0.95, sin(f(i) / 20.0 * PI) * 1.45) for i in 0..21]
+    k.use(WINDOWGLASS, LAGOON)
+    k.prism(fan, -0.06, 0.0)
+    k.use(WINDOWGLASS, GLACIER)
+    k.prism([v2(cos(f(i) / 12.0 * PI) * 0.36, sin(f(i) / 12.0 * PI) * 0.55) for i in 0..13], 0.0, 0.01)
+    k.use(COPPER, 0)
+    k.tube([v3(q.x, q.y, 0.02) for q in fan], [0.05], 6)
+    k.tube([v3(q.x * 0.38, q.y * 0.38, 0.03) for q in fan], [0.03], 5)
+    k.rod(v3(-1.0, 0.0, 0.02), v3(1.0, 0.0, 0.02), 0.05, 6)
+    for i in 1..6 { let q = f(i) / 6.0 * PI; k.rod(v3(cos(q) * 0.36, sin(q) * 0.55, 0.03), v3(cos(q) * 0.95, sin(q) * 1.45, 0.03), 0.022, 5) }
+    k.at = fr
+    k.use(COPPER, 0)
+    k.rod(v3(r0, eave - 0.06, zf + 0.03), v3(r1, eave - 0.06, zf + 0.03), 0.045, 8)
+    k.rod(v3(r1, eave - 0.06, zf + 0.03), v3(r1, eave - 0.06, zr), 0.04, 8)
+    k.ball(v3(r1, eave - 0.06, zf + 0.03), v3(0.05, 0.05, 0.05), 8)
+    k.sw_pipe([v3(x0 - t + 0.02, eave - 0.06, zf + 0.03), v3(x0 - t + 0.02, eave - 0.3, 0.2), v3(x0 - t + 0.02, 1.05, 0.2)], 0.035, COPPER, 0)
+    let sx = r1 - hip - 0.05
+    let sz = zm - 0.45
+    k.use(SW_STONE, 0)
+    k.box(sx - 0.20, eave + 0.3, sz - 0.22, sx + 0.20, peak + 0.75, sz + 0.2)
+    k.use(SW_TRIM, 0)
+    k.box(sx - 0.26, peak + 0.75, sz - 0.28, sx + 0.26, peak + 0.85, sz + 0.26)
+    k.box(sx - 0.23, peak + 0.45, sz - 0.25, sx + 0.23, peak + 0.52, sz + 0.23)
+    k.use(SW_DARK, 0)
+    for i in 0..3 { k.box(sx - 0.11, peak + 0.12 + 0.1 * f(i), sz + 0.2, sx + 0.11, peak + 0.17 + 0.1 * f(i), sz + 0.21) }
+    k.use(COPPER, 0)
+    k.taper(sx, peak + 0.95, sz - 0.01, 0.58, 0.58, 0.3, 0.05, 0.05)
+    k.use(SW_IRONWORK, 0)
+    for s in [-0.16f32, 0.16] { k.rod(v3(sx + s, peak + 0.85, sz + 0.15), v3(sx + s, peak + 0.97, sz + 0.15), 0.015, 4) }
+    k.spill(x1 - 0.35, x1 + 0.18, eave - 0.08, zf + 0.08, 0.8, 1.5, 0)
+    k.sw_pipe([v3(x1 + 0.12, 1.9, 0.05), v3(x1 + 0.12, 1.9, 0.20), v3(x1 + 0.12, 1.05, 0.20), v3(x1 + 0.12, 1.05, 0.36), v3(x1 + 0.12, 0.97, 0.36)], 0.028, COPPER, 0)
+    k.sw_valve(v3(x1 + 0.12, 1.45, 0.31), 0.08, 0.11, PERSIMMON)
+}
+
+fn Kit.sw_hip_roof(mut k: Kit, x0: f32, x1: f32, eave: f32, peak: f32, zf: f32, zb: f32, hip: f32) {
+    let zm = (zf + zb) * 0.5
+    let a = v3(x0, eave, zf)
+    let b = v3(x1, eave, zf)
+    let c = v3(x1, eave, zb)
+    let d = v3(x0, eave, zb)
+    let l = v3(x0 + hip, peak, zm)
+    let r = v3(x1 - hip, peak, zm)
+    k.use(SW_SHINGLE, 0)
+    k.flat([a, b, r, l])
+    k.flat([c, d, l, r])
+    k.flat([b, c, r])
+    k.flat([d, a, l])
+    k.use(SW_TRIM, 0)
+    k.box(x0, eave - 0.10, zb, x1, eave, zf)
+    k.use(COPPER, 0)
+    k.rod(l.add(v3(0.0, 0.02, 0.0)), r.add(v3(0.0, 0.02, 0.0)), 0.06, 8)
+    for q in [(a, l), (b, r), (c, r), (d, l)] { k.rod(q.0.add(v3(0.0, 0.01, 0.0)), q.1.add(v3(0.0, 0.02, 0.0)), 0.045, 8) }
+    k.use(SW_BRASS, 0)
+    for p in [l, r] { k.ball(p.add(v3(0.0, 0.08, 0.0)), v3(0.07, 0.08, 0.07), 10) }
+}
+
+fn sw_drop(x: f32, y: f32, r: f32) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x, y + r * 1.7)]
+    for i in 0..15 { let a = mix(PI * 0.85, PI * 2.15, f(i) / 14.0); out.push(v2(x + cos(a) * r, y + sin(a) * r)) }
+    out
+}
+
+fn Kit.sw_pump_works(mut k: Kit) {
+    let x0 = SW_PX0
+    let y0 = SW_PY0
+    let y1 = SW_PY1
+    let zb = -SW_PDEPTH
+    let p = SW_PISTON
+    let w = zb + 0.16
+    k.sw_pipe([v3(x0 + 0.22, y0, w), v3(x0 + 0.22, y1 - 0.30, w), v3(SW_PX1 + 0.05, y1 - 0.30, w)], 0.08, COPPER, 0)
+    k.sw_pipe([v3(x0 - 0.05, y1 - 0.58, w), v3(x0 + 1.36, y1 - 0.58, w), v3(x0 + 1.36, y0 + 1.25, w), v3(4.12, y0 + 1.25, w), v3(4.12, y1 - 0.30, w)], 0.05, COPPER, 0)
+    k.sw_pipe([v3(x0 + 0.62, y1 - 0.58, w), v3(x0 + 0.62, y0 + 1.2, w)], 0.035, COPPER, 0)
+    k.sw_pipe([v3(SW_PX1 - 0.10, y0, w), v3(SW_PX1 - 0.10, y1 - 0.30, w)], 0.045, COPPER, 0)
+    k.sw_pipe([v3(x0 + 0.12, y1 - 0.30, zb), v3(x0 + 0.12, y1 - 0.30, -0.45), v3(x0 + 0.12, y0, -0.45)], 0.05, COPPER, 0)
+    k.sw_pipe([v3(x0 + 0.10, y1 - 0.50, zb), v3(x0 + 0.10, y1 - 0.50, -0.75), v3(x0 + 0.10, y0, -0.75)], 0.03, STEEL, TEAL)
+    k.sw_valve(v3(x0 + 0.22, y0 + 1.55, w + 0.2), 0.15, 0.2, PERSIMMON)
+    k.sw_valve(v3(x0 + 1.36, y0 + 1.80, w + 0.18), 0.13, 0.18, PERSIMMON)
+    k.sw_valve(v3(x0 + 0.62, y0 + 2.0, w + 0.14), 0.10, 0.14, BRASS)
+    k.sw_valve(v3(4.52, y1 - 0.30, w + 0.2), 0.12, 0.2, BRASS)
+    k.sw_valve(v3(SW_PX1 - 0.12, y0 + 1.3, w + 0.16), 0.10, 0.16, PERSIMMON)
+
+    k.use(SW_PATINA, 0)
+    k.prism(rounded2(x0 + 0.40, y0 + 1.42, x0 + 1.22, y0 + 1.90, 0.04), w + 0.08, w + 0.12)
+    for i in 0..3 { k.sw_sight(v3(x0 + 0.52 + 0.15 * f(i), y0 + 1.47, w + 0.18), 0.38, 0.06, [0.35f32, 0.75, 0.55][i]) }
+    k.use(STEEL, CHARCOAL)
+    k.box(x0 + 0.92, y0 + 1.56, w + 0.12, x0 + 1.18, y0 + 1.82, w + 0.16)
+    k.screen_face(x0 + 0.94, y0 + 1.62, x0 + 1.16, y0 + 1.80, w + 0.163, 0)
+    for i in 0..3 { k.use(ENAMEL, [PISTACHIO, SAFFRON, CHALK][i]); k.box(x0 + 0.95 + 0.07 * f(i), y0 + 1.575, w + 0.16, x0 + 1.0 + 0.07 * f(i), y0 + 1.60, w + 0.17) }
+    k.sw_sight(v3(4.12, y0 + 1.45, w + 0.13), 0.55, 0.08, 0.6)
+    k.use(ENAMEL, PEACOCK)
+    k.box(x0 + 0.93, y1 - 0.42, w - 0.02, x0 + 1.17, y1 - 0.18, w + 0.13)
+    k.use(SCREEN, 0)
+    k.box(x0 + 0.97, y1 - 0.32, w + 0.13, x0 + 1.13, y1 - 0.27, w + 0.135)
+
+    k.use(SW_BRICK, 0)
+    k.box(x0 + 0.14, y0, p.z - 0.36, p.x + 0.58, y0 + 0.20, p.z + 0.30)
+    k.use(SW_TRIM, 0)
+    k.box(x0 + 0.11, y0 + 0.20, p.z - 0.39, p.x + 0.61, y0 + 0.26, p.z + 0.33)
+    k.use(ENAMEL, PEACOCK)
+    k.sw_drum(p, [v2(0.0, 0.0), v2(0.25, 0.0), v2(0.25, 0.06), v2(0.21, 0.07), v2(0.21, 0.46), v2(0.25, 0.47), v2(0.25, 0.53), v2(0.0, 0.53)], 24)
+    k.box(p.x + 0.10, y0 + 0.26, p.z - 0.15, p.x + 0.44, p.y, p.z + 0.15)
+    k.use(SW_BRASS, 0)
+    for o in [0.18f32, 0.34] { k.rod(v3(p.x + o, p.y, p.z), v3(p.x + o + 0.035, p.y, p.z), 0.225, 24) }
+    k.rod(p.add(v3(-0.06, 0.0, 0.0)), p, 0.06, 10)
+    k.use(SW_IRONWORK, 0)
+    for o in [-0.075f32, 0.075] { k.box(p.x - 0.36, p.y + o - 0.012, p.z - 0.05, p.x, p.y + o + 0.012, p.z - 0.02) }
+    k.taper(SW_FLY.x, y0 + 0.26, SW_FLY.z - 0.14, 0.28, 0.14, 0.38, 0.12, 0.10)
+    k.rod(v3(SW_FLY.x, SW_FLY.y, SW_FLY.z - 0.2), SW_FLY, 0.035, 8)
+    k.use(COPPER, 0)
+    k.turned(p.x + 0.27, p.y + 0.16, p.z, [v2(0.07, 0.0), v2(0.07, 0.10), v2(0.16, 0.22), v2(0.18, 0.34), v2(0.15, 0.48), v2(0.07, 0.58), v2(0.0, 0.60)], 22)
+    k.use(SW_BRASS, 0)
+    k.turned(p.x + 0.27, p.y + 0.48, p.z, [v2(0.19, 0.0), v2(0.19, 0.045)], 22)
+    k.turned(p.x + 0.27, p.y + 0.74, p.z, [v2(0.03, 0.0), v2(0.03, 0.06), v2(0.05, 0.07), v2(0.05, 0.12), v2(0.02, 0.16), v2(0.0, 0.16)], 10)
+    k.use(ENAMEL, PERSIMMON)
+    k.rod(v3(p.x + 0.27, p.y + 0.88, p.z), v3(p.x + 0.45, p.y + 0.92, p.z), 0.012, 5)
+    k.sw_pipe([v3(p.x + 0.40, p.y + 0.1, p.z - 0.15), v3(x0 + 1.36, p.y + 0.1, w), v3(x0 + 1.36, y0 + 1.25, w)], 0.06, COPPER, 0)
+    k.sw_pipe([v3(p.x + 0.2, y0 + 0.3, p.z - 0.2), v3(p.x + 0.2, y0 + 0.3, w)], 0.07, STEEL, TEAL)
+
+    let o = stand_at(SW_OPERATOR.x, y0, SW_OPERATOR.z, SW_OP_TURN).point(v3(0.0, 0.0, SW_REACH))
+    k.sw_pipe([v3(o.x, y0 - 0.05, o.z), v3(o.x, y0 + SW_HANDWHEEL - 0.16, o.z)], 0.05, COPPER, 0)
+    k.use(SW_BRASS, 0)
+    k.ball(v3(o.x, y0 + SW_HANDWHEEL - 0.16, o.z), v3(0.08, 0.08, 0.08), 12)
+    k.rod(v3(o.x, y0 + SW_HANDWHEEL - 0.16, o.z), v3(o.x, y0 + SW_HANDWHEEL, o.z), 0.018, 6)
+    k.use(SW_IRONWORK, 0)
+    k.turned(o.x, y0, o.z, [v2(0.12, 0.0), v2(0.12, 0.04), v2(0.0, 0.04)], 14)
+}
+
+fn Kit.sw_pump_bench(mut k: Kit) {
+    let y0 = SW_PY0
+    let zb = -SW_PDEPTH
+    let e = k.put(stand_at(3.05, y0, -0.55, 0.5))
+    k.table(0.66, 0.4, 0.46, CELADON, PEACOCK)
+    k.use(STEEL, PEACOCK)
+    k.box(-0.28, 0.12, -0.15, 0.28, 0.14, 0.15)
+    for i in 0..3 { k.sw_flask(v3(-0.16 + 0.14 * f(i), 0.14, 0.0), 0.9) }
+    k.use(OAK, ASHWOOD)
+    k.box(-0.30, 0.46, -0.02, 0.04, 0.49, 0.10)
+    k.box(-0.30, 0.56, -0.02, 0.04, 0.58, 0.10)
+    for x in [-0.30f32, 0.02] { k.box(x, 0.46, -0.02, x + 0.02, 0.58, 0.10) }
+    for i in 0..5 {
+        let x = -0.25 + 0.06 * f(i)
+        k.use(ENAMEL, [LAGOON, TURQUOISE, PISTACHIO, SAFFRON, LAGOON][i])
+        k.turned(x, 0.49, 0.04, [v2(0.0, 0.0), v2(0.02, 0.01), v2(0.02, 0.13), v2(0.0, 0.13)], 8)
+        k.use(ENAMEL, IVORY)
+        k.turned(x, 0.62, 0.04, [v2(0.02, 0.0), v2(0.02, 0.04), v2(0.024, 0.04), v2(0.024, 0.06), v2(0.0, 0.06)], 8)
+    }
+    k.sw_flask(v3(0.17, 0.46, 0.02), 1.0)
+    k.use(STEEL, SILVER)
+    k.rod(v3(0.27, 0.46, -0.08), v3(0.27, 0.98, -0.08), 0.01, 5)
+    k.rod(v3(0.27, 0.86, -0.08), v3(0.17, 0.86, 0.02), 0.008, 4)
+    let layers: [(f32, u32); 5] = [(0.05, CONCRETE), (0.05, CHARCOAL), (0.07, SAND), (0.04, KHAKI), (0.08, LAGOON)]
+    let y: f32 = 0.74
+    k.use(ENAMEL, IVORY)
+    k.turned(0.17, 0.69, 0.02, [v2(0.012, 0.0), v2(0.05, 0.05)], 12)
+    for l in layers { k.use(ENAMEL, l.1); k.turned(0.17, y, 0.02, [v2(0.05, 0.0), v2(0.05, l.0), v2(0.0, l.0)], 12); y += l.0 }
+    k.sw_flask(v3(-0.18, 0.46, -0.11), 0.75)
+    k.sw_flask(v3(-0.06, 0.46, -0.11), 0.75)
+    k.at = e
+
+    k.use(STEEL, TEAL)
+    k.turned(4.55, y0, zb + 0.36, [v2(0.0, 0.0), v2(0.24, 0.0), v2(0.26, 0.1), v2(0.26, 0.80), v2(0.18, 0.95), v2(0.0, 0.99)], 22)
+    k.use(SW_IRONWORK, 0)
+    for h in [0.18f32, 0.68] { k.turned(4.55, y0 + h, zb + 0.36, [v2(0.275, 0.0), v2(0.275, 0.05)], 22) }
+    k.use(SW_FALL, 0)
+    k.box(4.50, y0 + 0.30, zb + 0.61, 4.60, y0 + 0.62, zb + 0.635)
+
+    let w = k.put(shift(SW_PX1, y0, zb).then(turn_y(-PI * 0.5)))
+    k.ledge(0.5, 1.5, 1.45, 0.0, 0.2, PEACOCK)
+    k.bottle_row(0.55, 1.45, 1.45, 0.1, 1.1, [SEA, TEAL, OLIVE, AMBER, SURF])
+    k.ledge(0.5, 1.5, 1.85, 0.0, 0.2, PEACOCK)
+    k.stock(0.55, 1.45, 1.85, 0.1, 0.28, 0)
+    k.sw_spares(2.2, 1.75, 0.0)
+    k.at = w
+    let l = k.put(shift(SW_PX0, y0, 0.0).then(turn_y(PI * 0.5)))
+    k.use(SW_TRIM, CELADON)
+    k.box(1.0, 1.2, 0.0, 1.8, 1.9, 0.03)
+    for i in 0..6 {
+        let x = 1.08 + 0.13 * f(i)
+        let len = 0.22 + 0.05 * f(i)
+        k.use(STEEL, SILVER)
+        k.box(x - 0.012, 1.78 - len, 0.03, x + 0.012, 1.78, 0.045)
+        k.sw_hoop(v3(x, 1.80, 0.04), 0.03, 0.01)
+    }
+    k.coat_pegs(1.0, 1.8, 1.05, 0.0, PEACOCK, [SAFFRON, CERULEAN])
+    k.at = l
+    k.sw_bucket(3.75, y0, -0.5, 1.0, TEAL)
+    k.crate(SW_CRATE.x, y0, SW_CRATE.z, 0.34, 0.30, 0.3)
+    let c = SW_CRATE.add(v3(0.0, 0.28, 0.0))
+    for i in 0..3 { k.use(if i == 1 { SW_BRASS } else { COPPER }, 0); k.turned(c.x - 0.06, c.y + 0.035 * f(i), c.z + 0.03, [v2(0.04, 0.0), v2(0.10, 0.0), v2(0.10, 0.03), v2(0.04, 0.03), v2(0.04, 0.0)], 14) }
+    k.use(COPPER, 0)
+    k.tube(sw_bent([c.add(v3(0.08, 0.04, -0.12)), c.add(v3(0.08, 0.04, 0.08)), c.add(v3(0.08, 0.18, 0.08))], 0.07), [0.04], 10)
+    k.potted(4.62, y0 + 1.15, zb + 0.06, 0.16, 1, TERRACOTTA, 0)
+    k.use(SW_IRONWORK, 0)
+    k.box(3.6, y0, -1.7, 4.1, y0 + 0.008, -1.45)
+    for i in 0..6 { k.mark([v3(3.65 + 0.08 * f(i), y0 + 0.012, -1.67), v3(3.65 + 0.08 * f(i), y0 + 0.012, -1.48)], 2.0, 0) }
+}
+
+fn Kit.sw_spares(mut k: Kit, x: f32, y: f32, z: f32) {
+    k.use(SW_TRIM, CELADON)
+    k.box(x - 0.42, y - 0.32, z, x + 0.42, y + 0.32, z + 0.03)
+    let c = v3(x - 0.16, y + 0.04, z + 0.03)
+    k.use(ENAMEL, PERSIMMON)
+    k.sw_disc(c.x, c.y, c.z + 0.02, 0.22, 0.02)
+    k.use(ENAMEL, FOREST)
+    k.sw_disc(c.x, c.y, c.z + 0.12, 0.17, 0.10)
+    k.use(ENAMEL, FOREST)
+    for i in 0..3 { k.sw_hoop(c.add(v3(0.0, 0.0, 0.04 + 0.035 * f(i))), 0.17, 0.02) }
+    k.tube(curve([c.add(v3(0.17, 0.0, 0.08)), c.add(v3(0.19, -0.25, 0.08)), c.add(v3(0.15, -0.48, 0.08))], 4), [0.02], 6)
+    k.use(SW_BRASS, 0)
+    k.rod(c.add(v3(0.15, -0.48, 0.08)), c.add(v3(0.145, -0.56, 0.08)), 0.026, 8)
+    k.use(ENAMEL, PERSIMMON)
+    k.sw_hoop(c.add(v3(0.0, 0.0, 0.13)), 0.21, 0.018)
+    for i in 0..4 { let a = f(i) * PI * 0.5 + 0.4; k.rod(c.add(v3(0.0, 0.0, 0.13)), c.add(v3(cos(a) * 0.21, sin(a) * 0.21, 0.13)), 0.014, 4) }
+    for i in 0..3 {
+        k.use(RUBBER, 0)
+        k.sw_hoop(v3(x + 0.25, y + 0.18 - 0.17 * f(i), z + 0.06), 0.07 - 0.012 * f(i), 0.014)
+    }
+    k.use(SW_IRONWORK, 0)
+    for s in [-0.3f32, 0.3] { k.box(x + s - 0.015, y - 0.80, z, x + s + 0.015, y - 0.78, z + 0.16) }
+    for i in 0..3 { k.use(if i == 1 { STEEL } else { COPPER }, if i == 1 { TEAL } else { 0 }); k.rod(v3(x - 0.42, y - 0.75 + 0.05 * f(i / 2), z + 0.05 + 0.07 * f(i % 2) + 0.03 * f(i / 2)), v3(x + 0.40 - 0.08 * f(i), y - 0.75 + 0.05 * f(i / 2), z + 0.05 + 0.07 * f(i % 2) + 0.03 * f(i / 2)), 0.03, 8) }
+}

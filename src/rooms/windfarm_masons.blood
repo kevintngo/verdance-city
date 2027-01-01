@@ -1,0 +1,246 @@
+namespace town
+
+const WF_STAGE_Y: f32 = -4.55
+const WF_STAGE_X0: f32 = 1.02
+const WF_STAGE_X1: f32 = 2.36
+const WF_STAGE_Z: f32 = -1.30
+const WF_CUTTER: V3 = V3 { x: 1.36, y: -4.55, z: -1.30 }
+const WF_CUTTER_TURN: f32 = 1.40
+const WF_SHOULDER_H: f32 = 0.36
+const WF_BANKER: V3 = V3 { x: 1.70, y: -7.6, z: -0.42 }
+const WF_BANKER_H: f32 = 0.42
+const WF_DRESSER_TURN: f32 = 1.30
+
+fn wf_dresser() -> V3 { wf_before(WF_BANKER, WF_DRESSER_TURN, 0.66) }
+
+fn Kit.wf_lash(mut k: Kit, p: V3, r: f32) {
+    k.use(CASK, KHAKI)
+    for i in 0..3 { k.turned(p.x, p.y - 0.04 + 0.03 * f(i), p.z, [v2(r, 0.0), v2(r + 0.012, 0.012), v2(r, 0.026)], 8) }
+}
+
+fn Kit.wf_rungs(mut k: Kit, a: V3, b: V3, side: V3, w: f32) {
+    let l = b.sub(a).len()
+    let e = b.sub(a).norm()
+    k.use(OAK, NUT)
+    for s in [-0.5f32, 0.5] { k.strut(a.go(side, s * w), b.go(side, s * w).go(e, 0.35), 0.045, 0.05) }
+    k.use(OAK, ASHWOOD)
+    let n = umax((l / 0.26).to_u64(), 2)
+    for i in 0..n { let p = a.lerp(b, (f(i) + 0.6) / f(n)); k.rod(p.go(side, -w * 0.5), p.go(side, w * 0.5), 0.018, 5) }
+}
+
+fn Kit.wf_staging(mut k: Kit) {
+    let y = WF_STAGE_Y
+    let x0 = WF_STAGE_X0
+    let x1 = WF_STAGE_X1
+    let zf = WF_STAGE_Z + 0.24
+    let zb = WF_STAGE_Z - 0.22
+    let foot = WF_Q2
+    let sx = WF_CUTTER.x + 0.44
+    let top = y + WF_SHOULDER_H
+    k.wf_ledge([v2(sx, WF_Q4_Z - 0.05), v2(sx, -1.24), v2(sx + 0.10, -1.12), v2(sx + 0.46, -1.12), v2(sx + 0.58, -1.26)], foot - 0.02, top - 0.16, 1, 27)
+    k.wf_ashlar(v3(sx + 0.26, top - 0.16, -1.34), 0.48, 0.16, 0.40, 0.0, 29, false)
+    k.use(STEEL, BASALT)
+    for i in 0..2 { let x = sx + 0.34 + 0.10 * f(i); k.prism([v2(x, top - 0.02), v2(x + 0.028, top + 0.11), v2(x - 0.028, top + 0.11)], -1.50, -1.45) }
+    k.touch([v3(sx + 0.04, top + 0.006, -1.47), v3(sx + 0.48, top + 0.006, -1.47)], 2.2, 7, 1, 0.9)
+    k.touch([v3(sx + 0.10, top - 0.30, -1.05), v3(sx + 0.46, top - 0.30, -1.05)], 2.2, 7, 1, 0.8)
+
+    for x in [x0 + 0.08, sx - 0.06] {
+        for z in [zf, zb] {
+            let front = z > WF_STAGE_Z
+            k.use(WF_GREYWOOD, 0)
+            k.wf_pole(v3(x, foot - 0.02, z), v3(x + 0.01, y + if front && x < sx - 0.2 { 0.56 } else { 0.0 }, z), 0.048, 0.04)
+            k.wf_lash(v3(x + 0.005, y - 0.16, z), 0.052)
+        }
+        k.use(WF_OAKEN2, 0)
+        k.strut(v3(x, y - 0.12, zb - 0.08), v3(x, y - 0.12, zf + 0.12), 0.09, 0.08)
+    }
+    k.use(WF_GREYWOOD, 0)
+    k.wf_pole(v3(x1 - 0.06, foot - 0.02, zf + 0.04), v3(x1 - 0.05, y + 0.10, zf + 0.04), 0.048, 0.04)
+    k.wf_lash(v3(x1 - 0.06, y - 0.16, zf + 0.04), 0.052)
+    k.use(WF_OAKEN, 0)
+    k.strut(v3(x0 - 0.08, y - 0.21, zf + 0.08), v3(x1 + 0.06, y - 0.21, zf + 0.08), 0.07, 0.09)
+    k.strut(v3(x0, foot + 0.48, zf + 0.08), v3(x1, foot + 0.48, zf + 0.08), 0.06, 0.07)
+    k.use(WF_OAKEN2, 0)
+    k.strut(v3(x0 + 0.08, foot + 0.06, zf + 0.12), v3(x1 - 0.06, y - 0.25, zf + 0.12), 0.05, 0.065)
+    k.strut(v3(x1 - 0.06, foot + 0.06, zf + 0.15), v3(x0 + 0.08, y - 0.25, zf + 0.15), 0.05, 0.065)
+    for i in 0..4 {
+        let z = zb - 0.08 + 0.165 * f(i)
+        k.use(OAK, if i % 2 == 0 { NUT } else { ASHWOOD })
+        k.box(x0 - 0.06 - 0.04 * f(i % 2), y - 0.07, z, if i < 3 { sx + 0.05 } else { x1 + 0.06 }, y, z + 0.155)
+    }
+    k.use(OAK, OCHRE)
+    k.box(x0, y, zf + 0.08, x1, y + 0.07, zf + 0.11)
+    k.mark([slung(v3(0.77, y + 0.66, -0.35), v3(x0 + 0.08, y + 0.52, zf + 0.03), 0.08, f(i) / 6.0) for i in 0..7], 2.0, 7)
+
+    k.use(OAK, NUT)
+    for i in 0..2 { let o = 0.2 * f(i); k.strut(v3(0.66, y - 0.035, -0.92 - o), v3(x0 + 0.2, y - 0.035, zf - 0.06 - o), 0.18, 0.06) }
+    k.use(WF_OAKEN2, 0)
+    k.strut(v3(x0 + 0.1, y - 0.7, zf), v3(0.80, y - 0.08, -0.98), 0.07, 0.07)
+
+    k.wf_rungs(v3(2.26, WF_VALE, -0.66), v3(2.16, foot, WF_Q2_Z + 0.10), v3(1.0, 0.0, 0.0), 0.34)
+
+    k.wf_pail(x0 + 0.10, y, zb + 0.04, 0.8, false)
+    k.wf_spoil(v3(sx - 0.10, y, -1.50), 0.12, 0.05, 64)
+    k.dye = 0
+}
+
+fn Kit.wf_quarry_tool(mut k: Kit, a: V3, b: V3, kind: u64) {
+    let e = b.sub(a).norm()
+    let side = v3(e.y, -e.x, 0.0).norm()
+    if kind == 2 {
+        k.use(STEEL, BASALT)
+        k.tube([a, b, b.go(e, 0.06).go(side, 0.05)], [0.016], 5)
+        return
+    }
+    k.use(OAK, ASHWOOD)
+    k.rod(a, b, 0.02, 6)
+    k.use(STEEL, BASALT)
+    if kind == 0 { k.tube([b.go(side, -0.26).go(e, -0.08), b.go(side, -0.12), b.go(e, 0.02), b.go(side, 0.12), b.go(side, 0.26).go(e, -0.08)], [0.006, 0.022, 0.03, 0.022, 0.006], 6) }
+    else { k.wf_drum(b.go(side, -0.11), b.go(side, 0.11), 0.055, 8) }
+}
+
+fn Kit.wf_trolley(mut k: Kit, p: V3, turn: f32) {
+    let b = k.put(wf_frame(p, turn))
+    k.use(WF_OAKEN2, 0)
+    k.box(-0.55, 0.24, -0.26, 0.55, 0.34, 0.26)
+    k.use(WF_OAKEN, 0)
+    for i in 0..5 { let x = -0.57 + 0.228 * f(i); k.box(x + 0.008, 0.34, -0.29, x + 0.22, 0.39, 0.29) }
+    k.use(STEEL, BASALT)
+    for s in [-0.50f32, 0.50] { k.box(s - 0.025, 0.23, 0.26, s + 0.025, 0.40, 0.30) }
+    for s in [-0.34f32, 0.34] {
+        for z in [-0.30f32, 0.33] {
+            k.use(STEEL, BASALT)
+            k.wf_disc(v3(s, 0.16, z), 0.16, 0.05)
+            k.use(WF_OAKEN, 0)
+            k.wf_disc(v3(s, 0.16, z + 0.008), 0.125, 0.02)
+            k.use(STEEL, MADDER)
+            k.wf_disc(v3(s, 0.16, z + 0.025), 0.045, 0.03)
+            for i in 0..6 { let a = f(i) * TAU / 6.0 + 0.3; k.mark([v3(s + cos(a) * 0.04, 0.16 + sin(a) * 0.04, z + 0.015), v3(s + cos(a) * 0.125, 0.16 + sin(a) * 0.125, z + 0.015)], 1.6, 7) }
+        }
+    }
+    k.use(STEEL, BASALT)
+    k.rod(v3(-0.55, 0.29, 0.0), v3(-0.95, 0.12, 0.05), 0.022, 5)
+    k.rod(v3(-0.95, 0.12, -0.12), v3(-0.95, 0.12, 0.22), 0.022, 5)
+    k.at = b
+}
+
+fn Kit.wf_stone_yard(mut k: Kit) {
+    k.use(WF_DUST, 0)
+    k.sheet(40, 8, { u, v =>
+        let x = mix(0.2, 5.7, u)
+        let edge = step(0.2, 1.2, x) * step(5.7, 4.9, x)
+        let front = mix(-1.2, -0.08, edge) + 0.08 * noise2(x * 2.0, 3.0, 17) * edge
+        let z = min(mix(front, -1.8, v), -0.03)
+        v3(x, wf_vale(x, z) + 0.016, z)
+    })
+
+    let p = WF_BANKER
+    let b = k.put(wf_frame(p, 0.30))
+    k.use(WF_OAKEN2, 0)
+    for s in 0..4 { let sx: f32 = if s & 1 == 0 { 1.0 } else { -1.0 }; let sz: f32 = if s & 2 == 0 { 1.0 } else { -1.0 }; k.strut(v3(sx * 0.30, 0.0, sz * 0.22), v3(sx * 0.22, 0.12, sz * 0.16), 0.08, 0.08) }
+    k.use(WF_OAKEN, 0)
+    k.box(-0.34, 0.10, -0.26, 0.34, 0.17, 0.26)
+    k.at = b
+    k.wf_ashlar(p.add(v3(0.0, 0.17, 0.0)), 0.52, WF_BANKER_H - 0.17, 0.40, 0.30, 51, false)
+    k.use(STEEL, BASALT)
+    k.box(p.x + 0.06, p.y + WF_BANKER_H, p.z + 0.06, p.x + 0.22, p.y + WF_BANKER_H + 0.012, p.z + 0.09)
+    k.box(p.x + 0.19, p.y + WF_BANKER_H, p.z - 0.08, p.x + 0.22, p.y + WF_BANKER_H + 0.012, p.z + 0.09)
+    k.wf_spoil(p.add(v3(0.42, 0.0, 0.18)), 0.18, 0.07, 61)
+
+    let tz: f32 = -0.36
+    k.use(WF_OAKEN2, 0)
+    for z in [tz - 0.24, tz + 0.23] { k.box(2.75, WF_VALE, z - 0.05, 4.75, WF_VALE + 0.05, z + 0.05) }
+    k.use(WF_GREYWOOD, 0)
+    for i in 0..6 { let x = 2.85 + 0.36 * f(i); k.box(x - 0.06, WF_VALE, tz - 0.32, x + 0.06, WF_VALE + 0.03, tz + 0.32) }
+    let tp = v3(3.85, WF_VALE + 0.05, tz)
+    let tt = k.put(shift(tp.x, tp.y, tp.z).then(scale(1.0, 1.0, 0.75)))
+    k.wf_trolley(V3 {}, 0.0)
+    k.at = tt
+    k.wf_ashlar(tp.add(v3(-0.24, 0.39, 0.0)), 0.52, 0.34, 0.42, 0.12, 52, false)
+    k.wf_ashlar(tp.add(v3(0.28, 0.39, 0.02)), 0.40, 0.30, 0.40, -0.15, 53, false)
+    k.wf_ashlar(tp.add(v3(-0.18, 0.73, -0.02)), 0.40, 0.24, 0.34, -0.2, 54, false)
+
+    k.wf_stack(v3(5.12, WF_VALE, -0.40), 0.42, 0.28, 2, 3, -0.25, 7)
+    k.wf_stack(v3(0.60, WF_VALE, -1.45), 0.42, 0.28, 1, 2, 0.5, 5)
+    k.wf_sack(2.62, WF_VALE, -0.50, 0.14, 0.42, OATMEAL, MADDER)
+    k.wf_lying_sack(v3(2.66, WF_VALE, -0.20), 0.42, 0.3, OATMEAL)
+
+    k.wf_quarry_tool(v3(3.05, WF_VALE, -0.64), v3(3.18, WF_VALE + 0.92, WF_Q1_Z + 0.09), 0)
+    k.wf_quarry_tool(v3(4.62, WF_VALE, -0.60), v3(4.52, WF_VALE + 0.85, WF_Q1_Z + 0.10), 1)
+    k.wf_quarry_tool(v3(2.62, WF_VALE, -0.66), v3(2.70, WF_VALE + 1.0, WF_Q1_Z + 0.08), 2)
+    k.wf_spoil(v3(5.55, WF_VALE, -0.85), 0.26, 0.2, 62)
+    let fall = wf_fall()
+    k.use(WF_OAKEN2, 0)
+    for s in [-0.2f32, 0.2] { k.box(fall.x + s - 0.05, WF_Q1, fall.z - 0.28, fall.x + s + 0.05, WF_Q1 + 0.08, fall.z + 0.20) }
+    k.wf_ashlar(v3(fall.x - 0.02, WF_Q1, -1.50), 0.46, 0.34, 0.34, 0.3, 55, false)
+    k.wf_pail(5.22, WF_Q1, -0.92, 1.0, true)
+    k.dye = 0
+}
+
+fn wf_pitch(a: f32) -> V3 { v3(0.0, sin(a), cos(a)) }
+
+fn wf_hold(g: V3, along: V3, palm: V3) -> Arm2 { let e = along.norm(); reach(g.go(e, -0.055), v3(0.80, -0.75, -0.25), e, palm, 1) }
+
+fn Kit.wf_chips(mut k: Kit, p: V3, u: f32) {
+    if u <= 0.0 || u >= 1.0 { return }
+    k.use(CEMENT_PLAIN, IVORY)
+    for i in 0..7 {
+        let a = f(i) * 2.4
+        let v = v3(cos(a) * 0.32, 0.45 + 0.14 * f(i % 3), sin(a) * 0.30)
+        let s = 0.026 * (1.0 - u * 0.6)
+        k.ball(p.go(v, u).add(v3(0.0, -0.7 * u * u, 0.0)), v3(s, s, s), 5)
+    }
+}
+
+fn wf_blow(t: f32) -> f32 {
+    let a = t * 2.0 - std.f32.floor(t * 2.0)
+    if a < 0.62 { step(0.08, 0.62, a) } else { 1.0 - step(0.66, 0.86, a) }
+}
+fn wf_since_blow(t: f32) -> f32 {
+    let a = t * 2.0 + 0.14
+    (a - std.f32.floor(a)) / 0.6
+}
+
+fn Kit.wf_hewing(mut k: Kit, who: Who, place: Xf, t: f32, u: f32, tip_: V3, kind: u64) {
+    let big = who.body.tall / TALL
+    let up = wf_blow(u)
+    let long: f32 = if kind == 0 { 0.52 } else { 0.42 }
+    let bite: f32 = if kind == 0 { 0.17 } else { 0.10 }
+    let a0: f32 = if kind == 0 { -0.30 } else { -0.42 }
+    let e0 = wf_pitch(a0)
+    let tip = tip_.mul(1.0 / big)
+    let g0 = tip.go(v3(0.0, -e0.z, e0.y), -bite).go(e0, -long)
+    let g = g0.lerp(v3(-0.06, 0.72, 0.16), up)
+    let e = wf_pitch(mix(a0, if kind == 0 { 0.80 } else { 0.85 }, up))
+    let fore = g.go(e, mix(0.14, 0.18, up))
+    let _ = k.wf_posed(who, Pose {
+        hips: v3(0.0, -0.04 * (1.0 - up), 0.0), chest: v3(-0.15 * up, mix(0.26, 0.02, up), 0.0), head: v3(-0.55, mix(0.10, -0.04, up), 0.0), face: .Calm,
+        foot_l: v3(0.09, ANKLE, 0.12), foot_r: v3(-0.09, ANKLE, -0.12),
+        ..stand(t, 1.0).arms(wf_hold(fore, v3(-0.7, 0.0, 0.7), v3(-0.7, -0.3, -0.5)), wf_hold(g, v3(0.7, 0.0, 0.7), v3(0.7, -0.3, -0.5)))
+    }, place)
+    let b = k.put(place.then(scale(big, big, big)))
+    let h = g.go(e, long)
+    let n = v3(0.0, -e.z, e.y)
+    k.use(OAK, OCHRE)
+    k.rod(g.go(e, -0.10), h.go(e, 0.03), 0.02, 6)
+    if kind == 0 {
+        k.use(STEEL, BASALT)
+        k.tube([h.go(n, -bite).go(e, -0.05), h.go(n, -bite * 0.5), h, h.go(n, bite * 0.5), h.go(n, bite).go(e, -0.04)], [0.012, 0.024, 0.034, 0.024, 0.006], 6)
+    } else {
+        k.use(CASK, CEDAR)
+        k.tube([h.go(n, -bite), h.go(n, -bite * 0.55), h.go(n, bite * 0.55), h.go(n, bite)], [0.055, 0.068, 0.068, 0.055], 10)
+        k.use(STEEL, BASALT)
+        for s in [-0.065f32, 0.065] { k.rod(h.go(n, s - 0.012), h.go(n, s + 0.012), 0.07, 10) }
+    }
+    k.wf_chips(tip, wf_since_blow(u))
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.wf_cutter_pose(mut k: Kit, t: f32, stage: Stage) {
+    k.wf_hewing(stage.folk[WF_WHO_CUTTER], wf_frame(WF_CUTTER, WF_CUTTER_TURN), t, t + 0.27, v3(-0.04, WF_SHOULDER_H, 0.62), 0)
+}
+
+fn Kit.wf_dresser_pose(mut k: Kit, t: f32, stage: Stage) {
+    k.wf_hewing(stage.folk[WF_WHO_DRESSER], wf_frame(wf_dresser(), WF_DRESSER_TURN), t, t + 0.52, v3(-0.04, WF_BANKER_H, 0.56), 1)
+}

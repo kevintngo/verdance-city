@@ -1,0 +1,29 @@
+namespace town
+
+fn icon_hill(x: f32) -> f32 { -0.8 - 0.07 * x * x }
+
+pub fn icon() -> Room {
+    let k = Kit.new(9)
+    k.use(TURF, 0)
+    k.sheet(40, 6, { u, v => let x = mix(-3.4, 3.4, u); v3(x, icon_hill(x), mix(0.6, -3.0, v)) })
+    let xs = [mix(-3.4, 3.4, f(i) / 40.0) for i in 0..41]
+    k.use(TURF, FERN)
+    let face: Vec<V2> = [v2(x, icon_hill(x)) for x in xs]
+    face.push(v2(3.4, -4.0)); face.push(v2(-3.4, -4.0))
+    k.prism(face, 0.5, 0.6)
+    k.use(TURF, OCHRE)
+    let lane: Vec<V2> = [v2(x, icon_hill(x) - 0.45 + 0.12 * sin(x * 1.3)) for x in xs]
+    for i in 0..41 { let x = xs[40 - i]; lane.push(v2(x, icon_hill(x) - 0.75 + 0.12 * sin(x * 1.3))) }
+    k.prism(lane, 0.6, 0.61)
+    k.use(SIDING, 0)
+    k.box(-1.2, -1.0, -1.6, 0.3, 0.3, -0.6)
+    k.prism([v2(-1.2, 0.3), v2(0.3, 0.3), v2(-0.45, 1.0)], -1.6, -0.6)
+    k.profile_roof([v2(-1.35, 0.16), v2(-0.45, 1.0), v2(0.45, 0.16)], -0.45, -1.75, 0.1, SOLAR, 0, OATMEAL)
+    k.door(-0.45, -0.8, -0.6, 0.45, 0.85, OATMEAL)
+    k.use(ENAMEL, 0)
+    k.turned(1.0, -1.0, -1.2, [v2(0.10, 0.0), v2(0.05, 2.1)], 16)
+    let b = k.put(shift(1.0, 1.1, -1.05)); k.rotor(0.8, 0.1, 0, BARNRED); k.at = b
+    k.shrub(-1.5, -1.0, -0.5, 0.42, GREENS, 0)
+    k.shrub(0.55, -0.85, -0.3, 0.25, GREENS, MARIGOLD)
+    k.as_room(city_day(), 2.4, 2.4, 2.6, 2.4, [])
+}

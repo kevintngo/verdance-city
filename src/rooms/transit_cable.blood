@@ -1,0 +1,92 @@
+namespace town
+
+const TN_CAB_DROP: f32 = 0.50
+const TN_CAB_H: f32 = 1.05
+const TN_CAB_STOP: f32 = 0.896
+
+fn tn_cable_at(t: f32) -> V3 { cableway_at(t) }
+
+fn Kit.tn_cableway(mut k: Kit, m: TnLooks) {
+    k.use(STEEL, CHARCOAL)
+    k.tube([tn_cable_at(f(i) / 40.0) for i in 0..41], [0.018], 5)
+    let e = tn_cable_at(1.0)
+    k.use(m.teal, 0)
+    k.strut(v3(TN_MAST_X, e.y, TN_MAST_Z), e, 0.12, 0.12)
+    k.strut(v3(TN_MAST_X, e.y - 0.9, TN_MAST_Z), e.add(v3(-0.05, -0.05, 0.0)), 0.07, 0.07)
+    k.use(m.red, 0)
+    k.tn_ring(e.add(v3(0.0, -0.2, 0.0)), 0.22, 0.04, 20)
+    k.use(STEEL, CHARCOAL)
+    for i in 0..6 { let a = f(i) / 6.0 * TAU; k.rod(e.add(v3(0.0, -0.2, 0.0)), e.add(v3(cos(a) * 0.22, -0.2 + sin(a) * 0.22, 0.0)), 0.012, 4) }
+    let s = tn_cable_at(TN_CAB_STOP)
+    let y = s.y - TN_CAB_DROP - TN_CAB_H - 0.02
+    let c = v3(TN_MAST_X - 0.15, y, TN_MAST_Z + 0.1)
+    k.use(m.lam, 0)
+    k.turned(c.x, y - 0.5, c.z, [v2(0.2, 0.0), v2(0.45, 0.25), v2(0.78, 0.40), v2(0.80, 0.50), v2(0.0, 0.50)], 28)
+    k.use(m.teal, 0)
+    k.turned(c.x, y - 0.10, c.z, [v2(0.81, 0.0), v2(0.81, 0.07)], 28)
+    k.use(STEEL, TN_TEAL)
+    let ring: Vec<V3> = [v3(c.x + cos(-2.6 + 4.4 * f(i) / 20.0) * 0.76, y, c.z + sin(-2.6 + 4.4 * f(i) / 20.0) * 0.76) for i in 0..21]
+    k.tube([p.add(v3(0.0, 0.55, 0.0)) for p in ring], [0.02], 6)
+    for i in 0..11 { k.rod(ring[i * 2], ring[i * 2].add(v3(0.0, 0.55, 0.0)), 0.012, 4) }
+}
+
+fn tn_cabin_pt(u: f32, v: f32, out: f32) -> V3 {
+    let a = u * TAU
+    let bulge = 0.80 + 0.20 * power(sin(PI * (0.08 + 0.84 * v)), 0.6)
+    let c = cos(a)
+    let s = sin(a)
+    v3((0.68 * bulge + out) * tn_spow(c, 0.6), -TN_CAB_DROP - TN_CAB_H * (1.0 - v), (0.46 * bulge + out) * tn_spow(s, 0.6))
+}
+
+fn Kit.tn_cabin(mut k: Kit, t: f32) {
+    k.use(STEEL, CHARCOAL)
+    k.box(-0.26, -0.12, -0.05, 0.26, -0.04, 0.05)
+    for o in [-0.18f32, 0.18] { k.tn_coin(o, 0.05, -0.04, 0.07, 0.08, 12) }
+    let b = k.put(turn_z(0.025 * sin(t * TAU)))
+    k.use(ENAMEL, TN_TEAL)
+    k.tube(curve([v3(0.0, -0.08, 0.0), v3(0.0, -0.24, -0.10), v3(0.0, -0.38, -0.08), v3(0.0, -TN_CAB_DROP, 0.0)], 5), [0.035], 8)
+    k.rod(v3(-0.3, -TN_CAB_DROP - 0.02, 0.0), v3(0.0, -TN_CAB_DROP + 0.14, -0.03), 0.02, 6)
+    k.rod(v3(0.3, -TN_CAB_DROP - 0.02, 0.0), v3(0.0, -TN_CAB_DROP + 0.14, -0.03), 0.02, 6)
+    k.cloth(40, 16, 1.0, 0, { u, v =>
+        let pane = (u * 10.0) - std.f32.floor(u * 10.0)
+        if v < 0.40 { (ENAMEL, TN_RED) } else if v < 0.47 { (ENAMEL, TN_TEAL) } else if v < 0.86 { if pane < 0.2 { (ENAMEL, TN_CREAM) } else { (FARAWAY, GLACIER) } } else { (ENAMEL, TN_CREAM) }
+    }, { u, v => tn_cabin_pt(u, v, 0.0) })
+    k.use(ENAMEL, TN_RED)
+    let r = k.put(shift(0.0, -TN_CAB_DROP - 0.01, 0.0).then(scale(1.0, 1.0, 0.68)))
+    k.lathe([v2(0.60, 0.0), v2(0.58, 0.05), v2(0.40, 0.13), v2(0.0, 0.16)], 24)
+    k.at = r
+    k.use(ENAMEL, TN_TEAL)
+    r = k.put(shift(0.0, -TN_CAB_DROP - TN_CAB_H, 0.0).then(scale(1.0, 1.0, 0.68)))
+    k.lathe([v2(0.0, -0.08), v2(0.45, -0.05), v2(0.58, 0.02)], 24)
+    k.at = r
+    let coats: [u32; 3] = [MUSTARD, FOREST, INDIGO]
+    let skins_: [u32; 3] = [PEACH, BRONZE, HONEY]
+    let hairs_: [u32; 3] = [CHESTNUT, RAVEN, SILVER]
+    let seats: [V2; 3] = [v2(-0.24, 0.0), v2(0.02, 0.03), v2(0.26, -0.03)]
+    for i in 0..3 {
+        let q = seats[i]
+        let y = -TN_CAB_DROP - TN_CAB_H * 0.52 + q.y
+        let z = 0.485 - 0.25 * q.x * q.x
+        k.use(PAINTED, coats[i])
+        k.ball(v3(q.x, y + 0.08, z - 0.02), v3(0.12, 0.10, 0.04), 10)
+        k.use(PAINTED, hairs_[i])
+        k.ball(v3(q.x, y + 0.255, z - 0.025), v3(0.082, 0.088, 0.04), 10)
+        k.use(PAINTED, skins_[i])
+        k.ball(v3(q.x, y + 0.225, z - 0.005), v3(0.062, 0.066, 0.035), 10)
+    }
+    k.at = b
+}
+
+fn Stage.tn_cablecar(mut s: Stage) {
+    let path: Vec<V3> = []
+    let go: u64 = 260
+    let wait: u64 = 70
+    let far: f32 = 0.085
+    for i in 0..go { path.push(tn_cable_at(mix(far, TN_CAB_STOP, 1.0 - power(1.0 - f(i) / f(go), 1.6)))) }
+    for i in 0..wait { path.push(tn_cable_at(TN_CAB_STOP)) }
+    for i in 0..go { path.push(tn_cable_at(mix(TN_CAB_STOP, far, power(f(i) / f(go), 1.6)))) }
+    for i in 0..wait { path.push(tn_cable_at(far)) }
+    let len = path.len()
+    let shifted: Vec<V3> = [path[(i + 62) % len] for i in 0..len]
+    s.travel(TN_MV_CABIN, shifted, 8, 6, 120.0)
+}

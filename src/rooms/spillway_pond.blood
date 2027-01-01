@@ -1,0 +1,79 @@
+namespace town
+
+const SW_PICKER: V3 = V3 { x: -4.42, y: SW_POND - 0.14, z: -0.95 }
+const SW_PICKER_TURN: f32 = -0.85
+const SW_SPLASHER: V3 = V3 { x: -1.66, y: SW_SLAB, z: -0.55 }
+const SW_SPLASHER_TURN: f32 = -1.15
+
+fn Kit.sw_cress_beds(mut k: Kit) {
+    k.use(OAK, CEDAR)
+    k.box(-5.24, SW_POND - 0.1, -2.22, -4.0, SW_POND + 0.06, -2.16)
+    for i in 0..4 { k.block(mix(-5.15, -4.02, f(i) / 3.0), SW_POND - 0.1, -2.19, 0.06, 0.24, 0.08) }
+    for q in [(-4.95f32, -1.92f32, 0.26f32, 0.18f32), (-4.50, -1.90, 0.24, 0.18), (-4.12, -1.85, 0.16, 0.15),
+              (-4.95, -1.40, 0.24, 0.24), (-4.92, -0.88, 0.26, 0.24), (-4.85, -0.45, 0.28, 0.16), (-4.40, -0.42, 0.18, 0.12), (-4.45, -1.50, 0.18, 0.14)] {
+        k.sw_cress(q.0, SW_POND, q.1, q.2, q.3)
+    }
+    let s = v3(-3.92, SW_POND + 0.04, -1.45)
+    k.use(ROCK, CONCRETE)
+    k.ball(s.add(v3(0.0, -0.08, 0.0)), v3(0.34, 0.10, 0.26), 12)
+    k.sw_cress_crate(s, 0.3)
+    k.sw_rings(SW_PICKER.x, SW_POND + 0.006, SW_PICKER.z, 0.26, 3)
+}
+
+fn Kit.sw_picker(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32) {
+    let up = 1.0 - between_(t, 0.25, 0.80, 0.16)
+    let snip = sin(t * TAU * 4.0) * (1.0 - up)
+    let p = Pose { hips: v3(0.0, mix(-0.10, -0.01, up), -0.03), hip_turn: v3(0.0, mix(0.22, 0.0, up), 0.0), chest: v3(0.0, mix(0.50, 0.05, up), 0.0), head: v3(mix(0.0, 0.45, up), mix(-0.40, 0.05, up), 0.0),
+        foot_l: v3(0.10, ANKLE, 0.10), foot_r: v3(-0.10, ANKLE, -0.10), face: if up > 0.5 { .Glad } else { .Down }, ..planted(t) }
+    let q0 = stand_up(who.body, p)
+    let gl = q0.shoulder[0].add(v3(0.0, -0.30, 0.14).lerp(v3(0.16, -0.16, 0.20), up))
+    let gr = q0.shoulder[1].add(v3(0.10 + 0.03 * snip, -0.31, 0.12).lerp(v3(-0.08, -0.26, 0.12), up))
+    let q = k.sw_pose(who, p.arms(sw_grip(gl, true), sw_grip(gr, false)), place)
+    let b = k.put(frame)
+    let l = grip_at(q, 0)
+    let r = grip_at(q, 1)
+    let d = v3(0.1, 0.8, 0.6).lerp(v3(0.5, 0.8, 0.4), up).norm()
+    k.sw_bunch(l.go(d, -0.08), d, 1.5)
+    k.use(OAK, WALNUT)
+    k.rod(r.add(v3(0.0, 0.0, -0.05)), r.add(v3(0.02, -0.01, 0.05)), 0.016, 5)
+    k.use(STEEL, SILVER)
+    k.strut(r.add(v3(0.02, -0.01, 0.05)), r.add(v3(0.10, -0.03, 0.17)), 0.035, 0.008)
+    if up > 0.3 {
+        for i in 0..4 {
+            let u = sw_frac(t * 3.0 + f(i) * 0.27)
+            let o = l.add(v3(0.04 * sin(f(i) * 2.0), -0.08 - u * (l.y - 0.25), 0.03 * cos(f(i) * 2.0)))
+            k.touch([o, o.add(v3(0.0, -0.04, 0.0))], 2.4, 1, 1, 0.9)
+        }
+    }
+    k.at = b
+}
+
+fn Kit.sw_splasher(mut k: Kit, who: Who, place: Xf, frame: Xf, t: f32, water: f32) {
+    let u = sw_frac(t * 2.0 + 0.58)
+    let hit = step(0.0, 0.25, u) * step(0.75, 0.35, u)
+    let p = Pose { hips: v3(0.0, -0.22, 0.02), chest: v3(0.0, 0.45 + 0.2 * hit, 0.0), head: v3(0.0, -0.45, 0.0), face: .Laugh, ..crouching(t) }
+    let q0 = stand_up(who.body, p)
+    let reach_ = v3(0.0, mix(-0.12, -0.30, hit), mix(0.26, 0.20, hit))
+    let gl = q0.shoulder[0].add(reach_).add(v3(0.04, 0.0, 0.0))
+    let gr = q0.shoulder[1].add(reach_).add(v3(-0.04, 0.0, 0.0))
+    let q = k.sw_pose(who, p.arms(arm_so(gl.x, gl.y, gl.z, v3(0.0, -0.6, 0.8), v3(0.0, -0.8, -0.6), 0), arm_so(gr.x, gr.y, gr.z, v3(0.0, -0.6, 0.8), v3(0.0, -0.8, -0.6), 0)), place)
+    let b = k.put(frame)
+    let m = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    let c = v3(m.x, water, m.z + 0.12)
+    let s = sw_frac(u + 0.8)
+    k.use(FOAM, 0)
+    for j in 0..18 {
+        let a = (f(j) / 17.0 - 0.5) * 2.6
+        let v = 0.7 + 0.6 * sw_frac(f(j) * 0.618)
+        let y = (2.4 * s - 2.6 * s * s) * 1.1 * v
+        if y < 0.0 { continue }
+        let r = 0.04 * (1.0 - 0.4 * s) * (0.7 + 0.5 * sw_frac(f(j) * 0.37))
+        k.ball(c.add(v3(sin(a) * 0.9 * s * v, y, cos(a) * 1.1 * s * v + 0.08)), v3(r, r * 1.4, r), 6)
+    }
+    for i in 0..2 {
+        let g = sw_frac(t * 2.0 + 0.5 * f(i))
+        let r = 0.15 + 0.55 * g
+        k.faint_mark([c.add(v3(sin(f(j) / 14.0 * 4.4 - 2.2) * r, 0.015, cos(f(j) / 14.0 * 4.4 - 2.2) * r)) for j in 0..15], 2.6, 1, 0.9 * (1.0 - g))
+    }
+    k.at = b
+}

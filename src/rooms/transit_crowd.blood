@@ -1,0 +1,166 @@
+namespace town
+
+const TN_MV_LIFT: u32 = 20
+const TN_MV_WALK: u32 = 21
+const TN_MV_PORTER: u32 = 22
+const TN_MV_WALK2: u32 = 23
+const TN_MV_REST: u32 = 24
+const TN_MV_CABIN: u32 = 25
+const TN_MV_SHUTTLE: u32 = 26
+const TN_MV_CAGE: u32 = 27
+
+fn tn_door(i: f32) -> f32 { TN_TRAM_X + i }
+const TN_CONDUCTOR_AT: V3 = V3 { x: -0.7, y: 3.4, z: -1.3 }
+const TN_PASS_Z: f32 = 0.62
+
+fn tn_climb_at() -> V3 {
+    let run = (TN_ST_X3 - TN_ST_X2) / f(TN_STEPS)
+    let rise = (TN_DECK - TN_ST_MID) / f(TN_STEPS)
+    v3(TN_ST_X2 + run * 4.75, TN_ST_MID + rise * 5.0, -0.80)
+}
+fn tn_boarder_at() -> V3 { v3(tn_door(TN_DOOR_A) - 0.05, TN_DECK, TN_EDGE + 0.22) }
+fn tn_waiter_at() -> V3 { v3(-0.55, TN_LOW_FL, -1.55) }
+fn tn_sorter_at() -> V3 { TN_SORT.add(v3(0.0, 0.0, -0.46)) }
+
+fn tn_moves() -> Vec<Moving> {
+    [Moving { name: "conductor", frames: 16, hold: 4, at: TN_CONDUCTOR_AT, ppm: 200.0 },
+     Moving { name: "climber", frames: 12, hold: 4, at: tn_climb_at(), ppm: 200.0 },
+     Moving { name: "boarder", frames: 12, hold: 4, at: tn_boarder_at(), ppm: 200.0 },
+     Moving { name: "departures", frames: 24, hold: 3, at: TN_GREAT, ppm: 140.0 },
+     Moving { name: "flaps", frames: 16, hold: 3, at: TN_BOARD.add(v3(0.0, 1.8, 0.1)), ppm: 180.0 },
+     Moving { name: "waiter", frames: 12, hold: 4, at: tn_waiter_at(), ppm: 200.0 },
+     Moving { name: "sorter", frames: 16, hold: 3, at: tn_sorter_at(), ppm: 200.0 }]
+}
+
+fn Kit.tn_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i {
+        0 => k.tn_conductor(stage, at_(TN_CONDUCTOR_AT).then(turn_y(-0.35)), t)
+        1 => k.tn_climber(stage, at_(tn_climb_at()).then(turn_y(PI * 0.5)), t)
+        2 => k.tn_packer(stage, TN_BOARDER, Doing { glance: 0.7 }, t, at_(tn_boarder_at()).then(turn_y(2.0)), TN_RED, MUSTARD)
+        3 => k.tn_great_turn(t)
+        4 => {
+            let b = k.put(shift(TN_BOARD.x, 0.0, TN_BOARD.z))
+            let y = tn_bd_row(2)
+            let phase = (t * 16.0).to_u64()
+            if phase >= 8 && phase < 13 {
+                let a = TN_BD_W * 0.5
+                k.use(FARAWAY, AMBER)
+                for j in 0..13 {
+                    let x = -a + 0.26 + 0.105 * f(j)
+                    let h = 0.02 + 0.08 * unit(hash2(j.to_u32(), phase.to_u32()))
+                    k.tn_rect(x, y + 0.05 - h * 0.5, x + 0.07, y + 0.05 + h * 0.5, 0.06)
+                }
+            } else { k.tn_bd_line(2, y, 0.06, FARAWAY, AMBER, FARAWAY, ALGAE, 40) }
+            k.at = b
+        }
+        5 => k.tn_packer(stage, TN_WAITER, Doing { act: .Stand, hold: .Basket, dye: MARIGOLD, glance: -0.4 }, t, at_(tn_waiter_at()).then(turn_y(0.9)), MUSTARD, TN_RED)
+        6 => k.tn_sorter(stage, at_(tn_sorter_at()), t)
+        20 => {
+            k.tn_lift_car()
+            k.tn_packer(stage, TN_LIFTER, holding(.Stand, .Crate, VERMILION), t, shift(0.0, 0.0, 0.0).then(turn_y(-0.5)), OLIVE, KHAKI)
+        }
+        21 => k.tn_packer(stage, TN_HAULER, Doing { act: .Stroll, glance: 0.5 }, t, turn_y(-PI * 0.5), TN_TEAL, SAFFRON)
+        22 => k.tn_porter(stage, shift(-0.6, 0.0, 0.0).then(turn_y(PI * 0.5)), t, true, -0.5)
+        23 => k.tn_packer(stage, TN_HAULER, Doing { act: .Stroll, glance: -0.5 }, t, turn_y(PI * 0.5), TN_TEAL, SAFFRON)
+        25 => k.tn_cabin(t)
+        26 => k.tn_shuttle(stage)
+        27 => {
+            let b = k.put(shift(0.0, 0.0, -0.3))
+            k.tn_cage()
+            k.somebody(stage, TN_CAGER, holding(.Stand, .Basket, VERMILION), 0.3, shift(0.03, 0.0, -0.04).then(turn_y(-0.2)))
+            k.at = b
+        }
+        _ => k.tn_packer(stage, TN_HAULER, doing(.Stand), t, turn_y(-0.5), TN_TEAL, SAFFRON)
+    }
+}
+
+fn Stage.tn_pass(mut s: Stage, i: u32, x0: f32, x1: f32, z: f32, stride: f32, hold: u64, start: f32, rest: u64) {
+    let shots: Vec<Shot> = [Shot { who: i, part: 1, t: f(c) / 12.0 } for c in 0..12]
+    let per = 12 * hold
+    let n = umax((abs(x1 - x0) / stride + 0.5).to_u64(), 1) * per
+    let track: Vec<Beat> = []
+    for b in 0..n { track.push(Beat { cel: (b / hold % 12).to_u32(), at: v3(mix(x0, x1, f(b) / f(n)), 0.0, z) }) }
+    for b in 0..rest { track.push(Beat { cel: 0, at: v3(x1, 0.0, z) }) }
+    let len = track.len()
+    let lead = (sat((start - x0) / (x1 - x0)) * f(n)).to_u64()
+    s.actors.push(Actor { shots, track: [track[(b + lead) % len] for b in 0..len], fixed: false, ppm: 180.0 })
+}
+
+fn Stage.tn_pace(mut s: Stage, a: V3, b: V3, pause: u64, lead: u64) {
+    let shots: Vec<Shot> = []
+    for c in 0..12 { shots.push(Shot { who: TN_MV_WALK2, part: 1, t: f(c) / 12.0 }) }
+    for c in 0..12 { shots.push(Shot { who: TN_MV_WALK, part: 1, t: f(c) / 12.0 }) }
+    for c in 0..8 { shots.push(Shot { who: TN_MV_REST, part: 1, t: f(c) / 8.0 }) }
+    let n = umax((b.sub(a).len() / STRIDE + 0.5).to_u64(), 1) * 12
+    let track: Vec<Beat> = []
+    for i in 0..n { track.push(Beat { cel: (i % 12).to_u32(), at: a.lerp(b, f(i) / f(n)) }) }
+    for i in 0..pause { track.push(Beat { cel: (24 + i / 5 % 8).to_u32(), at: b }) }
+    for i in 0..n { track.push(Beat { cel: (12 + i % 12).to_u32(), at: b.lerp(a, f(i) / f(n)) }) }
+    for i in 0..pause { track.push(Beat { cel: (24 + i / 5 % 8).to_u32(), at: a }) }
+    let len = track.len()
+    s.actors.push(Actor { shots, track: [track[(i + lead) % len] for i in 0..len], fixed: false, ppm: 180.0 })
+}
+
+fn Stage.tn_hoist(mut s: Stage, i: u32, lo: V3, hi: V3, go: u64, wait: u64, lead: u64, cels: u64) {
+    let path: Vec<V3> = []
+    for j in 0..go { path.push(lo.lerp(hi, step(0.0, 1.0, f(j) / f(go)))) }
+    for j in 0..wait { path.push(hi) }
+    for j in 0..go { path.push(hi.lerp(lo, step(0.0, 1.0, f(j) / f(go)))) }
+    for j in 0..wait { path.push(lo) }
+    let len = path.len()
+    s.travel(i, [path[(j + lead) % len] for j in 0..len], cels, 6, 160.0)
+}
+
+fn Stage.tn_folk(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    s.stay(who, at, turn, what, 12, 4)
+}
+
+fn tn_in_tram(x: f32, z: f32) -> V3 { v3(TN_TRAM_X + x, TN_RAIL + TN_T_FLOOR, TN_TRACK + z) }
+fn tn_on_step(i: u64) -> V3 {
+    let p = tn_sweep((f(i) + 0.5) / f(TN_STAIR_N))
+    v3(p.x, TN_LOW_FL + (TN_HIGH_FL - TN_LOW_FL) * f(i + 1) / f(TN_STAIR_N), p.z)
+}
+
+pub fn tn_crowd() -> Stage needs { std.tasks.Tasks } {
+    let s = Stage.new(206)
+    s.tn_cast()
+    s.tn_hoist(TN_MV_LIFT, v3(TN_MAST_X, 0.30, TN_MAST_Z), v3(TN_MAST_X, TN_DECK, TN_MAST_Z), 90, 50, 40, 8)
+    s.tn_hoist(TN_MV_CAGE, v3(TN_MAST_X, TN_CAGE_LO, TN_CAGE_Z + 0.3), v3(TN_MAST_X, TN_CAGE_HI, TN_CAGE_Z + 0.3), 130, 60, 30, 1)
+    s.tn_cablecar()
+    s.tn_shuttle()
+    let y = TN_DECK
+    s.tn_pass(TN_MV_PORTER, -8.6, 8.6, TN_PASS_Z, STRIDE, 1, 5.2, 120)
+    s.tn_pace(v3(0.45, y, -0.35), v3(2.25, y, -0.35), 100, 30)
+
+    s.tn_folk(wearing(citizen(5), TN_RED), v3(tn_door(TN_DOOR_B) + 0.62, y, -1.62), -1.0, Doing { act: .Stand, hold: .Crate, dye: MARIGOLD, glance: 0.5 })
+    let seat = stand_at(TN_BENCH.x, y, TN_BENCH.z, -0.25)
+    s.tn_folk(elder(3), seat.point(v3(0.30, 0.0, 0.0)), -0.45, Doing { side: -1.0, ..sitting(.Talk, SEAT, 0.0, MADDER) })
+    s.tn_folk(kid(8), seat.point(v3(-0.32, 0.0, 0.02)), 0.2, sitting(.Sit, SEAT, 0.0, TN_TEAL))
+    s.tn_folk(citizen(8), tn_in_tram(0.80, -0.52), 0.2, sitting(.Sit, SEAT, 0.0, TN_TEAL))
+    s.tn_folk(kid(3), tn_in_tram(TN_DOOR_B - 0.12, 0.45), 0.6, Doing { act: .Wave, side: 1.0 })
+
+    s.tn_folk(vendor(1), TN_CART.add(TN_BAKER), 0.0, Doing { act: .Knead, far: TN_COUNTER + 0.01 })
+    s.tn_folk(citizen(6), TN_CART.add(v3(1.1, 0.0, 0.2)), -0.8, holding(.Chat, .Basket, CREAM))
+    s.tn_folk(tn_uniform(9, TN_TEAL), TN_KIOSK.add(v3(0.05, 0.0, 0.02)), -0.2, doing(.Chat))
+    s.tn_folk(citizen(17), TN_BOARD.add(v3(-1.0, 0.0, 0.62)), 2.0, Doing { act: .Point, side: 1.0 })
+    s.tn_folk(tn_crew(21, OATMEAL, CHARTREUSE), v3(-3.70, 0.0, -1.15), 0.5, holding(.Stand, .Crate, CLOVER))
+
+    let u = TN_MR_DECK
+    s.tn_folk(tn_uniform(14, TN_TEAL), v3(4.35, u, -0.40), -0.7, doing(.Wave))
+    s.tn_folk(wearing(citizen(41), SAFFRON), v3(5.15, u, -0.12), 0.9, holding(.Chat, .Basket, VERMILION))
+    s.tn_folk(citizen(44), v3(5.85, u, -0.30), -1.0, holding(.Listen, .Crate, MARIGOLD))
+    s.tn_folk(elder(2), v3(1.7, u, TN_HALT_BACK + 0.50), 0.2, sitting(.Sit, SEAT, 0.0, 0))
+    s.tn_folk(citizen(47), v3(2.75, u, TN_HALT_EDGE - 0.45), -0.6, Doing { act: .Folded })
+
+    s.tn_folk(wearing(citizen(19), CORALSTONE), tn_on_step(5), -1.0, holding(.Stand, .Basket, VERMILION))
+    s.tn_folk(wearing(citizen(26), SAFFRON), TN_BUSKER, -0.3, doing(.Violin))
+    let low = stand_at(TN_U_BENCH.x, TN_U_BENCH.y, TN_U_BENCH.z, TN_U_BENCH_T)
+    s.tn_folk(elder(0), low.point(v3(0.2, 0.0, 0.0)), TN_U_BENCH_T, sitting(.Cheer, SEAT, 0.0, TN_TEAL))
+    s.tn_folk(tn_uniform(24, TN_TEAL), tn_on(1, 11.12, 1.75, 0.28), -0.6, Doing { act: .Wave, side: 1.0 })
+    s.tn_folk(maker(5), v3(5.2, TN_LOW_FL, -0.85), -0.45, doing(.Sweep))
+    s.tn_folk(kid(5), tn_g(TN_KID.x, TN_KID.z), -0.8, Doing { act: .Wave, side: -1.0 })
+
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.0, dye: CHESTNUT, side: -1.0 }, v3(-0.05, y, -0.75), -0.8, 12, 4)
+    s
+}

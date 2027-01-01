@@ -1,0 +1,126 @@
+namespace town.music
+
+priv const LENGTH: f64 = 92.0
+priv const LOUDNESS: f64 = -16.0
+
+pub fn time_of(bar: f32) -> f64 { 2.5 * (bar.to_f64() - 1.0) }
+priv fn seconds(tick: u64) -> f64 { time_of(bar_of(tick)) }
+
+priv struct Piece { strikes: Vec<Vec<Strike>>, strokes: Vec<Vec<Stroke>> }
+
+priv fn perform_strikes(p: Part, mut d: Dice, mut out: Vec<Strike>) {
+    let notes = read_part(p)
+    for i in 0..notes.len() {
+        let n = notes[i]
+        let inside = n.at % BAR
+        let accent: f32 = if inside == 0 { 3.0 } else if inside == 8 { 1.0 } else if inside % 4 == 0 { 0.0 } else { -3.0 }
+        let inner: f32 = if n.many > 1 && !n.rolled { -4.0 } else if n.rolled { -5.0 + f(n.order) } else { 0.0 }
+        let push = along_curve(p.push, bar_of(n.at)) + n.lift + accent + inner + miss(mut d, 2.5)
+        let end = n.at + n.long
+        let free = if p.ring > 0.0 { seconds(end) + p.ring.to_f64() } else { seconds(umax(end, pedal_end(n.at))) + 0.06 }
+        if p.sings && i + 1 < notes.len() {
+            let q = notes[i + 1]
+            if q.at < pedal_end(n.at) && abs(f(q.key) - f(n.key)) < 2.5 { free = seconds(q.at) + 0.12 }
+        }
+        let spread = if n.rolled { 0.045 * n.order.to_f64() } else { 0.004 * n.order.to_f64() }
+        let early = if p.sings { 0.006 } else { 0.0 }
+        let at = max64(seconds(n.at) + spread + miss(mut d, 0.006).to_f64() - early, 0.004)
+        out.push(Strike { key: n.key, push: min(max(push, 20.0), 120.0), at, free })
+    }
+}
+
+priv fn perform_strokes(p: Part, mut d: Dice, mut out: Vec<Stroke>) {
+    let notes = read_part(p)
+    for i in 0..notes.len() {
+        let n = notes[i]
+        let end = n.at + n.long
+        let joined = i > 0 && notes[i - 1].at + notes[i - 1].long == n.at
+        let goes_on = i + 1 < notes.len() && notes[i + 1].at == end
+        let again = joined && notes[i - 1].key == n.key
+        let a = bar_of(n.at)
+        let b = bar_of(end)
+        let swell: f32 = if n.long >= 8 { 6.0 } else if n.long >= 4 { 3.0 } else { 0.5 }
+        let luck = miss(mut d, 1.5) + n.lift
+        let d0 = along_curve(p.push, a) + luck - (if joined { 0.0 } else { 5.0 })
+        let d1 = along_curve(p.push, mix(a, b, 0.45)) + luck + swell
+        let d2 = along_curve(p.push, b) + luck - (if goes_on { swell * 0.6 } else { swell + 8.0 })
+        let at = seconds(n.at) + miss(mut d, 0.007).to_f64()
+        let until = seconds(end) + (if goes_on { 0.03 } else { -0.04 })
+        let seed = (roll(mut d) * 1000000.0).to_u32()
+        out.push(Stroke { key: n.key, at, until, d0: max(d0, 2.0) / 100.0, d1: max(d1, 2.0) / 100.0, d2: max(d2, 0.0) / 100.0, bow: n.fresh || !joined || again, luck: seed, from_key: if joined { notes[i - 1].key } else { n.key } })
+    }
+}
+
+priv fn compose() -> Piece {
+    let d = dice(2026)
+    let piece = Piece { strikes: [Vec.new<Strike>() for _ in STEMS], strokes: [Vec.new<Stroke>() for _ in STEMS] }
+    for p in score() {
+        if p.who < VIOLIN { perform_strikes(p, mut d, mut piece.strikes[p.who]) } else { perform_strokes(p, mut d, mut piece.strokes[p.who]) }
+    }
+    piece
+}
+
+priv fn stem_of(folder: str, piece: Piece, who: u64, steps: [f32]) -> Wave needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let player = open_member(folder, who)?
+    let voices: Vec<Voice> = [struck_voice(player, s) for s in piece.strikes[who]]
+    for s in piece.strokes[who] { voices.push(bowed_voice(player, s)) }
+    let w = perform(player.takes, voices, (LENGTH * RATE).to_u64(), steps)
+    for t in tones_of(who) { toned_both(mut w, t) }
+    scaled(mut w, from_db(LEVELS[who]).to_f32())
+    w
+}
+
+priv fn fade_out(mut w: Wave) {
+    let n = w.len()
+    let long: u64 = 4 * 48000
+    for i in 0..long {
+        let g = step(0.0, 1.0, f(i) / f(long))
+        w.l[n - 1 - i] *= g
+        w.r[n - 1 - i] *= g
+    }
+}
+
+pub fn render(folder: str, stem: str) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let piece = compose()
+    let steps = fine_steps()
+    let long = (LENGTH * RATE).to_u64()
+    let dry = Wave.quiet(long)
+    let send = Wave.quiet(long)
+    for who in 0..STEMS.len() {
+        if stem != "" && stem != STEMS[who] { continue }
+        let w = stem_of(folder, piece, who, steps)?
+        if stem != "" {
+            fade_out(mut w)
+            return w.pack()
+        }
+        let s = SENDS[who]
+        for i in 0..long {
+            dry.l[i] += w.l[i]
+            dry.r[i] += w.r[i]
+            send.l[i] += (w.l[i] * 0.75 + w.r[i] * 0.25) * s
+            send.r[i] += (w.r[i] * 0.75 + w.l[i] * 0.25) * s
+        }
+    }
+    toned_both(mut send, low_cut(180.0))
+    toned_both(mut send, high_cut(7000.0))
+    let wet = ring_in(send, hall(3.4, [2.0, 2.3, 2.4, 2.3, 2.0, 1.5, 1.0], [-8.0, -2.5, 0.0, 0.0, -1.5, -4.0, -9.0]))
+    for i in 0..long {
+        dry.l[i] += wet.l[i]
+        dry.r[i] += wet.r[i]
+    }
+    master(mut dry)
+    dry.pack()
+}
+
+priv fn master(mut w: Wave) {
+    toned_both(mut w, low_cut(30.0))
+    scaled(mut w, from_db(LOUDNESS - program_loudness(w)).to_f32())
+    glued(mut w, -15.0, 1.6)
+    fade_out(mut w)
+    for _ in 0..2 {
+        scaled(mut w, from_db(LOUDNESS - program_loudness(w)).to_f32())
+        hold_under(mut w, from_db(-1.6).to_f32())
+    }
+}
+
+pub fn stem_names() -> Vec<str> { [s.clone() for s in STEMS] }

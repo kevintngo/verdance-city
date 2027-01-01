@@ -1,0 +1,72 @@
+namespace town
+
+fn cn_stall() -> Xf { stand_at(cn_wx(5.3, -2.3), CN_QUAY, -2.3, -0.55) }
+const CN_STALL: f32 = 0.85
+fn cn_watcher_at() -> V3 { v3(cn_right(-0.8) + 0.3, CN_QUAY + 0.04, -0.8) }
+
+fn Kit.cn_barrow(mut k: Kit) {
+    k.use(CN_WOOD, FOREST)
+    k.box(-0.6, 0.45, -0.32, 0.6, 0.68, 0.32)
+    k.use(CN_WOOD, ASHWOOD)
+    k.box(-0.64, 0.68, -0.35, 0.64, 0.72, 0.35)
+    k.use(CN_WOOD, WALNUT)
+    for s in [-1.0f32, 1.0] { k.cart_wheel(-0.2, 0.3, s * 0.37, 0.3, 8); k.rod(v3(0.5, 0.0, s * 0.25), v3(0.5, 0.45, s * 0.25), 0.03, 5); k.rod(v3(0.6, 0.6, s * 0.25), v3(0.95, 0.7, s * 0.25), 0.02, 5) }
+    for i in 0..3 {
+        let x = -0.4 + 0.4 * f(i)
+        k.use(CN_WOOD, 0)
+        k.block(x, 0.72, 0.0, 0.36, 0.1, 0.5)
+        k.heaped(x, 0.82, 0.08, 0.16, 0.055, if i == 0 { [VERMILION, BARNRED] } else if i == 1 { [SAFFRON, ORANGE] } else { [CLOVER, LICHEN] }, PETAL)
+        k.heaped(x, 0.82, -0.14, 0.14, 0.05, if i == 0 { [SAFFRON, GINKGO] } else if i == 1 { [SAFFRON, LICHEN] } else { [ORANGE, VERMILION] }, PETAL)
+    }
+    k.use(CN_WOOD, WALNUT)
+    for s in [-0.58f32, 0.58] { k.rod(v3(s, 0.7, -0.32), v3(s, 2.05, -0.32), 0.022, 6) }
+    k.box(-0.6, 1.05, -0.36, 0.6, 1.09, -0.2)
+    for i in 0..5 { let e = k.put(shift(-0.44 + 0.22 * f(i), 1.09, -0.28)); k.jar(0.06, 0.15, [OCHRE, BARNRED, WHITE, LAPIS, SAFFRON][i], true); k.at = e }
+    for i in 0..6 {
+        k.use(CANVAS, if i % 2 == 0 { LAPIS } else { WHITE })
+        let x0 = -0.72 + 0.24 * f(i)
+        k.sheet(2, 4, { u, v => v3(x0 + 0.24 * u, 2.08 - 0.22 * v - 0.03 * sin(PI * v), mix(-0.55, 0.25, v)) })
+        k.sheet(2, 1, { u, v => v3(x0 + 0.24 * u, 1.86 - 0.1 * v - 0.03 * sin(PI * u) * v, 0.25) })
+    }
+}
+
+fn Kit.cn_quayside(mut k: Kit) {
+    let d = dice(808)
+    let rx = cn_right(0.0)
+    k.use(CN_TRIM, 0)
+    k.box(rx - 0.05, CN_QUAY - 0.1, -0.3, 6.3, CN_QUAY + 0.04, 0.0)
+    k.use(CN_ASHLAR, 0)
+    k.box(rx + 0.95, CN_QUAY, -0.42, 6.3, CN_QUAY + 0.22, -0.04)
+    k.meadow(rx + 1.0, 6.2, CN_QUAY + 0.22, -0.38, -0.08, 0.22, [SAFFRON, WHITE], 1.5)
+    for i in 0..3 { k.cn_tulips(v3(rx + 1.2 + 0.45 * f(i), CN_QUAY + 0.24, -0.22), 0.18, 6, if i == 1 { SAFFRON } else { VERMILION }, WHITE) }
+    k.spill(rx + 1.0, 6.2, CN_QUAY + 0.24, -0.02, 0.45, 1.0, SAFFRON)
+
+    k.cn_reeds(cn_left(-17.0) + 0.4, -17.0, 0.5, 1.0, 1.8, 26, 7)
+    k.cn_reeds(cn_right(-24.0) - 0.5, -24.0, 0.6, 1.0, 1.9, 26, 8)
+
+    let b = k.put(cn_stall().then(scale(CN_STALL, CN_STALL, CN_STALL)))
+    k.cn_barrow()
+    k.at = b
+    k.crate(cn_wx(5.7, -1.25), CN_QUAY, -1.25, 0.4, 0.32, 0.3)
+    k.heaped(cn_wx(5.7, -1.25), CN_QUAY + 0.32, -1.25, 0.16, 0.055, [SAFFRON, ORANGE], PETAL)
+
+    let row = cn_row()
+    for i in 0..row.len() {
+        let q = row[i]
+        if !q.fine { continue }
+        let m = q.place()
+        let p = m.point(v3(q.w * 0.5 - 0.3, 0.0, 0.35))
+        if i % 2 == 0 { k.cn_tub_crop(v3(p.x, CN_QUAY, p.z), 0.36, 2) } else { k.potted(p.x, CN_QUAY, p.z, 0.34, 0, TERRACOTTA, q.flower) }
+        let r = m.point(v3(-q.w * 0.5 + 0.35, 0.0, 0.4))
+        if i % 2 == 1 { k.rain_barrel(r.x, CN_QUAY, r.z, 0.9) } else { k.shrub(r.x, CN_QUAY, r.z, 0.4, GREENS, q.flower) }
+    }
+    for i in 0..40 {
+        let z = -d.span(0.3, 20.0)
+        let side: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        k.tuft(cn_edge(side, z) + side * d.span(0.4, 1.2), CN_QUAY, z, d.span(0.12, 0.25), 6)
+    }
+
+    k.broadleaf(cn_wx(-4.7, -9.0), CN_QUAY, -9.0, 10.0, 3.4, GREENS, 0, 21)
+    k.broadleaf(cn_wx(-4.3, -20.0), CN_QUAY, -20.0, 15.0, 7.0, COOL_GREENS, 0, 24)
+    k.broadleaf(cn_wx(4.9, -24.0), CN_QUAY, -24.0, 13.0, 5.0, GREENS, 0, 25)
+}

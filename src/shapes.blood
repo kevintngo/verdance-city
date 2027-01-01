@@ -1,0 +1,183 @@
+namespace town
+
+pub fn slung(a: V3, b: V3, sag: f32, t: f32) -> V3 { a.lerp(b, t).add(v3(0.0, -4.0 * sag * t * (1.0 - t), 0.0)) }
+
+fn soft_box(p: V3, c: V3, h: V3, r: f32) -> f32 {
+    let q = v3(abs(p.x - c.x) - h.x, abs(p.y - c.y) - h.y, abs(p.z - c.z) - h.z)
+    v3(max(q.x, 0.0), max(q.y, 0.0), max(q.z, 0.0)).len() + min(max(q.x, max(q.y, q.z)), 0.0) - r
+}
+
+pub fn bay_hole(x: f32, y: f32, w: f32, spring: f32, rise: f32) -> Vec<V2> {
+    let a = w * 0.5
+    let out: Vec<V2> = [v2(x + a, y)]
+    for i in 0..25 { let t = f(i) / 24.0 * PI; out.push(v2(x + a * cos(t), y + spring + rise * sin(t))) }
+    out.push(v2(x - a, y))
+    out
+}
+
+fn Kit.timber(mut k: Kit, a: V2, b: V2, w: f32, z: f32, t: f32) {
+    let d = b.sub(a)
+    let l = sqrt(d.x * d.x + d.y * d.y)
+    let n = v2(-d.y / l * w * 0.5, d.x / l * w * 0.5)
+    k.prism([v2(a.x - n.x, a.y - n.y), v2(b.x - n.x, b.y - n.y), v2(b.x + n.x, b.y + n.y), v2(a.x + n.x, a.y + n.y)], z, z + t)
+}
+
+fn Kit.crook(mut k: Kit, a: V2, m: V2, b: V2, w: f32, z: f32, t: f32) {
+    let p = curve([v3(a.x, a.y, 0.0), v3(m.x, m.y, 0.0), v3(b.x, b.y, 0.0)], 4)
+    let out: Vec<V2> = []
+    let back: Vec<V2> = []
+    for i in 0..p.len() {
+        let q = if i + 1 < p.len() { p[i + 1].sub(p[i]) } else { p[i].sub(p[i - 1]) }
+        let n = v3(-q.y, q.x, 0.0).norm().mul(w * 0.5)
+        out.push(v2(p[i].x - n.x, p[i].y - n.y))
+        back.push(v2(p[i].x + n.x, p[i].y + n.y))
+    }
+    for i in 0..back.len() { out.push(back[back.len() - 1 - i]) }
+    k.prism(out, z, z + t)
+}
+
+pub fn Kit.stamp_all(mut k: Kit, other: Kit) {
+    k.stamp(other.tris, Xf {})
+    for m in other.marks {
+        k.mark([other.dots[(m.from + i.to_u32()).to_u64()] for i in 0..m.count.to_u64()], m.wide, m.ink)
+        let i = k.marks.len() - 1
+        k.marks[i] = Mark { strong: m.strong, press: m.press, slack: m.slack, ..k.marks[i] }
+    }
+    for l in other.lamps { k.lamp(l.p, l.power, l.size, l.reach, l.tint) }
+    let lines = k.trails.len().to_u32()
+    let colors = k.shades.len().to_u32()
+    for p in other.trails { k.trails.push(k.at.point(p)) }
+    for c in other.shades { k.shades.push(c) }
+    for m in other.movers {
+        let whole = m.kind == Motion.Flag || m.kind == Motion.Smoke
+        k.movers.push(Mover { at: if whole { k.at.then(m.at) } else { m.at }, a: if whole { m.a } else { k.at.point(m.a) }, from: m.from + if m.kind == Motion.Strand { lines } else { colors }, ..m })
+    }
+}
+
+pub fn Kit.prism_ring(mut k: Kit, r0: f32, r1: f32, z0: f32, z1: f32, n: u64) {
+    let outer: Vec<V2> = []
+    let inner: Vec<V2> = []
+    for i in 0..n { let a = f(i) / f(n) * TAU; outer.push(v2(cos(a) * r1, sin(a) * r1)); inner.push(v2(cos(a) * r0, sin(a) * r0)) }
+    k.plate(outer, [inner], z0, z1)
+}
+
+fn hoop_line(r: f32, n: u64) -> Vec<V3> { [v3(cos(f(i) / f(n) * TAU) * r, sin(f(i) / f(n) * TAU) * r, 0.0) for i in 0..n + 1] }
+
+fn thick_along(list: [f32], n: u64) -> Vec<f32> {
+    let last = f(list.len() - 1)
+    let out: Vec<f32> = []
+    for i in 0..n {
+        let p = f(i) / f(n - 1) * last
+        let q = umin(p.to_u64(), list.len() - 2)
+        out.push(mix(list[q], list[q + 1], p - f(q)))
+    }
+    out
+}
+
+fn Kit.soft_limb(mut k: Kit, points: [V3], rad: [f32], fine: u64, sides: u64) {
+    let line = curve(points, fine)
+    let r = thick_along(rad, line.len())
+    k.tube(line, r, sides)
+}
+
+pub fn arch(half: f32, sharp: f32, n: u64) -> Vec<V2> {
+    let r = half * sharp
+    let end = std.f32.acos((r - half) / r)
+    let out: Vec<V2> = []
+    for i in 0..n + 1 { let a = end * f(i) / f(n); out.push(v2(half - r + r * cos(a), r * sin(a))) }
+    for i in 0..n { let q = out[n - 1 - i]; out.push(v2(-q.x, q.y)) }
+    out
+}
+
+pub fn arch_rise(half: f32, sharp: f32) -> f32 {
+    let r = half * sharp
+    sqrt(r * r - (r - half) * (r - half))
+}
+
+pub fn opening(x: f32, y: f32, half: f32, tall: f32, sharp: f32, n: u64) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y)]
+    for q in arch(half, sharp, n) { out.push(v2(x + q.x, y + tall + q.y)) }
+    out.push(v2(x - half, y))
+    out
+}
+
+pub fn ring2(x: f32, y: f32, r: f32, n: u64) -> Vec<V2> {
+    [v2(x + r * cos(f(i) / f(n) * TAU), y + r * sin(f(i) / f(n) * TAU)) for i in 0..n]
+}
+fn lift(p: [V2], z: f32) -> Vec<V3> { [v3(q.x, q.y, z) for q in p] }
+
+fn bar_shape(w: f32, d: f32) -> Vec<V2> {
+    let h = w * 0.5
+    [v2(-h, 0.0), v2(-h, d * 0.6), v2(-h * 0.45, d), v2(h * 0.45, d), v2(h, d * 0.6), v2(h, 0.0)]
+}
+
+pub fn Kit.bar(mut k: Kit, path: [V2], z: f32, w: f32, d: f32, ring: bool) {
+    k.sweep(lift(path, z), bar_shape(w, d), v3(0.0, 0.0, 1.0), ring)
+}
+
+pub fn Kit.roll(mut k: Kit, path: [V2], z: f32, r: f32, ring: bool) {
+    let prof: Vec<V2> = [v2(-cos(f(i) / 6.0 * PI) * r, sin(f(i) / 6.0 * PI) * r) for i in 0..7]
+    k.sweep(lift(path, z), prof, v3(0.0, 0.0, 1.0), ring)
+}
+
+pub fn cap(p: V3, a: V3, b: V3, ra: f32, rb: f32) -> f32 {
+    let ab = b.sub(a)
+    let t = sat(p.sub(a).dot(ab) / max(ab.dot(ab), 0.000001))
+    p.sub(a.go(ab, t)).len() - mix(ra, rb, t)
+}
+
+pub fn egg(p: V3, c: V3, r: V3) -> f32 {
+    let q = v3((p.x - c.x) / r.x, (p.y - c.y) / r.y, (p.z - c.z) / r.z)
+    (q.len() - 1.0) * min(r.x, min(r.y, r.z))
+}
+
+pub fn blend(a: f32, b: f32, k: f32) -> f32 {
+    let h = max(k - abs(a - b), 0.0) / k
+    min(a, b) - h * h * k * 0.25
+}
+pub fn scoop(a: f32, b: f32, k: f32) -> f32 { -blend(-a, b, k) }
+
+pub fn Kit.stamp(mut k: Kit, tris: [Tri], m: Xf) {
+    let full = k.at.then(m)
+    let top: u32 = 0
+    for t in tris {
+        top = if t.part > top { t.part } else { top }
+        k.tris.push(Tri {
+            a: full.point(t.a), b: full.point(t.b), c: full.point(t.c),
+            na: full.normal(t.na), nb: full.normal(t.nb), nc: full.normal(t.nc),
+            part: t.part + k.part + 1, folk: k.folk || t.folk, kind: if k.kind == ON_HEAD { if t.look == FLESH { ON_SKIN } else { ON_HAIR } } else if k.kind > 0 { k.kind } else { t.kind }, ..t
+        })
+    }
+    k.part += top + 2
+}
+
+pub fn Kit.stone(mut k: Kit, x: f32, y: f32, z: f32, r: f32, seed: u32) {
+    let d = dice(seed)
+    let look = k.look
+    let n: u64 = 6
+    let squash = d.span(0.55, 0.85)
+    let turn = d.span(0.0, TAU)
+    let pts: Vec<V3> = []
+    for j in 0..4 {
+        let up = (f(j) / 3.0) * 1.9 - 0.95
+        for i in 0..n {
+            let a = (f(i) + 0.5 * f(j % 2)) / f(n) * TAU + turn
+            let w = sqrt(1.0 - up * up * 0.86) * d.span(0.78, 1.12)
+            pts.push(v3(x + cos(a) * w * r, y + (up * squash + 0.45) * r + d.sway(0.09 * r), z + sin(a) * w * r))
+        }
+    }
+    for j in 0..3 {
+        for i in 0..n {
+            let a = pts[j * n + i]
+            let b = pts[j * n + (i + 1) % n]
+            let c = pts[(j + 1) * n + i]
+            let e = pts[(j + 1) * n + (i + 1) % n]
+            let _ = k.fresh()
+            if j % 2 == 0 { k.flat3(a, b, c); if d.roll() < 0.6 { let _ = k.fresh() }; k.flat3(b, e, c) }
+            else { k.flat3(a, b, e); if d.roll() < 0.6 { let _ = k.fresh() }; k.flat3(a, e, c) }
+        }
+    }
+    let _ = k.fresh()
+    for i in 1..n - 1 { k.flat3(pts[3 * n], pts[3 * n + i], pts[3 * n + i + 1]) }
+    k.look = look
+}

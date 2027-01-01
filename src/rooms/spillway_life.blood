@@ -1,0 +1,124 @@
+namespace town
+
+const SW_FEEDER: V3 = V3 { x: -2.22, y: SW_SLAB, z: -1.45 }
+const SW_PAINTER: V3 = V3 { x: -3.95, y: 5.05, z: -3.80 }
+const SW_PAINTER_TURN: f32 = 2.45
+const SW_VISITOR: V3 = V3 { x: -3.00, y: 5.05, z: -3.62 }
+const SW_MENDER: V3 = V3 { x: 1.85, y: SW_TERRACE, z: -2.95 }
+const SW_MENDER_TURN: f32 = -1.3
+const SW_DRAWER: V3 = V3 { x: SW_SPRING_X - 0.54, y: SW_GALLERY_Y, z: SW_AQZ + 0.44 }
+const SW_GOSSIP: V3 = V3 { x: SW_SPRING_X + 0.54, y: SW_GALLERY_Y, z: SW_AQZ + 0.42 }
+
+fn sw_place(p: V3, turn: f32) -> Xf { sw_at(p).then(turn_y(turn)) }
+
+fn Stage.sw_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    for i in 0..SW_HANDS { let _ = s.dress(sw_hand_wear(i)) }
+    let c = sw_tall(sw_robed(9, CERULEAN, CHALK), 1.5)
+    let _ = s.dress((c.0, Wear { style: .Bun, ..c.1 }))
+    let _ = s.dress(sw_tall(sw_booted(wearing(maker(5), CERULEAN), .Cap, PERSIMMON), 1.5))
+    s.sw_well_folk()
+    s.sw_ride()
+
+    s.person(kid(2), SW_FEEDER, -1.2, Doing { act: .Feed, dye: 0 })
+
+    s.person(hatted(wearing(citizen(5), SAFFRON), .Beret, PEACOCK, 0), sw_rear(SW_PAINTER), SW_PAINTER_TURN, Doing { act: .Paint, dye: TEAL })
+    s.person(kid(5), sw_rear(SW_VISITOR), 0.6, Doing { act: .Point })
+    s.person(maker(0), SW_MENDER, SW_MENDER_TURN, Doing { act: .Hammer, far: 0.55 })
+
+    s.person(vendor(3), sw_rear(SW_DRAWER), 1.1, Doing { act: .Sell, hold: .Jar, dye: TEAL })
+    s.person(wearing(citizen(10), CERULEAN), sw_rear(SW_GOSSIP), -1.1, holding(.Listen, .Basket, OCHRE))
+
+    s.person(wearing(citizen(8), TEAL), sw_rear(sw_on(1.95, -0.50, SW_DECK)), -0.9, Doing { act: .Sweep, dye: 0 })
+
+    s.sw_beasts()
+}
+
+fn Stage.sw_beasts(mut s: Stage) {
+    s.rest(Doing { act: .Duck, gait: 0.0, side: 0.0, dye: NUT, high: 1.15 }, sw_rear(v3(-1.75, sw_basin(3).y, -1.95)), 1.2, 12, 4)
+    s.rest(Doing { act: .Duck, gait: 0.0, side: 0.0, dye: MUSTARD, high: 0.65 }, v3(-3.05, SW_POND, -1.55), 1.3, 12, 4)
+    s.rest(Doing { act: .Duck, gait: 0.0, side: 0.0, dye: MUSTARD, high: 0.65 }, v3(-3.25, SW_POND, -1.20), 1.4, 12, 4)
+    s.rest(Doing { act: .Duck, gait: 0.0, side: -1.0, dye: WHITE, high: 1.2 }, v3(-2.85, SW_POND, -1.25), 1.4, 12, 4)
+    s.rest(Doing { act: .Duck, gait: 0.0, side: 1.0, dye: OATMEAL, high: 1.15 }, v3(-3.45, SW_POND, -0.62), 1.2, 12, 4)
+    s.rest(Doing { act: .Duck, gait: 0.0, side: 1.0, dye: OATMEAL, high: 1.2 }, sw_rear(v3(-1.45, sw_basin(3).y, -1.85)), -1.3, 12, 4)
+
+    s.rest(Doing { act: .Dog, gait: 0.0, dye: CHESTNUT, side: -1.0, high: 1.0, far: 0.0 }, v3(0.55, SW_POND + 0.12, -0.14), -1.3, 12, 4)
+}
+
+fn Kit.sw_props(mut k: Kit) {
+    k.sw_bucket(-1.05, SW_SLAB, -0.55, 0.9, SAFFRON)
+    k.sw_cress_crate(v3(-0.95, SW_SLAB, -1.15), -0.2)
+    k.sw_bucket(-0.12, SW_POND + 0.12, -0.15, 0.9, PERSIMMON)
+
+    k.sw_moss(0.3, 2.3, SW_POND + 0.12, -0.25, 6)
+    for x in [0.15f32, 0.9, 1.7, 2.2] { k.tuft(x, 0.0, 0.08, 0.22, 9) }
+    k.spill(1.2, 1.9, SW_POND + 0.1, 0.07, 0.4, 1.5, 0)
+    k.use(SW_DARK, 0)
+    k.prism(hole(0.55, 0.08, 0.36, 0.28, .Round), -0.01, 0.01)
+    k.use(SW_IRONWORK, 0)
+    for i in 0..5 { let x = 0.41 + 0.07 * f(i); k.rod(v3(x, 0.08, 0.02), v3(x, 0.30, 0.02), 0.01, 4) }
+    k.sw_stains(-0.3, 2.3, SW_POND, 0.0, 0.35, 10)
+    let w = k.put(shift(2.95, 0.0, 0.45).then(turn_y(0.4)))
+    k.watering_can(0.8, TEAL)
+    k.at = w
+    k.potted(4.80, 0.0, 0.42, 0.30, 0, TURQUOISE, IVORY)
+    k.potted(5.12, 0.0, 0.34, 0.22, 0, CHALK, LILAC)
+
+    let e = k.put(sw_place(SW_MENDER, SW_MENDER_TURN).then(shift(0.0, 0.0, 0.42)))
+    k.use(OAK, WALNUT)
+    for x in [-0.3f32, 0.3] { for z in [-1.0f32, 1.0] { k.rod(v3(x, 0.0, z * 0.16), v3(x, 0.5, 0.0), 0.025, 5) } }
+    k.box(-0.4, 0.46, -0.04, 0.4, 0.51, 0.04)
+    k.use(OAK, NUT)
+    k.box(-0.45, 0.51, -0.16, 0.45, 0.55, 0.16)
+    k.at = e
+
+    let home = k.put(shift(0.0, 0.0, SW_BACK))
+    k.sw_rear_props()
+    k.at = home
+}
+
+fn Kit.sw_rear_props(mut k: Kit) {
+    let e = k.put(sw_place(SW_PAINTER, SW_PAINTER_TURN).then(shift(-0.07, 0.0, 0.52)).then(turn_y(PI + 0.35)))
+    k.sw_easel()
+    k.at = e
+    k.use(OAK, WALNUT)
+    k.block(SW_PAINTER.x + 0.55, SW_PAINTER.y, SW_PAINTER.z + 0.25, 0.24, 0.12, 0.16)
+
+    for i in 0..3 {
+        let p = v3(-5.0 + 0.1 * f(i), SW_REED1, -2.95 - 0.1 * f(i % 2))
+        k.sw_sheaf(p, v3(0.15 - 0.12 * f(i), 1.0, 0.05).norm(), 1.1, 0.07)
+    }
+    k.sw_sheaf(v3(-4.05, SW_REED1 + 0.14, -2.15), v3(0.2, 0.05, -1.0).norm(), 0.8, 0.06)
+
+    for q in [(-0.36f32, 0.0f32, 0.22f32), (0.36, 0.0, 0.2)] {
+        let j = k.put(shift(SW_SPRING_X + q.0, SW_GALLERY_Y, SW_AQZ + q.1))
+        k.amphora(q.2, if q.0 > 0.0 { TURQUOISE } else { CHALK })
+        k.at = j
+    }
+
+    k.sw_sample_tap()
+    let g = sw_on(1.80, 0.62, SW_DECK)
+    k.sw_bucket(g.x, g.y, g.z, 1.0, 0)
+    let h = sw_on(1.85, 0.95, SW_DECK)
+    k.crate(h.x, h.y, h.z, 0.28, 0.26, 0.9)
+}
+
+fn Kit.sw_easel(mut k: Kit) {
+    k.use(OAK, CEDAR)
+    for x in [-0.22f32, 0.22] { k.rod(v3(x, 0.0, 0.1), v3(x * 0.5, 1.25, -0.08), 0.018, 5) }
+    k.rod(v3(0.0, 0.0, -0.38), v3(0.0, 1.2, -0.08), 0.018, 5)
+    k.box(-0.26, 0.58, 0.0, 0.26, 0.62, 0.08)
+    let b = k.put(shift(0.0, 0.62, 0.04).then(turn_x(-0.14)))
+    k.use(PAINTED, IVORY)
+    k.box(-0.25, 0.0, -0.02, 0.25, 0.55, 0.0)
+    k.use(PAINTED, SURF)
+    k.box(-0.23, 0.25, 0.0, 0.23, 0.53, 0.004)
+    k.use(PAINTED, CLOVER)
+    k.box(-0.23, 0.02, 0.0, 0.23, 0.28, 0.005)
+    k.use(PAINTED, CEDAR)
+    k.box(-0.14, 0.30, 0.0, -0.02, 0.44, 0.008)
+    k.box(-0.10, 0.15, 0.0, -0.06, 0.30, 0.008)
+    k.use(PAINTED, TEAL)
+    k.prism([v2(-0.02, 0.36), v2(0.06, 0.36), v2(0.14, 0.08), v2(0.0, 0.08)], 0.0, 0.009)
+    k.box(-0.2, 0.04, 0.0, 0.2, 0.10, 0.010)
+    k.at = b
+}

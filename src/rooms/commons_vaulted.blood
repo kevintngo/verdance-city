@@ -1,0 +1,138 @@
+namespace town
+
+const CM_LW: f32 = 3.30
+const CM_LD: f32 = 5.40
+const CM_LG: f32 = 2.80
+const CM_LSPRING: f32 = 4.70
+const CM_LCROWN: f32 = 7.70
+const CM_REVEAL: f32 = 0.55
+
+fn cm_ex(x: f32, y: f32, z: f32) -> V3 { v3(CM_CX + x, CM_F1 + y, z) }
+
+fn cm_vault_y(x: f32) -> f32 {
+    let t = sat(abs(x) / CM_LW)
+    CM_LSPRING + (CM_LCROWN - CM_LSPRING) * power(1.0 - power(t, 1.7), 0.62)
+}
+
+fn Kit.cm_balustrade(mut k: Kit, m: CmLooks, a: V3, b: V3) {
+    let l = b.sub(a).len()
+    let h: f32 = 0.60
+    let up = v3(0.0, h, 0.0)
+    k.use(m.matt, CM_DARKWOOD)
+    k.strut(a.add(up), b.add(up), 0.055, 0.09)
+    k.strut(a.add(v3(0.0, 0.08, 0.0)), b.add(v3(0.0, 0.08, 0.0)), 0.035, 0.05)
+    let n = umax((l / 0.14).to_u64(), 2)
+    for i in 0..n + 1 {
+        let p = a.lerp(b, f(i) / f(n))
+        if i % 7 == 0 || i == n {
+            k.use(m.matt, CM_DARKWOOD)
+            k.box(p.x - 0.035, p.y, p.z - 0.035, p.x + 0.035, p.y + h + 0.05, p.z + 0.035)
+            k.use(m.matt, CM_BRONZE)
+            k.ball(p.add(v3(0.0, h + 0.09, 0.0)), v3(0.04, 0.04, 0.04), 8)
+        } else {
+            k.use(m.matt, CM_HONEYWOOD)
+            k.rod(p.add(v3(0.0, 0.08, 0.0)), p.add(up), 0.012, 5)
+        }
+    }
+}
+
+fn Kit.cm_back_window(mut k: Kit, m: CmLooks, y0: f32, hw: f32, spring: f32, z: f32) {
+    let sharp: f32 = 1.3
+    let top = y0 + spring + cm_rise(hw, sharp, 0.0)
+    let _ = k.fresh()
+    k.use(FARAWAY, MORNING)
+    k.cm_rect(-hw - 0.3, y0 - 0.2, hw + 0.3, top + 0.3, z - 0.5)
+    k.dye = HAZE
+    k.cm_rect(-hw - 0.3, y0 + 1.6, hw + 0.3, top + 0.3, z - 0.49)
+    k.dye = DUCK
+    k.cm_rect(-hw - 0.3, y0 + 2.4, hw + 0.3, top + 0.3, z - 0.48)
+    k.dye = MEADOW
+    k.ridge(-hw - 0.3, hw + 0.3, y0 - 0.2, z - 0.45, 12, { u => y0 + 0.75 + 0.12 * sin(u * 5.0) })
+    k.dye = BUTTER
+    k.ridge(-hw - 0.3, hw + 0.3, y0 - 0.2, z - 0.44, 12, { u => y0 + 0.45 + 0.08 * sin(u * 7.0 + 1.0) })
+    k.use(m.matt, CM_DARKWOOD)
+    k.bar(cm_portal(0.0, y0 + spring, y0, hw, sharp, 0.0, 14), z - 0.05, 0.12, 0.12, false)
+    k.box(-hw - 0.1, y0 - 0.08, z - 0.1, hw + 0.1, y0, z + 0.12)
+    k.use(m.lam, 0)
+    let zz = z - 0.06
+    for i in 1..3 {
+        let x = mix(-hw, hw, f(i) / 3.0)
+        let r = hw * sharp
+        let q = abs(x) - hw + r
+        k.box(x - 0.025, y0, zz - 0.03, x + 0.025, y0 + spring + sqrt(r * r - q * q), zz + 0.03)
+    }
+    for j in 1..4 { let y = y0 + 0.85 * f(j); let h = cm_arch_half(hw, sharp, y - y0 - spring); k.box(-h, y - 0.02, zz - 0.03, h, y + 0.02, zz + 0.03) }
+}
+
+fn Kit.cm_lining(mut k: Kit, p: [V2], z0: f32, z1: f32) {
+    let _ = k.fresh()
+    let run: f32 = 0.0
+    for i in 0..p.len() - 1 {
+        let a = p[i]
+        let b = p[i + 1]
+        let l = b.sub(a).len()
+        if l < 0.0001 { continue }
+        let e = b.sub(a).mul(1.0 / l)
+        let n = v3(-e.y, e.x, 0.0)
+        k.tri(v3(a.x, a.y, z0), v3(b.x, b.y, z0), v3(b.x, b.y, z1), n, n, n, v2(run, z0), v2(run + l, z0), v2(run + l, z1))
+        k.tri(v3(a.x, a.y, z0), v3(b.x, b.y, z1), v3(a.x, a.y, z1), n, n, n, v2(run, z0), v2(run + l, z1), v2(run, z1))
+        run += l
+    }
+}
+
+fn Kit.cm_order(mut k: Kit, spring: f32, g1: f32, g0: f32, z0: f32, z1: f32) {
+    let _ = k.fresh()
+    k.cm_archband(0.0, spring, 0.0, CM_HW, CM_SHARP, g0, g1, z1)
+    k.cm_archband(0.0, spring, 0.0, CM_HW, CM_SHARP, g0, g1, z0)
+}
+
+fn Kit.cm_exchange_shell(mut k: Kit, m: CmLooks) {
+    let w = CM_LW
+    let d = CM_LD
+    let r = CM_REVEAL
+    let spring = CM_SPRING - CM_F1
+    let line = cm_portal(0.0, spring, 0.0, CM_HW, CM_SHARP, -0.015, 20)
+    let bands: [(f32, f32, u32); 3] = [(0.0, 0.14, CM_SAFFRON), (0.14, 0.40, CM_DEEPTEAL), (0.40, 0.55, CM_IVORY)]
+    for q in bands { k.use(m.glaze, q.2); k.cm_lining(line, -q.1, -q.0) }
+    let g0: f32 = -0.20
+    k.use(m.glaze, CM_COBALT)
+    k.cm_order(spring, 0.03, g0, -r - 0.14, -r)
+    k.cm_lining(cm_portal(0.0, spring, 0.0, CM_HW, CM_SHARP, g0, 20), -r - 0.14, -r)
+    k.use(m.glaze, CM_SAFFRON)
+    let _ = k.fresh()
+    k.cm_archband(0.0, spring, 0.0, CM_HW, CM_SHARP, g0, g0 + 0.05, -r + 0.006)
+    k.use(m.glaze, CM_TURQ)
+    k.cm_archband(0.0, spring, 0.0, CM_HW, CM_SHARP, g0 + 0.09, g0 + 0.14, -r + 0.006)
+
+    k.use(HERRINGBONE, 0)
+    k.box(-w, -0.1, -d, w, 0.0, -0.005)
+    k.use(m.plaster, CM_LIME)
+    k.box(-w - 0.08, 0.0, -d, -w, CM_LSPRING + 0.1, -r)
+    k.box(w, 0.0, -d, w + 0.08, CM_LSPRING + 0.1, -r)
+    let wy: f32 = CM_LG + 0.62
+    let whw: f32 = 1.02
+    let wsp: f32 = 2.05
+    let back: Vec<V2> = [v2(w + 0.1, -0.05)]
+    for i in 0..33 { let x = mix(w + 0.1, -w - 0.1, f(i) / 32.0); back.push(v2(x, cm_vault_y(x) + 0.15)) }
+    back.push(v2(-w - 0.1, -0.05))
+    k.plate(back, [cm_portal(0.0, wy + wsp, wy, whw, 1.3, 0.0, 14)], -d - 0.15, -d)
+    k.cm_back_window(m, wy, whw, wsp, -d)
+
+    k.use(m.ceil, 0)
+    k.sheet(40, 6, { u, v => let x = mix(-w, w, u); v3(x, cm_vault_y(x), mix(-r + 0.3, -d, v)) })
+    k.use(m.plaster, CM_LIME)
+    let front: Vec<V2> = [v2(w + 0.1, 0.0)]
+    for i in 0..33 { let x = mix(w + 0.1, -w - 0.1, f(i) / 32.0); front.push(v2(x, cm_vault_y(x) + 0.15)) }
+    front.push(v2(-w - 0.1, 0.0))
+    let hole2 = cm_portal(0.0, spring, 0.02, CM_HW, CM_SHARP, -0.05, 16)
+    k.plate(front, [hole2], -r - 0.14, -r - 0.12)
+    k.use(m.lam, 0)
+    for j in 0..5 {
+        let z = mix(-r - 0.5, -d + 0.08, f(j) / 4.0)
+        let rib: Vec<V3> = [v3(-w + 0.06, CM_LG, z)]
+        for i in 0..25 { let x = mix(-w + 0.06, w - 0.06, f(i) / 24.0); rib.push(v3(x, cm_vault_y(x) - 0.08, z)) }
+        rib.push(v3(w - 0.06, CM_LG, z))
+        k.cm_beam(rib, 0.16, 0.16, 0.12, v3(0.0, 0.0, 1.0))
+    }
+    for i in 1..8 { let x = mix(-w, w, f(i) / 8.0); let y = cm_vault_y(x) - 0.05; k.box(x - 0.05, y - 0.06, -d, x + 0.05, y + 0.04, -r) }
+}

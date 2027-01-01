@@ -1,0 +1,213 @@
+namespace town
+
+const GR_LAWN: u32 = 152
+const GR_PATH: u32 = 153
+const GR_BARK: u32 = 154
+const GR_LEAF: u32 = 155
+const GR_MASS: u32 = 156
+const GR_POND: u32 = 157
+const GR_PLANK: u32 = 158
+const GR_BOARD: u32 = 159
+const GR_SHAKE: u32 = 160
+const GR_MOSS: u32 = 161
+const GR_ROOT: u32 = 162
+const GR_HUMUS: u32 = 163
+const GR_HAZE: u32 = 164
+const GR_FRUIT: u32 = 165
+const GR_HEARTWOOD: u32 = 166
+const GR_STONE: u32 = 167
+const GR_TIMBER: u32 = 168
+const GR_EARTHY: u32 = 169
+const GR_WEAVE: u32 = 170
+const GR_WALL: u32 = 171
+const GR_BRICK: u32 = 172
+const GR_COPE: u32 = 173
+const GR_FLAGS: u32 = 174
+const GR_COBBLE: u32 = 175
+const GR_OAKW: u32 = 176
+const GR_DARKW: u32 = 177
+const GR_PALEW: u32 = 178
+const GR_MASH: u32 = 179
+const GR_CLOTH: u32 = 180
+const GR_RIPE: u32 = 181
+const GR_REDW: u32 = 182
+const GR_BANK: u32 = 183
+const GR_RUBBLEW: u32 = 184
+const GR_TWIG: u32 = 185
+const GR_IRONW: u32 = 186
+const GR_SHINGLE: u32 = 187
+const GR_STAVE: u32 = 188
+const GR_BEAMW: u32 = 189
+const GR_SUNW: u32 = 190
+const GR_CAKE: u32 = 191
+
+fn Kit.gr_stuff(mut k: Kit) {
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.10, wash: v3(0.66, 0.62, 0.36), lined: false, ink: 7, edge: 7, line: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.10, wash: v3(0.86, 0.76, 0.62), lined: false, ink: 7, edge: 7, line: 0.4 })
+    let _ = k.stuff(Look { pale: 0.92, rough: 0.30, along: true, wash: v3(0.54, 0.44, 0.40), pitch: 7.5, ink: 7, edge: 7, most: 0.72, least: 0.16 })
+    let _ = k.stuff(Look { pale: 1.08, rough: 0.0, wash: v3(0.90, 0.56, 0.24), lined: false, ink: 7, edge: 7, line: 0.36, most: 0.4 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.50, 0.26, 0.20), lined: false, ink: 7, edge: 7, line: 0.10, most: 0.4 })
+    let _ = k.stuff(Look { lay: .Water, pale: 0.7, rough: 0.04, shine: 0.45, wash: v3(0.20, 0.50, 0.68), pitch: 12.0, ink: 9, edge: 9, line: 0.7 })
+    let _ = k.stuff(Look { lay: .Plank, w: 2.4, h: 0.16, pale: 0.95, bevel: 0.010, mixed: 0.18, motley: 0.7, wash: v3(0.64, 0.40, 0.28), pitch: 7.5, ink: 7, edge: 7, line: 0.85, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Plank, upright: true, w: 2.0, h: 0.14, bevel: 0.010, pale: 1.0, mixed: 0.14, motley: 0.5, wash: v3(0.32, 0.52, 0.56), pitch: 7.5, ink: 9, edge: 9, line: 0.85, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.26, h: 0.20, pale: 0.98, bevel: 0.012, mixed: 0.2, motley: 0.7, wash: v3(0.34, 0.40, 0.56), pitch: 7.5, ink: 8, edge: 8, most: 0.55 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.25, wash: v3(0.50, 0.56, 0.28), lined: false, ink: 6, edge: 6, line: 0.4 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.22, along: true, wash: v3(0.70, 0.54, 0.46), pitch: 7.0, ink: 7, edge: 7, most: 0.62, least: 0.14 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.9, rough: 0.12, wash: v3(0.30, 0.23, 0.21), lined: false, ink: 7, edge: 7, line: 0.3 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: v3(0.90, 0.78, 0.66), lined: false, ink: 21, edge: 21, line: 0.16 })
+    let _ = k.stuff(Look { pale: 1.05, rough: 0.0, wash: v3(0.82, 0.18, 0.12), lined: false, ink: 10, edge: 10, line: 0.7 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.02, wash: v3(0.86, 0.68, 0.50), pitch: 7.0, ink: 7, edge: 7, line: 0.8, most: 0.35 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.25, motley: 0.6, wash: v3(0.68, 0.64, 0.62), pitch: 8.0, ink: 11, edge: 11, line: 0.85, most: 0.55 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.08, along: true, wash: v3(0.50, 0.30, 0.22), pitch: 7.0, ink: 7, edge: 7, line: 0.9, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 0.95, rough: 0.2, wash: v3(0.52, 0.40, 0.36), lined: false, ink: 7, edge: 7, line: 0.6, most: 0.45 })
+    let _ = k.stuff(Look { lay: .Subway, w: 0.12, h: 0.06, bevel: 0.010, pale: 0.95, mixed: 0.2, motley: 0.5, rough: 0.0, wash: v3(0.74, 0.54, 0.36), pitch: 6.0, ink: 7, edge: 7, line: 0.8, most: 0.6 })
+    let _ = k.stuff(Look { lay: .Ashlar, w: 0.70, h: 0.32, bevel: 0.02, pale: 1.0, rough: 0.08, mixed: 0.12, motley: 0.8, wash: v3(0.84, 0.74, 0.60), pitch: 8.5, ink: 7, edge: 7, line: 0.9, most: 0.32 })
+    let _ = k.stuff(Look { lay: .Subway, w: 0.26, h: 0.10, bevel: 0.010, pale: 0.98, rough: 0.05, mixed: 0.16, motley: 0.7, wash: v3(0.70, 0.40, 0.28), pitch: 8.0, ink: 7, edge: 7, line: 0.9, most: 0.4 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.08, motley: 0.4, wash: v3(0.92, 0.85, 0.72), pitch: 8.0, ink: 7, edge: 7, line: 0.9, most: 0.35 })
+    let _ = k.stuff(Look { lay: .Flags, w: 0.55, h: 0.42, bevel: 0.02, pale: 1.0, rough: 0.05, mixed: 0.12, motley: 0.8, wash: v3(0.84, 0.74, 0.60), pitch: 8.5, ink: 7, edge: 7, line: 0.7, most: 0.3 })
+    let _ = k.stuff(Look { lay: .Cobble, w: 0.30, h: 0.24, bevel: 0.03, pale: 1.0, mixed: 0.14, motley: 0.8, wash: v3(0.82, 0.72, 0.60), pitch: 8.5, ink: 7, edge: 7, line: 0.6, most: 0.35 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.10, along: true, wash: v3(0.62, 0.40, 0.26), pitch: 7.0, ink: 7, edge: 7, line: 0.9, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Plank, upright: true, w: 3.0, h: 0.18, bevel: 0.010, pale: 0.95, mixed: 0.12, motley: 0.4, wash: v3(0.30, 0.36, 0.42), pitch: 7.5, ink: 8, edge: 8, line: 0.8, most: 0.4 })
+    let _ = k.stuff(Look { lay: .Plank, w: 2.4, h: 0.13, bevel: 0.010, pale: 1.0, mixed: 0.14, motley: 0.6, wash: v3(0.84, 0.64, 0.42), pitch: 7.5, ink: 7, edge: 7, line: 0.85, most: 0.45 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.35, wash: v3(0.70, 0.46, 0.26), lined: false, ink: 7, edge: 7, line: 0.7, most: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.0, wash: v3(0.92, 0.88, 0.78), pitch: 6.5, ink: 7, edge: 7, line: 0.8, crease: 0.5, most: 0.4 })
+    let _ = k.stuff(Look { pale: 1.08, rough: 0.0, wash: v3(1.0, 0.50, 0.10), lined: false, ink: 10, edge: 10, line: 1.0, most: 0.25 })
+    let _ = k.stuff(Look { pale: 0.98, rough: 0.08, along: true, wash: v3(0.62, 0.24, 0.18), pitch: 7.0, ink: 10, edge: 7, line: 0.9, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Soil, pale: 1.0, rough: 0.25, wash: v3(0.80, 0.62, 0.46), lined: false, ink: 7, edge: 7, line: 0.5, most: 0.4 })
+    let _ = k.stuff(Look { lay: .Cobble, w: 0.36, h: 0.22, bevel: 0.03, pale: 1.0, mixed: 0.16, motley: 0.9, wash: v3(0.80, 0.72, 0.62), pitch: 8.5, ink: 7, edge: 7, line: 0.85, most: 0.45 })
+    let _ = k.stuff(Look { pale: 0.95, rough: 0.1, along: true, wash: v3(0.40, 0.30, 0.28), pitch: 7.0, ink: 7, edge: 7, line: 0.8, most: 0.5 })
+    let _ = k.stuff(Look { pale: 0.9, rough: 0.02, wash: v3(0.28, 0.30, 0.34), pitch: 7.0, ink: 8, edge: 8, line: 0.85, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Slate, w: 0.24, h: 0.18, pale: 0.98, bevel: 0.012, mixed: 0.18, motley: 0.7, wash: v3(0.30, 0.50, 0.50), pitch: 7.5, ink: 9, edge: 9, most: 0.5 })
+    let _ = k.stuff(Look { lay: .Plank, upright: true, w: 3.0, h: 0.10, bevel: 0.008, pale: 1.0, mixed: 0.16, motley: 0.6, wash: v3(0.72, 0.48, 0.30), pitch: 7.0, ink: 7, edge: 7, line: 0.85, most: 0.5 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.12, along: true, wash: v3(0.60, 0.34, 0.20), pitch: 6.5, ink: 7, edge: 7, line: 1.0, most: 0.55 })
+    let _ = k.stuff(Look { pale: 1.25, rough: 0.0, wash: v3(0.6, 0.8, 0.9), lined: false, ink: 9, edge: 9, line: 0.4, most: 0.2 })
+    let _ = k.stuff(Look { pale: 1.0, rough: 0.4, motley: 0.8, wash: v3(0.66, 0.42, 0.24), pitch: 5.0, ink: 7, edge: 7, line: 0.8, most: 0.6 })
+}
+
+const GR_EYE: V3 = V3 { x: 0.0, y: 6.2, z: 15.0 }
+fn gr_size(z: f32) -> f32 { GR_EYE.z / (GR_EYE.z - z) }
+fn gr_at(x: f32, y: f32, z: f32) -> V3 { placed_at(GR_EYE, x, y, z) }
+fn gr_seen(p: V3) -> V2 { seen_at(GR_EYE, p) }
+fn gr_on(x: f32, z: f32) -> V3 { let w = x / gr_size(z); v3(w, gr_land(w, z), z) }
+fn gr_ground(x: f32, z: f32) -> V3 { v3(x, gr_land(x, z), z) }
+
+fn gr_hump(x: f32, z: f32, cx: f32, cz: f32, rx: f32, rz: f32) -> f32 { let a = (x - cx) / rx; let b = (z - cz) / rz; std.f32.exp(-a * a - b * b) }
+fn gr_fract(x: f32) -> f32 { x - std.f32.floor(x) }
+fn gr_tone(colors: [u32], t: f32) -> u32 { colors[umin((sat(t) * f(colors.len())).to_u64(), colors.len() - 1)] }
+fn gr_place(p: V3, turn: f32) -> Xf { shift(p.x, p.y, p.z).then(turn_y(turn)) }
+fn gr_sized(p: V3, turn: f32, s: f32) -> Xf { shift(p.x, p.y, p.z).then(turn_y(turn)).then(scale(s, s, s)) }
+fn gr_sign(i: u64) -> f32 { if i % 2 == 0 { 1.0 } else { -1.0 } }
+fn gr_ring(c: V3, r: f32, n: u64) -> Vec<V3> { [c.add(v3(cos(f(i) / f(n) * TAU) * r, 0.0, sin(f(i) / f(n) * TAU) * r)) for i in 0..n + 1] }
+fn gr_hoop(c: V3, r: f32, n: u64) -> Vec<V3> { [c.add(v3(cos(f(i) / f(n) * TAU) * r, sin(f(i) / f(n) * TAU) * r, 0.0)) for i in 0..n + 1] }
+
+fn gr_along(o: V3, up: V3) -> Xf {
+    let y = up.norm()
+    let x = any_square(y)
+    Xf { x, y, z: x.cross(y), o }
+}
+
+fn Kit.gr_egg(mut k: Kit, m: Xf, r: V3, n: u64) { let b = k.put(m); k.ball(V3 {}, r, n); k.at = b }
+
+fn Kit.gr_limb(mut k: Kit, pts: [V3], r0: f32, r1: f32, fine: u64, sides: u64) {
+    let line = curve(pts, fine)
+    let n = line.len()
+    k.tube(line, [mix(r0, r1, power(f(i) / f(n - 1), 0.85)) for i in 0..n], sides)
+}
+
+fn Kit.gr_wood(mut k: Kit, line: [V3], rad: [f32], sides: u64, gnarl: f32) {
+    let n = line.len()
+    let side = any_square(line[1].sub(line[0]).norm())
+    let xs: Vec<V3> = []
+    let ys: Vec<V3> = []
+    let long: f32 = 0.0
+    let thick: f32 = 0.0
+    for i in 0..n {
+        let d = line[umin(i + 1, n - 1)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+        side = side.go(d, -side.dot(d)).norm()
+        xs.push(side)
+        ys.push(d.cross(side))
+        if i > 0 { long += line[i].sub(line[i - 1]).len() }
+        thick += rad[i] / f(n)
+    }
+    let spin = k.dice.roll() * TAU
+    let look = k.look
+    let dye = k.dye
+    k.skin(sides, n - 1, { _, _ => (look, dye) }, { u, v => v2(u * TAU * thick + 0.06 * sin(v * long * 1.8 + spin), v * long) }, { u, v =>
+        let i = umin((v * f(n - 1) + 0.5).to_u64(), n - 1)
+        let a = u * TAU
+        let t = v * long
+        let r = rad[i] * (1.0 + gnarl * (0.08 * cos(a * 3.0 + spin + t * 1.1) + 0.05 * cos(a * 5.0 - spin * 2.0 + t * 1.7) + 0.03 * cos(a * 8.0 + t * 0.7)))
+        line[i].go(xs[i], cos(a) * r).go(ys[i], sin(a) * r)
+    })
+}
+
+fn Kit.gr_bough(mut k: Kit, pts: [V3], r0: f32, r1: f32, sides: u64) -> Vec<V3> {
+    let line = curve(pts, 6)
+    let n = line.len()
+    let seed = k.dice.span(0.0, 90.0)
+    k.gr_wood(line, [mix(r0, r1, power(f(i) / f(n - 1), 0.8)) * (1.0 + 0.10 * noise2(f(i) * 0.45, seed, 15)) for i in 0..n], sides, 1.0)
+    line
+}
+
+fn gr_wob(a: f32, w: f32, seed: u32) -> f32 { 1.0 + w * noise2(cos(a) * 1.4 + 5.0, sin(a) * 1.4 + 5.0, seed) + w * 0.4 * noise2(cos(a) * 4.0, sin(a) * 4.0, seed + 7) }
+
+fn Kit.gr_rock(mut k: Kit, c: V3, r: V3, seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.skin(14, 8, { _, _ => (look, dye) }, { u, v => v2(u * 3.0 * r.x, v * 3.0 * r.y) }, { u, v =>
+        let a = -u * TAU
+        let p = v * PI
+        let o = v3(sin(p) * cos(a), -cos(p), sin(p) * sin(a))
+        let w = 1.0 + 0.22 * noise3(o.mul(1.3).add(v3(f((seed % 50).to_u64()), 0.0, 0.0)), seed)
+        c.add(o.per(r).mul(w))
+    })
+}
+
+fn Kit.gr_leaf(mut k: Kit, q: V3, e: V3, n: V3, l: f32, w: f32) {
+    let c = e.cross(n).norm()
+    let o = v2(0.0, 0.0)
+    let a0 = q.go(e, l * 0.35)
+    let a1 = q.go(e, l * 0.70).go(n, -0.04 * l)
+    let tip = q.go(e, l).go(n, -0.12 * l)
+    let p0 = a0.go(c, -w)
+    let p1 = a0.go(c, w)
+    let p2 = a1.go(c, -w * 0.7)
+    let p3 = a1.go(c, w * 0.7)
+    k.tri(q, p0, p1, n, n, n, o, o, o)
+    k.tri(p1, p0, p2, n, n, n, o, o, o)
+    k.tri(p1, p2, p3, n, n, n, o, o, o)
+    k.tri(p3, p2, tip, n, n, n, o, o, o)
+}
+
+fn Kit.gr_spray(mut k: Kit, p: V3, d: V3, up: V3, s: f32, n: u64) {
+    let side = d.cross(up).norm()
+    let _ = k.fresh()
+    for i in 0..n {
+        let g = f(i) / f(n - 1)
+        let a = if i + 1 == n { 0.0 } else { gr_sign(i) * mix(1.15, 0.55, g) + k.dice.sway(0.16) }
+        let e = d.mul(cos(a)).go(side, sin(a)).go(up, k.dice.span(-0.10, 0.25)).norm()
+        let l = s * mix(1.0, 0.85, g) * k.dice.span(0.85, 1.15)
+        k.gr_leaf(p.go(d, s * 1.1 * g), e, up, l, l * 0.30)
+    }
+}
+
+fn gr_span_frame(a: V2, b: V2, y: f32) -> Xf {
+    let e = b.sub(a).norm()
+    let x = v3(e.x, 0.0, e.y)
+    let up = v3(0.0, 1.0, 0.0)
+    Xf { x, y: up, z: x.cross(up), o: v3(a.x, y, a.y) }
+}
+
+fn Kit.gr_pillow(mut k: Kit, c: V3, r: V3, seed: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.skin(16, 8, { _, _ => (look, dye) }, { u, v => v2(u * 4.0 * r.x, v * 2.0 * r.y) }, { u, v =>
+        let a = -u * TAU
+        let p = v * PI
+        let o = v3(sin(p) * cos(a), -cos(p), sin(p) * sin(a))
+        let q = v3(gr_sq(o.x), gr_sq(o.y), gr_sq(o.z))
+        let w = 1.0 + 0.04 * sin(a * 5.0 + seed + v * 4.0)
+        c.add(q.per(r).mul(w))
+    })
+}
+fn gr_sq(t: f32) -> f32 { let s = power(abs(t), 0.45); if t < 0.0 { -s } else { s } }

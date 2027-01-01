@@ -1,0 +1,101 @@
+namespace town
+
+pub fn Kit.pumpkin(mut k: Kit, x: f32, y: f32, z: f32, r: f32, turn: f32, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(turn_y(turn)))
+    k.skin(36, 10, { _, _ => (PAINTED, color) }, { u, v => v2(v * r * 2.6, u * r * 5.0) }, { u, v =>
+        let a = u * TAU
+        let p = v * PI
+        let rib = 0.86 + 0.14 * sqrt(abs(sin(a * 4.5)))
+        let s = sin(p)
+        let q = r * s * mix(1.0, rib, sat(s * 1.6))
+        v3(cos(-a) * q, r * (0.76 - 0.76 * cos(p) * (1.0 - 0.26 * power(abs(cos(p)), 6.0))), sin(-a) * q)
+    })
+    for i in 0..9 {
+        let a = f(i) / 9.0 * TAU
+        k.mark([v3(cos(a) * sin(p) * r * 0.875, r * (0.76 - 0.76 * cos(p)), sin(a) * sin(p) * r * 0.875) for p in [2.75 - 0.36 * f(j) for j in 0..6]], 1.9, 7)
+    }
+    k.look = BARK
+    k.dye = OLIVE
+    k.tube([v3(0.0, r * 1.22, 0.0), v3(r * 0.04, r * 1.48, 0.0), v3(r * 0.16, r * 1.68, r * 0.05)], [r * 0.13, r * 0.075, r * 0.090], 6)
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.heap(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, r: f32, rise: f32, colors: [u32], seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let d = dice(seed)
+    k.look = PAINTED
+    let nx = umax(((x1 - x0) / (r * 1.8)).to_u64(), 1)
+    let nz = umax(((z1 - z0) / (r * 1.6)).to_u64(), 1)
+    for j in 0..nz { for i in 0..nx {
+        let u = (f(i) + 0.5 + 0.25 * (f(j % 2) * 2.0 - 1.0)) / f(nx)
+        let v = (f(j) + 0.5) / f(nz)
+        let h = rise * (1.0 - power(abs(u * 2.0 - 1.0), 2.0)) * (1.0 - power(abs(v * 2.0 - 1.0), 2.0))
+        k.dye = d.pick(colors)
+        k.ball(v3(mix(x0, x1, u) + d.sway(r * 0.2), y + r * 0.7 + h + d.sway(r * 0.2), mix(z0, z1, v) + d.sway(r * 0.2)), v3(r, r * 0.95, r), 9)
+    } }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.fruit_tray(mut k: Kit, x: f32, y: f32, z: f32, w: f32, d: f32, tip: f32, r: f32, colors: [u32], seed: u32) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(turn_x(tip)))
+    k.look = WOOD
+    k.dye = CLAY
+    let a = w * 0.5
+    let b = d * 0.5
+    k.box(-a, 0.0, -b, a, 0.03, b)
+    k.box(-a, 0.0, b - 0.02, a, 0.11, b + 0.01)
+    k.box(-a, 0.0, -b - 0.01, a, 0.11, -b + 0.02)
+    for s in [-a, a - 0.02] { k.box(s, 0.0, -b, s + 0.02, 0.11, b) }
+    k.heap(-a + 0.03, -b + 0.03, a - 0.03, b - 0.03, 0.04, r, 0.05, colors, seed)
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.loaf(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32, kind: u64) {
+    let look = k.look
+    let dye = k.dye
+    let back = k.put(shift(x, y, z).then(turn_y(turn)).then(scale(s, s, s)))
+    k.look = PAINTED
+    k.dye = OCHRE
+    match kind {
+        0 => { k.ball(v3(0.0, 0.055, 0.0), v3(0.26, 0.060, 0.070), 12); for i in 0..4 { let q = (f(i) - 1.5) * 0.10; k.mark([v3(q - 0.03, 0.108, 0.035), v3(q, 0.116, 0.0), v3(q + 0.035, 0.108, -0.035)], 2.6, 7) } }
+        1 => { k.dye = CLAY; k.ball(v3(0.0, 0.080, 0.0), v3(0.165, 0.095, 0.165), 14); for a in [0.4f32, 1.97] { k.mark([v3(cos(a) * 0.12, 0.145, sin(a) * 0.12), v3(0.0, 0.176, 0.0), v3(-cos(a) * 0.12, 0.145, -sin(a) * 0.12)], 2.8, 7) } }
+        _ => { for i in 0..5 { let q = (f(i) - 2.0) * 0.088; k.ball(v3(q, 0.060, if i % 2 == 0 { 0.030 } else { -0.030 }), v3(0.070, 0.062, 0.060), 10) } }
+    }
+    k.at = back
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.cheese(mut k: Kit, x: f32, y: f32, z: f32, r: f32, tall: f32, rind: u32, cut_: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = PAINTED
+    k.dye = rind
+    let plan: Vec<V2> = []
+    if cut_ > 0.0 { plan.push(v2(x, z)) }
+    for i in 0..21 { let a = 0.45 + cut_ + (TAU - cut_) * f(i) / if cut_ > 0.0 { 20.0 } else { 21.0 }; plan.push(v2(x + cos(a) * r, z + sin(a) * r)) }
+    k.solid(plan, y, y + tall)
+    if cut_ > 0.0 {
+        k.dye = LEMON
+        for a in [0.45 + cut_, 0.45] {
+            let o = if a > 0.45 { -0.006f32 } else { 0.006 }
+            let n = v3(-sin(a), 0.0, cos(a)).mul(o)
+            let p = v3(x, y, z).add(n)
+            let q = v3(x + cos(a) * r * 0.97, y, z + sin(a) * r * 0.97).add(n)
+            k.flat([p, q, q.add(v3(0.0, tall, 0.0)), p.add(v3(0.0, tall, 0.0))])
+            k.flat([q, p, p.add(v3(0.0, tall, 0.0)), q.add(v3(0.0, tall, 0.0))])
+        }
+    }
+    k.look = look
+    k.dye = dye
+}

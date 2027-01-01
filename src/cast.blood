@@ -1,0 +1,275 @@
+namespace town
+
+const CLEAR: f32 = 0.12
+pub const GROUND: f32 = 4.0
+const BLOCK: u64 = 32
+fn put16i(mut b: Vec<u8>, v: f32) { put16(mut b, (std.f32.floor(v + 0.5) + 65536.0).to_u64() & 65535) }
+pub struct Sheaf { pub bytes: Vec<u8>, pub cels: u64 }
+
+pub fn crew(name: str, room: Room) -> Stage needs { std.tasks.Tasks } {
+    let s = stage_of(name)
+    for i in 0..room.moves.len() { let m = room.moves[i]; s.part(i.to_u32(), m.at, m.frames.to_u64(), m.hold.to_u64(), m.ppm) }
+    s.join(room.kit)
+    s
+}
+
+pub fn ghosts_of(room: str, stage: Stage) -> Vec<Tri> needs { std.tasks.Tasks } {
+    let k = Kit.new(3)
+    for a in stage.actors { if a.fixed { k.fine = a.ppm / FINER; build_shot(stage, room, a.shots[0], mut k) } }
+    for i in 0..k.tris.len() { if k.tris[i].look >= COMMON { k.tris[i].look = PLASTER } }
+    k.tris
+}
+
+fn own_looks(name: str, stage: Stage, mut room: Room) -> Vec<u32> needs { std.tasks.Tasks } {
+    let who: Vec<u64> = [i for i in 0..stage.actors.len()]
+    let all = std.tasks.par_map_dynamic(who, 1, { a => let k = Kit.new(17); build_shot(stage, name, stage.actors[a].shots[0], mut k); k.own.clone() })
+    let first: Vec<u32> = []
+    for own in all { first.push(room.looks.len().to_u32()); for l in own { room.looks.push(l) } }
+    first
+}
+
+pub fn people_in(name: str, mut room: Room, beat: u64, ppm: f32) needs { std.tasks.Tasks } {
+    let stage = crew(name, room)
+    let had = room.kit.own.len()
+    room.kit.fine = ppm / FINER
+    for a in stage.actors {
+        let b = a.track[beat % a.track.len()]
+        let s = a.shots[b.cel.to_u64()]
+        if s.part == 1 && !a.fixed { room.kit.home = shift(b.at.x, b.at.y, b.at.z) }
+        build_shot(stage, name, if s.part > 0 { s } else { Shot { at: b.at, doing: s.doing, ..s } }, mut room.kit)
+        room.kit.home = Xf {}
+    }
+    for i in had..room.kit.own.len() { room.looks.push(room.kit.own[i]) }
+}
+
+pub fn fold_cast(name: str, move room: Room, stage: Stage) -> Sheaf needs { std.tasks.Tasks } {
+    let fr = room.frame(DOTS)
+    let firsts = own_looks(name, stage, mut room)
+    let sc = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let floor = Kit.new(1)
+    floor.look = PLASTER
+    floor.flat([v3(-9.0, 0.0, 9.0), v3(9.0, 0.0, 9.0), v3(9.0, 0.0, -9.0), v3(-9.0, 0.0, -9.0)])
+    let open = Scene.new(floor.tris, room.looks, room.paints, Daylight { lamps: [], buried: [], ..room.day })
+    let jobs: Vec<(u32, u32)> = []
+    let cels_of: Vec<Vec<u32>> = []
+    let shared: Vec<Shot> = []
+    let where_: Vec<u32> = []
+    for a in 0..stage.actors.len() {
+        let mine: Vec<u32> = []
+        for s in 0..stage.actors[a].shots.len() {
+            if stage.actors[a].airy {
+                let had = shared.len().to_u32()
+                let at = plan(mut shared, stage.actors[a].shots[s])
+                if at < had { mine.push(where_[at.to_u64()]); continue }
+                where_.push(jobs.len().to_u32())
+            }
+            mine.push(jobs.len().to_u32())
+            jobs.push((a.to_u32(), s.to_u32()))
+        }
+        cels_of.push(mine)
+    }
+    let hand = room.hand
+    let tint = room.tint
+    let plain = fr.only(V3 {})
+    let done = std.tasks.par_map_dynamic(jobs, 1, { j =>
+        let a = stage.actors[j.0.to_u64()]
+        let s = a.shots[j.1.to_u64()]
+        let k = Kit.new(17)
+        k.first = firsts[j.0.to_u64()]
+        k.fine = a.ppm / FINER
+        build_shot(stage, name, s, mut k)
+        let under: Option<Cel> = if a.fixed || a.airy { .None } else { .Some(draw_shade(open, k, V3 {}, plain, DOTS, hand)) }
+        (if a.fixed { draw_cel(sc, k, s.at, fr.only(s.at), a.ppm, true, hand, tint, 12) } else { draw_cel(open, k, V3 {}, plain, a.ppm, false, hand, tint, 12) }, under)
+    })
+    let need = Vec.filled<u8>(fr.w * fr.h, 0)
+    for i in 0..stage.actors.len() {
+        let a = stage.actors[i]
+        if a.fixed || a.mote || stage.clear { continue }
+        for b in a.track {
+            let q = done[cels_of[i][b.cel.to_u64()].to_u64()]
+            let o = fr.sheet(b.at)
+            let far = fr.flat(b.at).1
+            touch(q.0, o, far, fr, mut need, 1)
+            if q.1 is .Some(s) { touch(s, o, far, fr, mut need, 2) }
+        }
+    }
+    let veil = Vec.filled<u16>(fr.w * fr.h, 65535)
+    std.tasks.par_for_chunks_mut(mut veil, fr.w * 8, { b, mut run =>
+        for i in 0..run.len() {
+            let at = b * 8 * fr.w + i
+            if need[at] == 0 { continue }
+            let got = fr.look(sc.all, f(i % fr.w) + 0.5, f(b * 8 + i / fr.w) + 0.5)
+            let hit = got.0
+            let deep = if hit.t < 0.0 { 32767 } else { umin((depth_of(got.1) * 50.0).to_u64(), 32767) }
+            let dim: u64 = 0
+            if need[at] & 2 == 2 && hit.t >= 0.0 {
+                let t = sc.tris[hit.tri.to_u64()]
+                let n = t.b.sub(t.a).cross(t.c.sub(t.a)).norm()
+                if n.dot(got.2) > 0.0 { n = n.mul(-1.0) }
+                if n.dot(sc.day.sun) <= 0.0 || sc.all.blocked(got.1.go(n, 0.01), sc.day.sun, 0.0, 200.0) { dim = 1 }
+            }
+            run[i] = (deep * 2 + dim).to_u16()
+        }
+    })
+    let far = veil.clone()
+    std.tasks.par_for_chunks_mut(mut veil, fr.w * 8, { b, mut run =>
+        for i in 0..run.len() {
+            let at = b * 8 * fr.w + i
+            if need[at] == 0 { continue }
+            let x = at % fr.w
+            let y = at / fr.w
+            let best = far[at] >> 1
+            for q in y - umin(y, 1)..umin(y + 2, fr.h) { for r in x - umin(x, 1)..umin(x + 2, fr.w) { if far[q * fr.w + r] >> 1 < best { best = far[q * fr.w + r] >> 1 } } }
+            run[i] = (best << 1) | (far[at] & 1)
+        }
+    })
+    let across = fr.w / BLOCK + 1
+    let down = fr.h / BLOCK + 1
+    let used = Vec.filled<bool>(across * down, false)
+    let tracks: Vec<u8> = []
+    let notes: Vec<u8> = []
+    let seen = Vec.filled<bool>(done.len(), false)
+    let shaded = Vec.filled<bool>(done.len(), false)
+    for i in 0..stage.actors.len() {
+        let a = stage.actors[i]
+        put32(mut notes, tracks.len())
+        put32(mut notes, a.track.len() + if a.mote { 2147483648 } else { 0 })
+        let dims: Vec<f32> = []
+        if !a.fixed && !a.mote && !stage.clear { for b in a.track { dims.push(if a.bright { 0.0 } else { missing(sc, b.at, if a.airy { 0.1 } else { 1.0 }) }) } }
+        for bi in 0..a.track.len() {
+            let b = a.track[bi]
+            let q = done[cels_of[i][b.cel.to_u64()].to_u64()]
+            let o = fr.sheet(b.at)
+            let far = if a.fixed { 1.0 } else { fr.flat(b.at).1 }
+            let deep = depth_of(b.at)
+            let flags: u64 = 0
+            if a.mote {
+                let got = fr.look(sc.all, o.x, o.y)
+                if got.0.t >= 0.0 && depth_of(got.1) < deep - 0.05 { flags = 2 }
+            } else if !a.fixed && !stage.clear {
+                flags = hidden(q.0, o, far, deep, fr, veil, false, across, mut used)
+                if q.1 is .Some(s) { flags += hidden(s, o, far, deep, fr, veil, true, across, mut used) * 4 }
+                let m = a.track.len()
+                flags += ((dims[(bi + m - 1) % m] + dims[bi] * 2.0 + dims[(bi + 1) % m]) * 0.25 * 7.0 + 0.5).to_u64() * 16
+            }
+            let cel = cels_of[i][b.cel.to_u64()].to_u64()
+            if flags & 3 != 2 { seen[cel] = true }
+            if (flags >> 2) & 3 != 2 { shaded[cel] = true }
+            put16(mut tracks, cel)
+            put16(mut tracks, (max(o.x + 512.0, 0.0) * 4.0 + 0.5).to_u64())
+            put16(mut tracks, (max(o.y + 512.0, 0.0) * 4.0 + 0.5).to_u64())
+            put16(mut tracks, ((deep - a.near) * 100.0).to_u64())
+            put16(mut tracks, flags)
+            put16(mut tracks, (far * 1024.0 + 0.5).to_u64())
+        }
+    }
+    let index: Vec<u8> = []
+    let cloth: Vec<u8> = []
+    let blocks: u64 = 0
+    for i in 0..across * down {
+        if !used[i] { put16(mut index, 65535); continue }
+        put16(mut index, blocks)
+        blocks += 1
+        let last: u64 = 65535
+        for q in 0..BLOCK * BLOCK {
+            let x = i % across * BLOCK + q % BLOCK
+            let y = i / across * BLOCK + q / BLOCK
+            let v = if x < fr.w && y < fr.h { veil[y * fr.w + x].to_u64() } else { 65535 }
+            put16(mut cloth, (v + 65536 - last) & 65535)
+            last = v
+        }
+    }
+    let heads: Vec<u8> = []
+    let sorted = Sorted.new()
+    let n = done.len()
+    let extra: u64 = 0
+    for i in 0..n { if done[i].1 is .Some(_) { extra += 1; note(mut heads, mut sorted, done[i].0, n + extra, 0, seen[i]) } else { note(mut heads, mut sorted, done[i].0, 0, 0, seen[i]) } }
+    for i in 0..n { if done[i].1 is .Some(s) { note(mut heads, mut sorted, s, 0, 1, shaded[i]) } }
+    let out: Vec<u8> = []
+    put16(mut out, n + extra)
+    put16(mut out, stage.actors.len())
+    put16(mut out, across)
+    put16(mut out, down)
+    put32(mut out, tracks.len())
+    put32(mut out, cloth.len())
+    for part in [heads, notes, tracks, index, cloth] { for q in part { out.push(q) } }
+    for part in sorted.parts { for q in part { out.push(q) } }
+    Sheaf { bytes: out, cels: n }
+}
+
+fn note(mut heads: Vec<u8>, mut sorted: Sorted, c: Cel, shade: u64, kind: u64, kept: bool) {
+    put16(mut heads, if kept { c.w } else { 0 })
+    put16(mut heads, if kept { c.h } else { 0 })
+    put16i(mut heads, c.ox)
+    put16i(mut heads, c.oy)
+    put16(mut heads, c.ppm.to_u64())
+    put16(mut heads, c.cell + kind * 256)
+    put16(mut heads, if kept { c.cw } else { 0 })
+    put16(mut heads, if kept { c.ch } else { 0 })
+    put16(mut heads, if kept { c.paints.len() / 3 } else { 0 })
+    put16(mut heads, shade)
+    let put: (u64, u64) = (0, 0)
+    if kept { put = sorted.put(c) }
+    put16(mut heads, put.0)
+    put16(mut heads, put.1)
+    put32(mut heads, if kept { c.cover.len() } else { 0 })
+    put32(mut heads, if kept { c.lines.len() } else { 0 })
+}
+
+fn missing(sc: Scene, p: V3, s: f32) -> f32 {
+    let n: f32 = 0.0
+    for y in [0.25f32, 0.70, 1.15, 1.60] { for x in [-0.12f32, 0.12] { if sc.all.blocked(p.add(v3(x, y * s, 0.0)), sc.day.sun, 0.03, 200.0) { n += 0.125 } } }
+    n
+}
+
+fn touch(c: Cel, o: V2, far: f32, fr: Frame, mut need: Vec<u8>, bit: u8) {
+    let each = f(c.cell) * DOTS * far / c.ppm
+    let x0 = o.x + c.ox * DOTS * far / c.ppm
+    let y0 = o.y + c.oy * DOTS * far / c.ppm
+    let k = (each + 1.0).to_u64() + 1
+    for i in 0..c.there.len() {
+        if !c.there[i] { continue }
+        let x = x0 + f(i % c.cw) * each
+        let y = y0 + f(i / c.cw) * each
+        if x < 1.0 || y < 1.0 { continue }
+        let ax = x.to_u64() - 1
+        let ay = y.to_u64() - 1
+        for r in ay..umin(ay + k + 1, fr.h) { for q in ax..umin(ax + k + 1, fr.w) { need[r * fr.w + q] = need[r * fr.w + q] | bit } }
+    }
+}
+
+@inline
+pub fn before(veil: u32, deep: f32, s: f32, shade: bool) -> bool {
+    let wall = (veil >> 1).to_f32() * 0.02
+    if shade { return veil & 1 == 1 || wall < deep + GROUND * s - CLEAR }
+    wall < deep - CLEAR
+}
+
+fn hidden(c: Cel, o: V2, far: f32, deep: f32, fr: Frame, veil: Vec<u16>, shade: bool, across: u64, mut used: Vec<bool>) -> u64 {
+    let each = f(c.cell) * DOTS * far / c.ppm
+    let x0 = o.x + c.ox * DOTS * far / c.ppm
+    let y0 = o.y + c.oy * DOTS * far / c.ppm
+    let all: u64 = 0
+    let gone: u64 = 0
+    let marks: Vec<u64> = []
+    for i in 0..c.there.len() {
+        if !c.there[i] { continue }
+        let x = x0 + (f(i % c.cw) + 0.5) * each
+        let y = y0 + (f(i / c.cw) + 0.5) * each
+        if x < 0.0 || y < 0.0 || x >= f(fr.w) || y >= f(fr.h) { continue }
+        all += 1
+        let ix = x.to_u64()
+        let iy = y.to_u64()
+        if before(veil[iy * fr.w + ix].to_u32(), deep, (o.y - y) / DOTS, shade) {
+            gone += 1
+            marks.push(iy / BLOCK * across + ix / BLOCK)
+        }
+    }
+    if gone * 400 < all { return 0 }
+    if gone * 100 > all * 99 { return 2 }
+    for m in marks {
+        used[m] = true
+        for q in [m - umin(m, 1), m + 1, m - umin(m, across), m + across] { if q < used.len() { used[q] = true } }
+    }
+    1
+}

@@ -1,0 +1,80 @@
+namespace town
+
+fn dm_roles() -> Vec<DmRole> {
+    let runs = dm_runs()
+    let tender = v3(-2.78, DM_TIER1, DM_VANILLA_Z + 0.22)
+    let fit = v3(DM_ARRAY.x - 0.30, DM_MAST.y, DM_ARRAY.z - 0.02)
+    let fitter = dm_ahead(fit, 1.25, -0.38, 0.0)
+    [
+        dm_role(DM_PLANT, DM_PLANTER, -1.15),
+        dm_role(DM_REAP, DM_REAPER, 1.15),
+        dm_role(DM_PLANT, DM_WADER, -1.2),
+        DmRole { kind: DM_PICK, at: DM_PICKER, turn: DM_PICK_TURN, far: 1.45, dye: DM_MAGENTA },
+        dm_pole_role(),
+        DmRole { kind: DM_CARRY, at: v3(-0.02, 2.80, -2.95), turn: -0.5, dye: DM_TEAL, what: 2 },
+        DmRole { kind: DM_PRUNE, at: tender, turn: -1.55, far: 0.12, dye: DM_RED },
+        DmRole { kind: DM_CARRY, at: runs[1].at(0.45), turn: runs[1].turn() + PI + 0.4, dye: 0, what: 0 },
+        DmRole { kind: DM_GRAFT, at: DM_GRAFT_A, turn: DM_GRAFT_A_TURN, high: 0.34, far: 0.56, dye: DM_CREAMY },
+        DmRole { kind: DM_GRAFT, at: DM_GRAFT_B, turn: DM_GRAFT_B_TURN, far: 0.56, dye: DM_MAGENTA },
+        DmRole { kind: DM_PRICK, at: DM_PRICKER, turn: DM_PRICK_TURN, high: 0.32, far: DESK },
+        DmRole { kind: DM_FIX, at: fitter, turn: 1.25, far: 0.88, dye: DM_RED },
+        DmRole { kind: DM_CARRY, at: v3(-3.45, 0.0, 0.78), turn: 0.9, what: 8 },
+        DmRole { kind: DM_SHOW, at: v3(3.55, 0.0, 0.70), turn: -0.7, dye: DM_GOLD },
+        dm_role(DM_CRANK, DM_CRANKER, DM_CRANK_TURN),
+        dm_role(DM_FLOAT, v3(-1.70, DM_SEA, -0.55), 0.2),
+        dm_role(DM_TREAD, v3(-0.30, DM_SEA, -2.4), 0.2),
+    ]
+}
+
+fn dm_hand_of(n: u32, shirt: u32, bib: u32, hat: Hat) -> (Body, Wear) {
+    let p = grower(n)
+    (p.0, Wear { under: shirt, vest: bib, legs: bib, band: bib, apron: 0, hat, hat_dye: if hat == Hat.Straw { SAND } else { shirt }, ..p.1 })
+}
+
+fn dm_wader_of(n: u32, shirt: u32) -> (Body, Wear) {
+    let p = grower(n)
+    (p.0, Wear { under: shirt, vest: 0, legs: INDIGO, band: shirt, apron: 0, boots: false, shoes: p.1.skin, hat: .Straw, hat_dye: SAND, ..p.1 })
+}
+
+fn dm_grafter_of(n: u32, shirt: u32, apron: u32) -> (Body, Wear) {
+    let p = grower(n)
+    (p.0, Wear { under: shirt, vest: 0, legs: CHARCOAL, band: apron, apron, long: 3.0, hat: .No, gloves: 0, ..p.1 })
+}
+
+fn dm_cast(i: u64) -> (Body, Wear) {
+    match i {
+        0 => dm_wader_of(3, DM_SALMON)
+        1 => dm_wader_of(4, DM_VIOLET)
+        2 => dm_wader_of(7, DM_GOLD)
+        3 => dm_hand_of(2, DM_MAGENTA, INDIGO, .Straw)
+        4 => dm_hand_of(5, DM_GOLD, DM_TEAL, .Kerchief)
+        5 => dm_hand_of(9, DM_IVORY, DM_VIOLET, .No)
+        6 => dm_hand_of(6, DM_AQUA, DM_GRAPE, .Cap)
+        7 => dm_hand_of(8, DM_RED, DENIM, .Straw)
+        8 => dm_grafter_of(11, DM_GOLD, DM_TEAL)
+        9 => dm_grafter_of(12, DM_LILAC, DM_LEAF4)
+        10 => dm_grafter_of(13, DM_SALMON, DM_INDIGO)
+        11 => wearing(maker(1), DM_MANGO2)
+        12 => dm_hand_of(14, DM_VIOLET, KHAKI, .No)
+        13 => dm_grafter_of(15, DM_AQUA, DM_GRAPE)
+        14 => dm_hand_of(16, DM_MANGO, DM_INDIGO, .No)
+        15 => dm_swimmer(3, DM_MAGENTA)
+        _ => dm_swimmer(6, SAFFRON)
+    }
+}
+
+fn Stage.dm_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let roles = dm_roles()
+    for i in 0..roles.len() {
+        let _ = s.dress(dm_cast(i))
+        let r = roles[i]
+        s.part(DM_ACTOR + i.to_u32(), r.at.add(v3(0.0, 0.6, 0.0)), 16, if r.kind == DM_CRANK { 4 } else { 3 }, 180.0)
+    }
+    s.person(dm_grafter_of(18, DM_GOLD, DM_VIOLET), DM_MISTER.add(v3(0.15, 0.0, 0.0)), -1.25, Doing { act: .Water, dye: DM_MAGENTA, far: 0.45 })
+    s.person(wearing(maker(5), DM_GOLD), DM_MAST.add(v3(0.62, 0.0, 0.45)), -0.6, doing(.Point))
+    s.person(dm_swimmer(9, DM_VIOLET), v3(DM_SHELF.x - 0.02, DM_SEA, DM_SHELF.z + 0.05), 1.0, Doing { act: .Talk, high: DM_SHELF.y - DM_SEA })
+    s.person(dm_swimmer(13, DM_AQUA), dm_tread(dm_stair()[1], 0.62), 0.7, doing(.Wave))
+    s.person(elder(2), v3(-5.0, 0.0, 0.72), 1.0, holding(.Chat, .Basket, DM_MANGO))
+    s.person(wearing(citizen(20), DM_VIOLET), v3(-4.40, 0.0, 0.76), -0.8, doing(.Listen))
+    s.person(kid(4), v3(2.85, 0.0, 0.75), 0.9, doing(.Cheer))
+}

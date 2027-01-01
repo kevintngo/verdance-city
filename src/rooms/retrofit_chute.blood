@@ -1,0 +1,154 @@
+namespace town
+
+const RF_GATE: f32 = 0.52
+const RF_FLIGHTS: u64 = 4
+const RF_TL: f32 = -0.86
+const RF_TR: f32 = 0.30
+const RF_TURNR: f32 = 0.31
+const RF_LANE0: f32 = -3.05
+const RF_CW: f32 = 0.29
+const RF_TOPY: f32 = 5.20
+const RF_ENDY: f32 = 0.42
+const RF_TDROP: f32 = 0.22
+
+fn rf_lane(i: u64) -> f32 { RF_LANE0 + 2.0 * RF_TURNR * f(i) }
+fn rf_leg_y(i: f32) -> f32 { mix(RF_TOPY, RF_ENDY, i / f(RF_FLIGHTS)) }
+
+fn rf_chute_at(s: f32) -> V3 {
+    let i = umin(max(s, 0.0).to_u64(), RF_FLIGHTS - 1)
+    let u = s - f(i)
+    let left = i % 2 == 0
+    let xa = if left { RF_TR } else { RF_TL }
+    let xb = if left { RF_TL } else { RF_TR }
+    let z = rf_lane(i)
+    let y0 = rf_leg_y(f(i))
+    let y1 = rf_leg_y(f(i) + 1.0)
+    if i + 1 == RF_FLIGHTS {
+        let r = 1.0 - min(u, 1.0)
+        let g = 1.0 - 0.55 * r * r - 0.45 * r
+        return v3(mix(xa, xb + 0.30, u), mix(y0, y1, min(g * 1.12, 1.0)) + 0.05 * step(0.85, 1.0, u), z + 0.55 * u * u)
+    }
+    let ym = mix(y1, y0, RF_TDROP)
+    if u < 0.7 { let t = u / 0.7; return v3(mix(xa, xb, t), mix(y0, ym, t), z) }
+    let t = (u - 0.7) / 0.3
+    let a = t * PI
+    let o: f32 = if left { -1.0 } else { 1.0 }
+    v3(xb + o * sin(a) * RF_TURNR, mix(ym, y1, t), z + RF_TURNR * (1.0 - cos(a)))
+}
+fn rf_chute_dir(s: f32) -> V3 {
+    let d = rf_chute_at(min(s + 0.004, f(RF_FLIGHTS))).sub(rf_chute_at(max(s - 0.004, 0.0)))
+    v3(d.x, 0.0, d.z).norm()
+}
+fn rf_chute_side(s: f32) -> V3 { let d = rf_chute_dir(s); v3(-d.z, 0.0, d.x) }
+fn rf_chute_bank(s: f32) -> f32 {
+    let i = umin(max(s, 0.0).to_u64(), RF_FLIGHTS - 1)
+    if i + 1 == RF_FLIGHTS { return 0.0 }
+    let u = s - f(i)
+    sin(PI * sat((u - 0.62) / 0.38))
+}
+
+fn rf_chute_pt(s: f32, e: f32, grow: f32) -> V3 {
+    let p = rf_chute_at(s)
+    let n = rf_chute_side(s)
+    let i = umin(max(s, 0.0).to_u64(), RF_FLIGHTS - 1)
+    let outer: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+    let bank = rf_chute_bank(s)
+    let near = n.z * e
+    let d = 0.30 - 0.14 * near + if e * outer > 0.0 { 0.16 * bank } else { -0.06 * bank }
+    let a = e * 1.52
+    let w = RF_CW + grow
+    p.go(n, sin(a) * w).add(v3(0.0, (1.0 - cos(a)) * (d + grow) - grow, 0.0))
+}
+
+fn Kit.rf_slide(mut k: Kit, m: RfLooks) {
+    let total = f(RF_FLIGHTS)
+    let n: u64 = 200
+    k.skin(n, 14, { s, u => let leg = (s * total).to_u64(); (m.chute, if u > 0.88 || u < 0.12 { RF_CHALK } else if leg % 2 == 1 { RF_MUSTARD } else { 0 }) }, { s, u => v2(s * 10.0, u) }, { s, u => rf_chute_pt(s * total, u * 2.0 - 1.0, 0.0) })
+    k.use(m.chute, RF_MUSTARD)
+    k.sheet(n, 8, { s, u => rf_chute_pt(s * total, u * 2.0 - 1.0, 0.03).add(v3(0.0, -0.07 * sin(u * PI), 0.0)) })
+    for e in [-1.0f32, 1.0] {
+        k.use(ENAMEL, RF_CORAL)
+        k.tube([rf_chute_pt(f(i) / f(n) * total, e, 0.01) for i in 0..n + 1], [0.042], 8)
+    }
+    k.use(ENAMEL, VERMILION)
+    for i in 0..RF_FLIGHTS { for j in 0..3 {
+        let s = f(i) + 0.12 + 0.24 * f(j)
+        k.tube([rf_chute_pt(s, f(q) / 6.0 - 1.0, 0.045).add(v3(0.0, -0.07 * sin(f(q) / 12.0 * PI), 0.0)) for q in 0..13], [0.022], 5)
+    } }
+    k.use(ENAMEL, RF_CORAL)
+    k.tube([rf_chute_pt(total, f(q) / 6.0 - 1.0, 0.0) for q in 0..13], [0.04], 6)
+
+    k.rf_leadin(m)
+    k.rf_trestle(m)
+}
+
+fn rf_lead(t: f32) -> V3 {
+    let top = rf_lv(2) - 0.03
+    let r = RF_GATE - RF_TR
+    let z1 = RF_LANE0 + r
+    let run = z1 - RF_BZ0
+    let len_ = run + r * PI * 0.5
+    let d = t * len_
+    let y = mix(top, RF_TOPY, t)
+    if d < run { return v3(RF_GATE, y, RF_BZ0 - d) }
+    let a = (d - run) / r
+    v3(RF_TR + cos(a) * r, y, z1 - sin(a) * r)
+}
+
+fn Kit.rf_leadin(mut k: Kit, m: RfLooks) {
+    let n: u64 = 24
+    k.skin(n, 12, { _, u => (m.chute, if u > 0.88 || u < 0.12 { RF_CHALK } else { 0 }) }, { s, u => v2(s * 3.0, u) }, { s, u => rf_lead_pt(s, u * 2.0 - 1.0) })
+    k.use(ENAMEL, RF_CORAL)
+    for e in [-1.0f32, 1.0] { k.tube([rf_lead_pt(f(i) / f(n), e) for i in 0..n + 1], [0.04], 8) }
+    let top = rf_lv(2) - 0.03
+    k.use(STEEL, RF_COBALT)
+    k.tube([v3(RF_GATE + cos(f(i) / 12.0 * PI) * 0.36, top + 0.75 + sin(f(i) / 12.0 * PI) * 0.36, RF_BZ0 - 0.1) for i in 0..13], [0.03], 6)
+    for s in [-0.36f32, 0.36] { k.rod(v3(RF_GATE + s, top - 0.1, RF_BZ0 - 0.1), v3(RF_GATE + s, top + 0.75, RF_BZ0 - 0.1), 0.03, 6) }
+}
+fn rf_lead_pt(t: f32, e: f32) -> V3 {
+    let p = rf_lead(t)
+    let d = rf_lead(min(t + 0.01, 1.0)).sub(rf_lead(max(t - 0.01, 0.0)))
+    let n = v3(-d.z, 0.0, d.x).norm()
+    let a = e * 1.52
+    let h = mix(0.30, 0.30 - 0.14 * n.z * e, t)
+    p.go(n, sin(a) * RF_CW).add(v3(0.0, (1.0 - cos(a)) * h, 0.0))
+}
+
+fn Kit.rf_trestle(mut k: Kit, m: RfLooks) {
+    let zb = RF_LANE0 - 0.42
+    let xs = [RF_TL - 0.30, (RF_TL + RF_TR) * 0.5, RF_TR + 0.30]
+    let hi = RF_TOPY + 0.2
+    for i in 0..3 {
+        let x = xs[i]
+        k.use(STEEL, RF_COBALT); k.block(x, 0.0, zb, 0.11, hi, 0.11)
+        k.use(m.concrete, 0); k.block(x, 0.0, zb, 0.30, 0.16, 0.30)
+        k.use(ENAMEL, RF_CORAL); k.block(x, hi, zb, 0.15, 0.08, 0.15)
+    }
+    k.use(STEEL, RF_COBALT)
+    for j in 0..3 {
+        let a = 0.25 + 1.65 * f(j)
+        let b = a + 1.65
+        k.strut(v3(xs[0], b, zb), v3(xs[2], b, zb), 0.08, 0.06)
+        for i in 0..2 {
+            let flip = (i + j) % 2 == 0
+            k.rod(v3(xs[if flip { i } else { i + 1 }], a, zb), v3(xs[if flip { i + 1 } else { i }], b, zb), 0.025, 6)
+        }
+    }
+    for i in 0..RF_FLIGHTS {
+        for j in 0..2 {
+            let s = f(i) + (if i + 1 == RF_FLIGHTS { 0.25 + 0.5 * f(j) } else { 0.15 + 0.70 * f(j) })
+            let p = rf_chute_at(s).add(v3(0.0, -0.13, 0.0))
+            k.use(STEEL, RF_COBALT)
+            if i < 2 {
+                k.strut(v3(p.x, p.y, zb), p, 0.07, 0.06)
+                k.rod(v3(p.x, p.y - 0.7, zb), p.add(v3(0.0, 0.0, -0.05)), 0.025, 6)
+                let near = if p.x < xs[1] { xs[0] } else { xs[2] }
+                k.strut(v3(near, p.y, zb), v3(xs[1], p.y, zb), 0.07, 0.06)
+            } else {
+                k.block(p.x, 0.0, p.z, 0.09, p.y, 0.09)
+                k.use(m.concrete, 0); k.block(p.x, 0.0, p.z, 0.26, 0.12, 0.26)
+                k.use(STEEL, RF_COBALT); k.block(p.x, p.y - 0.04, p.z, 0.30, 0.06, 0.30)
+            }
+        }
+    }
+}

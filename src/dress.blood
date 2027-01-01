@@ -1,0 +1,194 @@
+namespace town
+
+@derive(Copy)
+pub struct Hoop { pub o: V3, pub x: V3, pub z: V3 }
+
+fn cubic(a: V3, b: V3, c: V3, d: V3, t: f32) -> V3 {
+    let t2 = t * t
+    let t3 = t2 * t
+    a.mul(-0.5 * t3 + t2 - 0.5 * t).go(b, 1.5 * t3 - 2.5 * t2 + 1.0).go(c, -1.5 * t3 + 2.0 * t2 + 0.5 * t).go(d, 0.5 * t3 - 0.5 * t2)
+}
+
+pub fn hoop_at(h: [Hoop], v: f32) -> Hoop {
+    let last = h.len() - 1
+    let i = umin(max(v, 0.0).to_u64(), last - 1)
+    let t = min(v - f(i), 1.0)
+    let a = h[if i > 0 { i - 1 } else { 0 }]
+    let b = h[i]
+    let c = h[i + 1]
+    let d = h[umin(i + 2, last)]
+    Hoop { o: cubic(a.o, b.o, c.o, d.o, t), x: cubic(a.x, b.x, c.x, d.x, t), z: cubic(a.z, b.z, c.z, d.z, t) }
+}
+
+pub fn on_hoop(h: Hoop, a: f32, out_: f32) -> V3 {
+    let d = h.x.mul(sin(a)).go(h.z, cos(a))
+    h.o.add(d).go(d.norm(), out_)
+}
+
+pub fn Kit.skin_over(mut k: Kit, h: [Hoop], v0: f32, v1: f32, a0: f32, a1: f32, nu: u64, nv: u64, hung: bool, fold: (f32, f32) -> f32) {
+    let _ = k.fresh()
+    let ring = a1 - a0 > TAU - 0.001
+    let w = nu + 1
+    let pts = Vec.with_capacity<V3>(w * (nv + 1))
+    for j in 0..nv + 1 {
+        let t = f(j) / f(nv)
+        let g = hoop_at(h, mix(v0, v1, t))
+        for i in 0..w {
+            let a = mix(a0, a1, f(i) / f(nu))
+            pts.push(on_hoop(g, a, fold(a, t)))
+        }
+    }
+    let nor = Vec.with_capacity<V3>(w * (nv + 1))
+    let us = Vec.with_capacity<V2>(w * (nv + 1))
+    for j in 0..nv + 1 {
+        let run: f32 = 0.0
+        for i in 0..w {
+            let i0 = if i > 0 { i - 1 } else if ring { nu - 1 } else { i }
+            let i1 = if i < nu { i + 1 } else if ring { 1 } else { i }
+            let j0 = if j > 0 { j - 1 } else { j }
+            let j1 = if j < nv { j + 1 } else { j }
+            nor.push(pts[j * w + i1].sub(pts[j * w + i0]).cross(pts[j1 * w + i].sub(pts[j0 * w + i])).norm())
+            if i > 0 { run += pts[j * w + i].sub(pts[j * w + i - 1]).len() }
+            let rise = if j > 0 { (if hung { us[(j - 1) * w + i].x } else { us[(j - 1) * w + i].y }) + pts[j * w + i].sub(pts[(j - 1) * w + i]).len() } else { 0.0 }
+            us.push(if hung { v2(rise, mix(a0, a1, f(i) / f(nu)) * 0.21) } else { v2(run, rise) })
+        }
+    }
+    for j in 0..nv { for i in 0..nu {
+        let a = j * w + i
+        let b = a + 1
+        let c = a + w
+        let d = c + 1
+        k.tri(pts[a], pts[b], pts[d], nor[a], nor[b], nor[d], us[a], us[b], us[d])
+        k.tri(pts[a], pts[d], pts[c], nor[a], nor[d], nor[c], us[a], us[d], us[c])
+    } }
+}
+pub fn torso(q: Bones, p: V3) -> V3 { q.hips.point(p).lerp(q.chest.point(p), step(0.0, 0.215, p.y)) }
+
+fn trunk_rows(b: Body) -> [[f32; 4]; 7] {
+    if b.woman && b.grown > 0.7 {
+        return [[-0.060, 0.104, 0.086, 0.000], [0.000, 0.112, 0.092, -0.004], [0.112, 0.077, 0.066, 0.000], [0.222, 0.096, 0.084, 0.010],
+            [0.300, 0.105, 0.070, 0.000], [0.356, 0.078, 0.055, -0.004], [0.392, 0.048, 0.047, -0.004]]
+    }
+    [[-0.060, 0.102, 0.086, 0.000], [0.000, 0.108, 0.090, -0.002], [0.102, 0.097, 0.080, 0.003], [0.222, 0.112, 0.088, 0.006],
+        [0.306, 0.125, 0.079, 0.000], [0.360, 0.094, 0.060, -0.005], [0.396, 0.055, 0.053, -0.005]]
+}
+
+pub fn trunk(b: Body, q: Bones, ease: f32) -> Vec<Hoop> {
+    let rows = trunk_rows(b)
+    let wide = mix(0.94, 1.0, b.grown)
+    let long = b.trunk_long()
+    let out: Vec<Hoop> = []
+    for i in 0..7 {
+        let r = rows[i]
+        let g = if i <= 3 { mix(1.0, b.girth, [0.7f32, 1.0, 1.5, 1.0][i]) } else { 1.0 }
+        let belly = max(b.girth - 1.0, 0.0) * [0.08f32, 0.13, 0.16, 0.08, 0.0, 0.0, 0.0][i] + if b.grown < 0.7 && i == 2 { 0.006 } else { 0.0 }
+        let slack = if i == 6 { ease * 0.3 } else { ease }
+        let o = v3(0.0, r[0] * long, r[3] + belly)
+        let c = torso(q, o)
+        out.push(Hoop { o: c, x: torso(q, v3(r[1] * g * wide + slack, r[0] * long, r[3] + belly)).sub(c), z: torso(q, v3(0.0, r[0] * long, r[3] + belly + r[2] * g * wide + slack)).sub(c) })
+    }
+    out
+}
+
+pub fn skirts(b: Body, q: Bones, p: Pose, ease: f32, flare: f32, train: f32) -> Vec<Hoop> {
+    let top = trunk(b, q, ease)
+    let mids: Vec<V3> = [top[2].o, top[1].o]
+    let gaps: Vec<V3> = [V3 {}, V3 {}]
+    for j in 0..5 {
+        let l = leg_at(q, 0, j)
+        let r = leg_at(q, 1, j)
+        mids.push(l.add(r).mul(0.5))
+        gaps.push(l.sub(r).mul(0.5))
+    }
+    let fat: [f32; 7] = [0.0, 0.0, 0.072, 0.066, 0.060, 0.056, 0.056]
+    let limbs: Vec<(V3, f32)> = []
+    for i in 0..2 {
+        for s in 0..5 { limbs.push((q.hip[i].lerp(q.knee[i], f(s) * 0.25), mix(0.076, 0.070, f(s) * 0.25))) }
+        for s in 1..5 { limbs.push((q.knee[i].lerp(q.ankle[i], f(s) * 0.25), mix(0.070, 0.060, f(s) * 0.25))) }
+        limbs.push((q.foot[i].point(v3(0.0, -0.030, -0.035)), 0.040))
+        limbs.push((q.foot[i].point(v3(0.0, -0.035, 0.045)), 0.044))
+        limbs.push((q.foot[i].point(v3(0.0, -0.040, 0.095)), 0.040))
+    }
+    let out: Vec<Hoop> = []
+    for j in 0..7 {
+        let down = mids[umin(j + 1, 6)].sub(mids[if j > 0 { j - 1 } else { 0 }]).norm()
+        let x = q.hips.x.go(down, -q.hips.x.dot(down)).norm()
+        let z = down.cross(x)
+        let s = f(j) / 6.0
+        let o = mids[j].go(p.wind, s * s)
+        let g = gaps[j]
+        let give = 1.0 - 0.22 * s
+        let half = if j < 2 { v2(top[2 - j].x.len(), top[2 - j].z.len()) } else { v2(abs(g.dot(x)) * give + fat[j] * b.girth + ease, abs(g.dot(z)) * give + fat[j] * b.girth + ease) }
+        if j > 0 {
+            let air = ease + 0.006 + 0.020 * s
+            let near = if j < 6 { mids[j + 1].sub(mids[j]).len() } else { 0.05 } * 0.5
+            let above = mids[j].sub(mids[j - 1]).len() * 0.5
+            let lo = v2(-half.x, -half.y)
+            let hi = half
+            for l in limbs {
+                let d = l.0.sub(o)
+                let up = -d.dot(down)
+                let r2 = if up > above { up - above } else if up < -near { -near - up } else { 0.0 }
+                if r2 >= l.1 { continue }
+                let r = sqrt(l.1 * l.1 - r2 * r2) + air
+                let u = d.dot(x)
+                let v = d.dot(z)
+                if j > 1 || !b.woman { lo = v2(min(lo.x, u - r), lo.y); hi = v2(max(hi.x, u + r), hi.y) }
+                lo = v2(lo.x, min(lo.y, v - r))
+                hi = v2(hi.x, max(hi.y, v + r))
+            }
+            o = o.go(x, (lo.x + hi.x) * 0.5).go(z, (lo.y + hi.y) * 0.5)
+            half = v2((hi.x - lo.x) * 0.5, (hi.y - lo.y) * 0.5)
+            let out_: f32 = 1.0
+            for l in limbs {
+                let d = l.0.sub(o)
+                let up = -d.dot(down)
+                if up > above || up < -near { continue }
+                let r = l.1 + air
+                let u = d.dot(x) / max(half.x - r, 0.02)
+                let v = d.dot(z) / max(half.y - r, 0.02)
+                out_ = max(out_, min(sqrt(u * u + v * v), 1.35))
+            }
+            if j > 1 { half = v2(half.x * mix(1.0, out_, 0.35), half.y * mix(1.0, out_, 0.35)) }
+        }
+        let tail = train * s * (0.45 + 0.55 * s)
+        let bell = flare * mix(s, power(s, 0.62), 0.6)
+        out.push(Hoop { o: o.go(z, -tail), x: x.mul(half.x + bell + tail * 0.25), z: z.mul(half.y + bell * 0.92 + tail * 0.85) })
+    }
+    out
+}
+
+fn leg_at(q: Bones, side: u64, j: u64) -> V3 {
+    match j {
+        0 => q.hip[side].lerp(q.knee[side], 0.5)
+        1 => q.knee[side]
+        2 => q.knee[side].lerp(q.ankle[side], 0.5)
+        3 => q.ankle[side]
+        _ => q.ankle[side].go(q.ankle[side].sub(q.knee[side]).norm(), 0.050)
+    }
+}
+
+pub fn folds(a: f32, t: f32, n: u32, deep: f32, slide: f32, seed: u32) -> f32 {
+    let s = (a / TAU + 3.0) * n.to_f32() + slide * t
+    let c = std.f32.floor(s)
+    let q = s - c
+    let h = hash2(c.to_u32() % n, seed)
+    let top = 0.5 + 0.17 * sway(hash(h + 9))
+    let w = if q < top { q / top * 0.5 } else { 0.5 + (q - top) / (1.0 - top) * 0.5 }
+    deep * power(t, 0.75) * (power(sin(PI * w), 0.85) * (0.52 + 0.80 * unit(h)) - 0.45)
+}
+
+pub fn Kit.sleeve(mut k: Kit, a: V3, b: V3, c: V3, r: [f32; 5], sag: f32, sides: u64) {
+    let up = a.sub(b).norm()
+    let path: Vec<V3> = [a.go(up, r[0] * 0.96), a.go(up, r[0] * 0.78), a.go(up, r[0] * 0.42)]
+    let rad: Vec<f32> = [r[0] * 0.12, r[0] * 0.62, r[0] * 0.92]
+    let line = curve([a, a.lerp(b, 0.55), b, b.lerp(c, 0.45), c], 4)
+    let n = line.len()
+    for i in 0..n {
+        let t = f(i) / f(n - 1) * 4.0
+        let j = umin(t.to_u64(), 3)
+        rad.push(mix(r[j], r[j + 1], step(0.0, 1.0, t - f(j))))
+        path.push(line[i].go(v3(0.0, -1.0, 0.0), sag * power(max(t - 2.0, 0.0) * 0.5, 2.0)))
+    }
+    k.tube(path, rad, sides)
+}

@@ -1,0 +1,166 @@
+namespace town
+
+const SW_REED1: f32 = 1.30
+const SW_REED2: f32 = 2.40
+const SW_SLAB: f32 = 0.50
+
+fn Kit.sw_ground(mut k: Kit) {
+    k.lawn(-5.7, 5.7, -0.05, 16.0, TURF)
+    k.use(TURF, 0)
+    k.sheet(30, 6, { u, v => let x = mix(-5.8, 5.8, u); v3(x, mix(0.0, (1.8 + 0.5 * noise2(x * 0.5, 2.0, 4)) * step(5.6, 3.6, abs(x)), v), mix(-10.0, -15.0, v)) })
+    k.sw_pool(-5.3, 2.45, SW_POND, -11.0, -0.10)
+}
+
+fn sw_bed(i: u64) -> SwBasin {
+    if i == 0 { SwBasin { x0: -5.25, x1: -3.75, y: SW_REED1, z: -1.75, back: -5.0, bow: 0.25 } } else { SwBasin { x0: -5.2, x1: -3.6, y: SW_REED2, z: -3.1, back: -8.0, bow: 0.2 } }
+}
+
+fn Kit.sw_reedbeds(mut k: Kit) {
+    for i in 0..2 {
+        let b = sw_bed(i)
+        k.use(SW_COBBLE, 0)
+        k.solid(b.plan(0.0), -0.1, b.y - 0.03)
+        k.use(SW_TRIM, CELADON)
+        k.sw_ledge(b, b.x0, b.x1 + 0.05, b.y - 0.12, b.y + 0.08, 0.18, 0.05)
+        let pz = b.front(b.x0) - 0.05
+        k.use(SW_COBBLE, 0)
+        k.turned(b.x0, -0.1, pz, [v2(0.22, 0.0), v2(0.18, b.y + 0.3)], 16)
+        k.use(SW_TRIM, 0)
+        k.turned(b.x0, b.y + 0.2, pz, [v2(0.22, 0.0), v2(0.22, 0.08), v2(0.0, 0.08)], 16)
+        k.box(b.x0 - 0.1, b.y - 0.12, b.back, b.x0 + 0.1, b.y + 0.08, pz)
+        k.use(COPPER, 0)
+        k.turned(b.x0, b.y + 0.28, pz, [v2(0.14, 0.0), v2(0.15, 0.06), v2(0.08, 0.16), v2(0.0, 0.24)], 12)
+        k.use(SW_COBBLE, 0)
+        k.box(b.x0 - 0.2, -0.1, b.back, b.x0, b.y * 0.55, pz - 0.3)
+        k.shrub(b.x0 - 0.02, b.y * 0.55, pz - 0.8, 0.24, SW_GREENS, 0)
+        k.use(SW_STILL, 0)
+        k.sw_level(b.plan(-0.05), b.y)
+        k.sw_ripples(b.x0 + 0.1, b.x1 - 0.2, b.y, b.z - 1.2, b.z - 0.3)
+        let ox = if i == 0 { -4.35 } else { -4.45 }
+        let oz = b.front(ox)
+        let low = if i == 0 { SW_POND } else { SW_REED1 }
+        k.use(COPPER, 0)
+        k.box(ox - 0.17, b.y - 0.08, oz - 0.1, ox + 0.17, b.y + 0.10, oz + 0.22)
+        k.sw_fall(SwFall { x: ox, y1: b.y + 0.10, y0: low, z: oz + 0.22, w: 0.28, w1: 0.38, out: 0.18, seed: 40 + i.to_u32() }, 0.7)
+        for j in 0..6 {
+            let x = mix(b.x0 + 0.25, b.x1 - 0.2, (f(j) + k.dice.roll() * 0.8) / 6.0)
+            if abs(x - ox) < 0.28 { continue }
+            if (i == 0 && x > SW_REEDER.x - 0.45 && x < SW_REEDER.x + 0.7) { k.sw_reeds(x, b.y, b.z - 1.35, 0.25, 1.0); continue }
+            k.sw_reeds(x, b.y, b.z - k.dice.span(0.4, 1.2), 0.22, k.dice.span(0.75, 1.3))
+        }
+        for j in 0..3 { if (i == 0 && j == 0) { continue }; k.sw_iris(mix(b.x0 + 0.2, b.x1 - 0.3, (f(j) + 0.3) / 3.0), b.y, b.z - 0.38, if (i + j) % 2 == 0 { IVORY } else { WISTERIA }) }
+        for j in 0..6 { let x = k.dice.span(b.x0 + 0.2, b.x1); k.sw_moss(x - 0.1, x + 0.1, b.y + 0.08, b.front(x) - 0.05, 2) }
+    }
+    k.sw_pipe([v3(-3.9, SW_REED2 + 0.3, -4.5), v3(-5.0, SW_REED2 + 0.3, -4.5), v3(-5.0, SW_REED2 - 0.05, -4.5)], 0.07, COPPER, 0)
+    for i in 0..3 { let x = -4.8 + 0.36 * f(i); k.sw_jet([v3(x, SW_REED2 + 0.3, -4.45), v3(x, SW_REED2 + 0.24, -4.3), v3(x, SW_REED2, -4.22)], 0.015, 0.025) }
+}
+
+fn Kit.sw_planting(mut k: Kit) {
+    k.sw_reedbeds()
+    k.sw_willow(SW_WILLOW.x, SW_WILLOW.y, SW_WILLOW.z, 5.4, 2.25, 0.32)
+    k.broadleaf(3.7, 1.0, -10.5, 5.0, 2.6, COOL_GREENS, 0, 21)
+    k.broadleaf(0.4, 1.0, -11.0, 6.2, 3.4, COOL_GREENS, 0, 22)
+    k.broadleaf(-3.4, 1.0, -10.5, 6.0, 3.0, COOL_GREENS, 0, 23)
+    for i in 0..8 { k.shrub(-4.3 + 1.22 * f(i), 0.6, -9.2 - k.dice.roll(), k.dice.span(0.7, 0.95), COOL_GREENS, 0) }
+
+    let a = sw_basin(0)
+    let b = sw_basin(1)
+    let c = sw_basin(2)
+    let d = sw_basin(3)
+    for q in [(-3.35f32, -1.30f32, 0.28f32), (-3.75, -1.55, 0.24), (-1.2, -1.25, 0.24), (-1.0, -1.6, 0.26), (-3.1, -1.05, 0.14)] { k.sw_boulder(q.0, SW_POND, q.1, q.2, 0.75) }
+    k.sw_fern(v3(-3.75, SW_POND + 0.12, -1.7), 0.5)
+    k.sw_fern(v3(-1.05, SW_POND + 0.12, -1.75), 0.42)
+
+    k.sw_cress(-1.0, c.y, -2.55, 0.22, 0.14)
+    k.sw_cress(1.45, b.y, -3.95, 0.30, 0.18)
+    k.spill(a.x0 + 0.05, a.x0 + 0.35, a.y + 0.1, a.front(a.x0 + 0.2) + 0.1, 1.2, 1.6, 0)
+    k.spill(1.85, 2.6, a.y + 0.1, a.front(2.2) + 0.12, 1.5, 1.3, IVORY)
+    k.spill(0.75, 1.2, b.y + 0.1, b.z + 0.1, 1.1, 1.4, 0)
+    k.spill(1.5, 1.9, b.y + 0.1, b.z + 0.1, 0.8, 1.4, IVORY)
+    k.spill(-2.65, -2.3, b.y + 0.1, b.z + 0.1, 0.9, 1.5, IVORY)
+    k.spill(-1.1, -0.6, c.y + 0.1, c.front(-0.85) + 0.14, 1.0, 1.4, 0)
+    k.spill(-3.8, -3.6, d.y + 0.1, d.front(-3.7) + 0.14, 0.9, 1.5, 0)
+    k.spill(-1.25, -0.95, d.y + 0.1, d.front(-1.1) + 0.14, 1.0, 1.5, IVORY)
+    k.ivy(0.9, 1.9, 3.3, 4.4, b.z + 0.02, 0.7)
+    k.ivy(1.9, 2.7, 3.4, 5.0, a.front(2.3) + 0.05, 0.8)
+    for q in [(0u64, 0.3f32), (0, 2.55), (1, 1.7), (1, -0.1), (2, -3.3), (2, 0.6), (3, -3.6), (3, -1.1)] {
+        let e = sw_basin(q.0)
+        k.sw_fern(v3(q.1, e.y + 0.05, e.front(q.1) - 0.25), k.dice.span(0.35, 0.5))
+    }
+    k.shrub(-2.5, b.y, -4.85, 0.3, SW_GREENS, 0)
+    k.shrub(0.5, a.y, -5.5, 0.4, SW_GREENS, IVORY)
+    k.sw_reeds(-3.35, d.y, -2.3, 0.25, 0.8)
+    k.sw_iris(-2.05, d.y, -2.05, IVORY)
+    for i in 0..260 {
+        let t = power(k.dice.roll(), 1.4)
+        let y = mix(2.3, 4.9, t)
+        let ang = -0.9 + 0.5 * t + k.dice.sway(0.7 * (1.0 - 0.6 * t))
+        k.sw_ivy_leaf(sw_round(SW_LANDING.x, SW_LANDING.z - 0.1, 0.84, ang, y), v3(sin(ang), 0.0, cos(ang)), 0.4 + k.dice.sway(0.35), 0.17)
+    }
+    let gy: f32 = 3.1
+    let bank = closed_curve_through([v2(2.5, -3.6), v2(4.5, -3.6), v2(5.0, -4.0), v2(5.15, -5.2), v2(5.15, -6.6), v2(4.6, -7.4), v2(2.5, -7.4)], 4)
+    k.use(SW_COBBLE, 0)
+    k.solid(bank, 0.0, gy)
+    k.use(TURF, 0)
+    k.solid(bank, gy, gy + 0.06)
+    for q in [(3.0f32, -4.6f32, 0.55f32, IVORY), (3.7, -5.1, 0.6, 0), (4.35, -4.7, 0.45, IVORY), (4.85, -5.3, 0.36, WISTERIA)] { k.shrub(q.0, gy, q.1, q.2, SW_GREENS, q.3) }
+    k.meadow(2.8, 4.9, gy + 0.06, -4.6, -3.7, 0.35, [IVORY, LILAC, WISTERIA], 1.2)
+    for i in 0..5 { k.crop(3.2 + 0.3 * f(i), gy, -4.9 - 0.1 * f(i % 2), 1.2, 6) }
+    k.ivy(2.72, 3.05, 2.8, 4.6, SW_AQZ + 0.3, 1.3)
+    k.spill(2.85, 3.4, SW_AQ - 0.3, SW_AQZ + 0.08, 1.1, 1.0, 0)
+    k.spill(4.0, 4.45, SW_AQ_MID + 0.05, SW_AQZ + 0.8, 1.0, 1.2, 0)
+    k.spill(2.85, 3.25, SW_AQ_MID + 0.05, SW_AQZ + 0.8, 0.8, 1.2, IVORY)
+}
+
+fn Kit.sw_quay(mut k: Kit) {
+    let z: f32 = -0.06
+    let s0: f32 = -5.25
+    let s1: f32 = -0.45
+    k.sw_section(s0, s1, 0.08, SW_POND, z - 0.02)
+    k.use(SW_COBBLE, 0)
+    k.sheet(50, 1, { u, v => let x = mix(s0, s1, u); v3(x, mix(-0.05, sw_bed_y(x), v), z + 0.01) })
+    for i in 0..44 { k.use(ROCK, k.dice.pick([CONCRETE, CHALK, 0, HAZE])); let s = k.dice.span(0.03, 0.06); let x = mix(s0 + 0.05, s1 - 0.05, f(i) / 43.0); k.ball(v3(x, sw_bed_y(x) + 0.01, z + 0.01), v3(s * 1.3, s * 0.8, 0.02), 8) }
+    for i in 0..40 { k.use(ROCK, k.dice.pick([CONCRETE, CHALK, 0, HAZE, CELADON])); let s = k.dice.span(0.03, 0.07); let x = k.dice.span(-5.2, -3.5); k.ball(v3(x, k.dice.span(0.06, max(sw_bed_y(x) - 0.03, 0.07)), z + 0.015), v3(s * 1.4, s * 0.8, 0.02), 8) }
+    for x in [-3.3f32, -2.5, -1.9] { k.waterweed(x, 0.08, z + 0.015, 0.28, 4, FERN) }
+    for x in [-2.95f32, -2.2, -1.5] { k.waterweed(x, 0.08, z + 0.015, 0.22, 3, JADE) }
+    k.use(SW_STONE, 0)
+    k.box(s1, -0.05, -0.30, 2.45, SW_POND + 0.02, 0.0)
+    for i in 0..5 {
+        k.use(SW_TRIM, if i % 3 == 1 { CELADON } else { 0 })
+        k.box(mix(s1, 2.45, f(i) / 5.0) + 0.006, SW_POND + 0.02, -0.33, mix(s1, 2.45, f(i + 1) / 5.0) - 0.006, SW_POND + 0.12, 0.04)
+    }
+    k.use(SW_TRIM, 0)
+    k.block(s1, -0.05, -0.15, 0.2, SW_POND + 0.25, 0.42)
+    k.block(s0, -0.05, -0.15, 0.2, SW_POND + 0.25, 0.42)
+    k.use(SW_STONE, 0)
+    k.box(-5.42, -0.05, -11.0, s0, SW_POND + 0.04, -0.3)
+    k.use(SW_TRIM, 0)
+    k.box(-5.44, SW_POND + 0.04, -11.0, s0 + 0.03, SW_POND + 0.12, -0.3)
+    k.use(SW_COBBLE, 0)
+    k.box(s0, -0.05, -0.08, s1, 0.05, 0.06)
+}
+
+fn sw_bed_y(x: f32) -> f32 { 0.09 + 0.20 * step(-3.4, -4.6, x) + 0.03 * noise2(x * 3.0, 1.0, 5) }
+
+fn Kit.sw_shore(mut k: Kit) {
+    k.sw_quay()
+    k.use(SHALLOWS, 0)
+    k.sw_level(closed_curve_through([v2(-5.2, -0.12), v2(-4.3, -0.14), v2(-3.85, -0.6), v2(-3.95, -1.4), v2(-4.4, -2.2), v2(-5.2, -2.4)], 4), SW_POND + 0.004)
+    for q in [(-5.08f32, -0.26f32, 0.10f32), (-3.95, -0.32, 0.09), (-4.6, -0.24, 0.07)] { k.sw_boulder(q.0, SW_POND - 0.02, q.1, q.2, 0.6) }
+    k.sw_cress_beds()
+
+    for q in [(-5.05f32, -2.45f32, 1.2f32), (-4.85, -2.6, 1.0), (-3.95, -2.6, 0.9)] { k.sw_reeds(q.0, SW_POND, q.1, 0.2, q.2) }
+    k.sw_iris(-3.95, SW_POND, -2.3, WISTERIA)
+
+    let l0: f32 = -1.80
+    k.sw_planks(l0, -0.50, SW_SLAB, -1.45, -0.30)
+    k.use(SW_IRONWORK, 0)
+    k.box(l0 - 0.02, SW_SLAB - 0.14, -0.36, -0.50, SW_SLAB - 0.05, -0.30)
+    k.box(l0 - 0.03, SW_SLAB - 0.14, -1.45, l0 + 0.03, SW_SLAB - 0.05, -0.30)
+    k.sw_planks(-2.45, l0, SW_SLAB, -1.70, -1.20)
+    k.use(SW_IRONWORK, 0)
+    k.box(-2.45, SW_SLAB - 0.12, -1.25, l0, SW_SLAB - 0.05, -1.20)
+    for q in [(-2.42f32, -1.23f32, 0.08f32), (-2.42, -1.67, 0.3), (l0 + 0.03, -0.33, 0.06), (-0.56, -1.42, 0.2)] { k.turned(q.0, 0.0, q.1, [v2(0.05, 0.0), v2(0.05, SW_SLAB + q.2), v2(0.0, SW_SLAB + q.2 + 0.02)], 8) }
+    k.sw_reeds(-0.85, SW_POND, -2.0, 0.2, 0.9)
+    k.sw_reeds(2.25, SW_POND, -1.55, 0.15, 0.8)
+}

@@ -1,0 +1,178 @@
+namespace town
+
+fn Kit.tr_table(mut k: Kit, w: f32, d: f32, h: f32, wood_: u32) {
+    let a = w * 0.5
+    let b = d * 0.5
+    k.use(OAK, wood_)
+    let n = umax((d / 0.16 + 0.5).to_u64(), 2)
+    for i in 0..n { let z = -b + d * f(i) / f(n); let o = k.dice.sway(0.012); k.box(-a + o, h - 0.05, z + 0.003, a + o, h, z + d / f(n) - 0.003) }
+    k.use(POSTS, WALNUT)
+    for s in [-1.0f32, 1.0] {
+        let x = s * (a - min(0.22, a * 0.4))
+        k.box(x - 0.035, 0.0, -b + 0.06, x + 0.035, 0.05, b - 0.06)
+        k.box(x - 0.035, h - 0.10, -b + 0.06, x + 0.035, h - 0.05, b - 0.06)
+        k.box(x - 0.03, 0.05, -0.04, x + 0.03, h - 0.10, 0.04)
+    }
+    k.tr_box(BEAMS, WALNUT, -a + min(0.22, a * 0.4), h * 0.3, -0.025, a - min(0.22, a * 0.4), h * 0.3 + 0.06, 0.025)
+}
+
+fn Kit.tr_bench(mut k: Kit, w: f32, h: f32, wood_: u32) {
+    let a = w * 0.5
+    k.tr_box(OAK, wood_, -a, h - 0.045, -0.15, a, h, 0.15)
+    k.use(POSTS, WALNUT)
+    for s in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] { k.strut(v3(s * (a - 0.12), 0.0, q * 0.13), v3(s * (a - 0.16), h - 0.04, q * 0.08), 0.045, 0.045) } }
+    k.box(-a + 0.14, h * 0.45, -0.02, a - 0.14, h * 0.45 + 0.04, 0.02)
+}
+
+fn Kit.tr_chair(mut k: Kit, wood_: u32, pad: u32) {
+    k.use(POSTS, wood_)
+    for s in [-1.0f32, 1.0] {
+        k.rod(v3(s * 0.16, 0.0, 0.15), v3(s * 0.15, SEAT - 0.03, 0.14), 0.017, 6)
+        k.rod(v3(s * 0.16, 0.0, -0.17), v3(s * 0.15, 0.70, -0.19), 0.017, 6)
+        k.rod(v3(s * 0.155, 0.12, 0.14), v3(s * 0.155, 0.12, -0.17), 0.01, 5)
+    }
+    for y in [0.48f32, 0.58, 0.67] { k.box(-0.15, y - 0.025, -0.195, 0.15, y + 0.025, -0.175) }
+    k.tr_box(WICKER, 0, -0.17, SEAT - 0.05, -0.17, 0.17, SEAT - 0.01, 0.17)
+    if pad > 0 { k.pillow(0.0, SEAT - 0.02, 0.0, 0.30, 0.30, 0.04, FABRIC, pad) }
+}
+
+fn Kit.tr_stool(mut k: Kit, h: f32, wood_: u32) { k.milk_stool(0.0, 0.0, 0.0, h, 0.16, wood_) }
+
+fn Kit.tr_shelf(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, deep: f32, rows: u64, wood_: u32) -> Vec<f32> {
+    let bays = umax(((x1 - x0) / 1.1 + 0.5).to_u64(), 1)
+    k.use(POSTS, wood_)
+    for i in 0..bays + 1 { let x = mix(x0 + 0.02, x1 - 0.02, f(i) / f(bays)); k.box(x - 0.02, y0, z, x + 0.02, y1, z + deep) }
+    k.use(OAK, wood_)
+    let at: Vec<f32> = []
+    for i in 0..rows + 1 {
+        let y = mix(y0 + 0.08, y1, f(i) / f(rows))
+        k.box(x0, y - 0.03, z, x1, y, z + deep - 0.005)
+        if i < rows { at.push(y) }
+    }
+    at
+}
+
+fn Kit.tr_plank(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, deep: f32) {
+    k.tr_box(OAK, CEDAR, x0, y - 0.035, z, x1, y, z + deep)
+    k.use(STEEL, CHARCOAL)
+    for x in [x0 + 0.12, x1 - 0.12] { k.strut(v3(x, y - 0.03, z + deep * 0.8), v3(x, y - 0.18, z + 0.01), 0.02, 0.02) }
+}
+
+fn Kit.tr_pot(mut k: Kit, m: TrLooks, x: f32, y: f32, z: f32, s: f32, kind: u64, glaze: u32) {
+    let prof: Vec<V2> = match kind % 5 {
+        0 => [v2(0.0, 0.0), v2(0.06, 0.0), v2(0.10, 0.07), v2(0.105, 0.12), v2(0.07, 0.18), v2(0.06, 0.20), v2(0.07, 0.215), v2(0.05, 0.20), v2(0.0, 0.12)]
+        1 => [v2(0.0, 0.0), v2(0.05, 0.0), v2(0.085, 0.08), v2(0.07, 0.15), v2(0.025, 0.22), v2(0.022, 0.30), v2(0.035, 0.32), v2(0.0, 0.30)]
+        2 => [v2(0.0, 0.0), v2(0.05, 0.0), v2(0.10, 0.04), v2(0.13, 0.09), v2(0.12, 0.09), v2(0.0, 0.02)]
+        3 => [v2(0.0, 0.0), v2(0.06, 0.0), v2(0.08, 0.08), v2(0.06, 0.17), v2(0.065, 0.22), v2(0.055, 0.22), v2(0.0, 0.15)]
+        _ => [v2(0.0, 0.0), v2(0.08, 0.0), v2(0.09, 0.05), v2(0.09, 0.22), v2(0.08, 0.24), v2(0.085, 0.25), v2(0.0, 0.25)]
+    }
+    k.use(m.clay, glaze)
+    k.turned(x, y, z, [p.mul(s) for p in prof], 16)
+    if kind % 5 == 3 { k.tube(curve([v3(x + 0.06 * s, y + 0.19 * s, z), v3(x + 0.12 * s, y + 0.17 * s, z), v3(x + 0.11 * s, y + 0.10 * s, z), v3(x + 0.075 * s, y + 0.07 * s, z)], 3), [0.01 * s], 5) }
+    if kind % 5 == 0 || kind % 5 == 4 {
+        k.dye = if glaze == OATMEAL || glaze == 0 { UMBER } else { OATMEAL }
+        let r = if kind % 5 == 0 { 0.107 } else { 0.092 }
+        k.turned(x, y + 0.10 * s, z, [v2(r * s, 0.0), v2(r * s, 0.025 * s)], 16)
+    }
+}
+fn Kit.tr_glaze(mut k: Kit) -> u32 { [TERRACOTTA, TR_TILE, OATMEAL, SAFFRON, MADDER, TR_SAGE2, TR_SIENNA, TR_BLUSH][k.dice.among(8)] }
+fn Kit.tr_pots(mut k: Kit, m: TrLooks, x0: f32, x1: f32, y: f32, z: f32, s: f32, raw: bool) {
+    let x = x0 + 0.1 * s
+    while x < x1 - 0.08 * s {
+        let kind = k.dice.among(5)
+        let q = s * k.dice.span(0.8, 1.15)
+        let g = if raw { [0u32, TR_ROSE, TR_SAND, 0][k.dice.among(4)] } else { k.tr_glaze() }
+        k.tr_pot(m, x, y, z + k.dice.sway(0.03), q, kind, g)
+        if kind == 2 { k.tr_pot(m, x, y + 0.04 * q, z, q * 0.9, 2, g) }
+        x += 0.23 * s * k.dice.span(0.9, 1.2)
+    }
+}
+
+fn Kit.tr_crate(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, turn: f32, fill: [u32]) {
+    let e = k.tr_at(x, y, z, turn)
+    let a = w * 0.5
+    let b = w * 0.34
+    k.use(OAK, ASHWOOD)
+    k.box(-a, 0.0, -b, a, 0.02, b)
+    for i in 0..3 {
+        let y0 = h * f(i) / 3.0 + 0.01
+        let y1 = y0 + h / 3.0 - 0.025
+        for s in [-1.0f32, 1.0] { k.box(-a, y0, s * b - 0.01, a, y1, s * b + 0.01); k.box(s * a - 0.01, y0, -b, s * a + 0.01, y1, b) }
+    }
+    k.use(POSTS, CEDAR)
+    for i in 0..4 { let sx: f32 = if i & 1 == 0 { 1.0 } else { -1.0 }; let sz: f32 = if i & 2 == 0 { 1.0 } else { -1.0 }; k.block(sx * (a - 0.02), 0.0, sz * (b - 0.02), 0.035, h, 0.035) }
+    if fill.len() > 0 {
+        k.tr_box(TURF_CUT, 0, -a + 0.02, 0.02, -b + 0.02, a - 0.02, h - 0.08, b - 0.02)
+        k.heap(-a + 0.05, -b + 0.05, a - 0.05, b - 0.05, h - 0.09, 0.04, 0.06, fill, 7)
+    }
+    k.at = e
+}
+
+fn Kit.tr_basket(mut k: Kit, x: f32, y: f32, z: f32, r: f32, fill: [u32]) {
+    k.hamper(x, y, z, r, r * 0.9, false)
+    k.heaped(x, y + r * 0.75, z, r * 0.95, r * 0.3, fill, PETAL)
+}
+
+fn Kit.tr_logs(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, rows: u64, r: f32) {
+    for j in 0..rows {
+        let inset = r * 0.8 * f(j % 2) + r * 0.5 * f(j)
+        let x = x0 + inset + r
+        while x < x1 - inset - r * 0.5 {
+            let q = r * k.dice.span(0.8, 1.15)
+            let c = v3(x, y + r + f(j) * r * 1.75, z + k.dice.sway(0.04))
+            k.use(TREEBARK, 0)
+            k.rod(c.add(v3(0.0, 0.0, -0.4)), c, q, 8)
+            k.use(PAINTED, [ASHWOOD, PINE, KHAKI][k.dice.among(3)])
+            k.spot2(c.x, c.y, c.z + 0.004, q * 0.84, q * 0.84)
+            k.faint_mark([v3(c.x + cos(f(i) / 8.0 * TAU) * q * 0.45, c.y + sin(f(i) / 8.0 * TAU) * q * 0.45, c.z + 0.008) for i in 0..9], 1.0, 7, 0.7)
+            x += r * 2.05
+        }
+    }
+}
+
+fn Kit.tr_plant(mut k: Kit, m: TrLooks, x: f32, y: f32, z: f32, s: f32, kind: u64) {
+    let g = [TERRACOTTA, OATMEAL, 0u32, TR_TILE][k.dice.among(4)]
+    k.use(m.clay, g)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.09 * s, 0.0), v2(0.13 * s, 0.2 * s), v2(0.14 * s, 0.2 * s), v2(0.14 * s, 0.24 * s), v2(0.0, 0.23 * s)], 14)
+    let top = y + 0.22 * s
+    match kind % 4 {
+        0 => k.tr_rosemary(x, top, z, 0.45 * s)
+        1 => k.tr_chili_bush(x, top, z, 0.45 * s)
+        2 => k.tr_sapling(v3(x, top, z), 0.75 * s)
+        _ => k.tr_mint(x, top, z, 0.36 * s)
+    }
+}
+
+fn Kit.tr_vine(mut k: Kit, p0: V3, long: f32, size: f32, flower: u32) {
+    let p = p0
+    let path: Vec<V3> = [p]
+    let n = umax((long / (size * 0.8)).to_u64(), 2)
+    let drift = k.dice.sway(0.25)
+    let ph = k.dice.roll() * 6.0
+    for i in 1..n + 1 {
+        let t = f(i) / f(n)
+        p = p0.add(v3(drift * long * t * 0.5 + 0.04 * sin(t * 7.0 + ph) * long, -long * t, 0.03 * sin(t * PI)))
+        path.push(p)
+        for s in [-1.0f32, 1.0] {
+            k.use(BLADE, tone_of(TR_SAGES, 0.2 + t * 0.55 + k.dice.sway(0.25)))
+            let q = size * k.dice.span(0.9, 1.4) * (1.0 - 0.45 * t)
+            k.leaf(p, v3(s * k.dice.span(0.5, 1.0), -0.7, 0.3).norm(), v3(0.0, 0.4, 1.0).norm(), q, q * 0.7)
+        }
+        if flower > 0 && k.dice.roll() < 0.16 { k.bloom(p.add(v3(0.0, 0.0, 0.04)), v3(0.0, 0.3, 1.0).norm(), size * 1.1, flower, MARIGOLD, 5) }
+    }
+    k.mark(path, 1.3, 6)
+}
+
+fn Kit.tr_hanging(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32, colors: [u32]) {
+    k.use(OAK, WALNUT)
+    k.rod(v3(x - w * 0.5 - 0.06, y, z + 0.03), v3(x + w * 0.5 + 0.06, y, z + 0.03), 0.015, 6)
+    k.mark([v3(x - w * 0.4, y, z + 0.03), v3(x, y + 0.18, z + 0.01), v3(x + w * 0.4, y, z + 0.03)], 1.2, 7)
+    let cs: Vec<u32> = [c for c in colors]
+    let n = cs.len()
+    k.cloth(16, 20, 1.0, 0, { u, v =>
+        let dia = abs(u - 0.5) * 1.6 + abs(v - 0.5) * 1.2
+        let band = (v * 8.0).to_u64()
+        (FABRIC, if dia < 0.22 { cs[1 % n] } else if dia < 0.36 { cs[2 % n] } else if band % 4 == 1 { cs[3 % n] } else { cs[0] })
+    }, { u, v => v3(x + (u - 0.5) * w, y - v * h, z + 0.03 + 0.008 * sin(u * 20.0)) })
+    for i in 0..14 { let q = x + (f(i) / 13.0 - 0.5) * w * 0.96; k.mark([v3(q, y - h, z + 0.03), v3(q + 0.005, y - h - 0.08 - 0.03 * sin(f(i)), z + 0.03)], 1.6, 16) }
+}

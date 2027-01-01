@@ -1,0 +1,513 @@
+namespace town
+
+@derive(Copy, std.Eq)
+pub enum Garb { Gown, Coat, Shirt, Tunic, Robe }
+
+@derive(Copy)
+pub struct Wear {
+    pub skin: u32 = PEACH
+    pub hair: u32 = CHESTNUT
+    pub style: Hair = .Short
+    pub eyes: u32 = 0
+    pub glasses: bool = false
+    pub beard: Beard = .No
+    pub hat: Hat = .No
+    pub hat_dye: u32 = UMBER
+    pub band: u32 = CREAM
+    pub garb: Garb = .Gown
+    pub main: u32 = CRIMSON
+    pub weave: u32 = 0
+    pub under: u32 = IVORY
+    pub vest: u32 = 0
+    pub legs: u32 = UMBER
+    pub hose: u32 = 0
+    pub shoes: u32 = UMBER
+    pub boots: bool = false
+    pub long: f32 = 5.0
+    pub flare: f32 = 0.13
+    pub train: f32 = 0.0
+    pub apron: u32 = 0
+    pub cloak: u32 = 0
+    pub cape: u32 = 0
+    pub collar: u32 = 0
+    pub arms: u32 = 0
+    pub belt: u32 = 0
+    pub gloves: u32 = 0
+    pub buttons: u32 = 0
+    pub gilt: bool = false
+}
+
+pub struct Who {
+    pub body: Body
+    pub wear: Wear
+    pub seed: u32
+    pub head: Head
+    pub hands: Vec<Vec<Tri>>
+    pub shoe: Vec<Tri>
+}
+
+pub fn somebody(body: Body, wear: Wear, seed: u32) -> Who needs { std.tasks.Tasks } {
+    let hands: Vec<Vec<Tri>> = []
+    for g in 0..3 { hands.push(palm(g.to_u32(), body, if wear.gloves > 0 { LEATHER } else { FLESH }, if wear.gloves > 0 { wear.gloves } else { wear.skin })) }
+    Who { body, wear, seed, head: make_head(body, wear, seed), hands, shoe: last(body, wear) }
+}
+
+fn palm(grip: u32, b: Body, look: u32, dye: u32) -> Vec<Tri> needs { std.tasks.Tasks } {
+    let s = if b.woman { 1.04 } else { 1.12 }
+    let c = Clay.new()
+    let _ = c.put(scale(s, s, s))
+    c.k = 0.012
+    c.egg(v3(0.000, 0.036, 0.0), v3(0.031, 0.036, 0.019))
+    c.rope([v3(0.0, -0.030, 0.0), v3(0.0, 0.012, 0.0)], [0.022, 0.021])
+    c.k = 0.005
+    for i in 0..4 {
+        let x = 0.0215 - 0.0142 * f(i)
+        let l = [0.90f32, 1.0, 0.95, 0.78][i]
+        let r: f32 = 0.0088
+        if grip == 1 {
+            c.rope([v3(x, 0.056, 0.0), v3(x, 0.072, 0.014), v3(x, 0.066, 0.034), v3(x, 0.048, 0.038)], [r, r, r, r * 0.9])
+        } else {
+            let e = if grip == 2 { 0.06 } else { 0.34 + 0.06 * f(i) }
+            let p1 = v3(x * 1.06, 0.056 + 0.022 * l * cos(e * 0.6), 0.022 * l * sin(e * 0.6))
+            let p2 = v3(p1.x * 1.03, p1.y + 0.017 * l * cos(e * 1.6), p1.z + 0.017 * l * sin(e * 1.6))
+            c.rope([v3(x, 0.050, 0.0), p1, p2], [r, r, r * 0.84])
+        }
+    }
+    c.k = 0.008
+    if grip == 1 { c.rope([v3(0.022, 0.018, 0.005), v3(0.034, 0.038, 0.020), v3(0.018, 0.054, 0.036)], [0.0125, 0.0115, 0.0095]) }
+    else { c.rope([v3(0.020, 0.016, 0.004), v3(0.040, 0.036, 0.010), v3(0.045, 0.056, 0.014)], [0.0125, 0.0110, 0.0085]) }
+    c.cut_in(look, dye, 0.0052, .Slices(v3(0.0, 1.0, 0.0)))
+}
+
+fn last(b: Body, w: Wear) -> Vec<Tri> needs { std.tasks.Tasks } {
+    let s = mix(0.98, 1.08, b.grown) * if b.woman { 0.93 } else { 1.0 }
+    let c = Clay.new()
+    let _ = c.put(scale(s, s, s))
+    c.k = 0.030
+    c.rope([v3(0.0, 0.020, -0.006), v3(0.0, -0.030, -0.010)], [0.046, 0.048])
+    c.rope([v3(0.0, -0.040, -0.024), v3(0.003, -0.034, 0.050), v3(0.002, -0.036, 0.098)], [0.044, 0.050, 0.043])
+    c.cut = true
+    c.k = 0.004
+    c.egg(v3(0.0, -1.074, 0.04), v3(8.0, 1.0, 8.0))
+    c.cut = false
+    let out = c.cut_in(LEATHER, w.shoes, 0.0085, .Slices(v3(0.0, 0.4, 1.0)))
+    let k = Kit.new(5)
+    k.at = scale(s, s, s)
+    k.look = LEATHER
+    k.dye = if w.shoes == UMBER { GRAPHITE } else { UMBER }
+    let plan: Vec<V2> = []
+    for i in 0..24 {
+        let a = f(i) / 24.0 * TAU
+        let z = cos(a)
+        plan.push(v2(sin(a) * mix(0.043, 0.052, sat(z * 0.5 + 0.5)), 0.040 + z * 0.106))
+    }
+    let _ = k.put(turn_x(PI * 0.5))
+    k.prism(plan, 0.062, 0.077)
+    for t in k.tris { out.push(Tri { part: t.part + 4000, ..t }) }
+    out
+}
+
+pub fn Kit.person(mut k: Kit, who: Who, p0: Pose, place: Xf) -> Bones {
+    let b = who.body
+    let w = who.wear
+    let p = settle(who, p0)
+    let seed = who.seed
+    let big = b.tall / TALL
+    let back = k.put(place.then(scale(big, big, big)))
+    let look = k.look
+    let q = stand_up(b, p)
+    let thin = mix(0.90, 1.0, b.grown) * if b.woman { 0.92 } else { mix(1.0, b.girth, 0.4) }
+    let cloth = if w.weave > 0 { w.weave } else { FABRIC }
+    k.look = FABRIC
+    let kind = k.kind
+    k.kind = ON_LEGS
+    let hidden = (w.garb == Garb.Gown || w.garb == Garb.Robe) && w.long > 4.7
+    for i in 0..2 {
+        let a = q.hip[i]
+        let m = q.knee[i]
+        let e = q.ankle[i]
+        k.stamp(who.shoe, q.foot[i])
+        if hidden { continue }
+        let d = e.sub(m).norm()
+        if w.hose > 0 || w.boots {
+            k.look = if w.boots { LEATHER } else { FABRIC }
+            k.dye = if w.boots { w.shoes } else { w.hose }
+            k.tube(curve([m.lerp(e, 0.04), m.lerp(e, 0.45), e.go(d, 0.008)], 5), if w.boots { [0.062, 0.061, 0.060, 0.059, 0.057, 0.055, 0.054, 0.053, 0.052, 0.052, 0.052] } else { [0.050, 0.050, 0.050, 0.049, 0.048, 0.047, 0.045, 0.043, 0.041, 0.040, 0.040] }, 14)
+            if w.boots {
+                k.dye = if w.band > 0 { w.band } else { w.shoes }
+                k.tube([m.go(d, 0.022), m.go(d, 0.030), m.go(d, 0.070), m.go(d, 0.074)], [0.046 * thin, 0.071 * thin, 0.069 * thin, 0.058 * thin], 14)
+            }
+            k.look = FABRIC
+            k.dye = w.legs
+            if w.garb == Garb.Gown { continue }
+            k.sleeve(a, a.lerp(m, 0.62), m.lerp(e, 0.14), [0.078 * thin, 0.076 * thin, 0.076 * thin, 0.074 * thin, 0.052], 0.0, 16)
+        } else {
+            k.dye = w.legs
+            k.sleeve(a, m, e.go(d, 0.022), [0.078 * thin, 0.071 * thin, 0.065 * thin, 0.064 * thin, 0.066 * thin], 0.0, 16)
+            k.tube([e.go(d, 0.002), e.go(d, 0.030)], [0.067 * thin, 0.069 * thin], 14)
+        }
+    }
+    if w.garb == Garb.Shirt {
+        k.look = FABRIC
+        k.dye = w.legs
+        k.skin_over(trunk(b, q, 0.012), 0.0, 1.66, -PI, PI, 28, 5, false, { _, _ => 0.0 })
+    }
+    k.kind = ON_SKIN
+    k.look = FLESH
+    k.dye = w.skin
+    let slim = if b.woman { 0.040 } else { 0.048 } * mix(0.92, 1.0, b.grown)
+    let long = b.trunk_long()
+    k.tube([q.chest.point(v3(0.0, 0.350 * long, -0.004)), q.neck, q.head.point(v3(0.0, -0.30 * b.head_size(), -0.05 * b.head_size()))], [slim * 1.3, slim, slim * 0.95], 16)
+    let was = k.put(q.head)
+    k.kind = ON_HEAD
+    let hair = k.tris.len()
+    let locks = k.marks.len()
+    k.stamp_all(who.head.all)
+    let end = k.marks.len()
+    k.at = was
+    k.lay_hair(who, q, p, hair, locks)
+    let _ = end
+    k.at = was.then(q.head)
+    k.set_face(who, p, seed)
+    k.at = was
+    k.kind = ON_TRUNK
+    k.look = FABRIC
+    let inner = trunk(b, q, 0.0)
+    let shirt = trunk(b, q, 0.008)
+    let phase = p.beat
+    let slide = 0.22 * sin(phase)
+    match w.garb {
+        .Gown => {
+            k.look = FLESH
+            k.dye = w.skin
+            k.skin_over(inner, 4.2, 5.9, -PI, PI, 24, 5, false, { _, _ => 0.0 })
+            let neck: f32 = if w.collar == 0 && b.grown > 0.7 { 4.95 } else { 5.55 }
+            if w.vest > 0 {
+                k.look = FABRIC
+                k.dye = w.under
+                k.skin_over(shirt, 1.95, neck, -PI, PI, 32, 12, false, { a, t => 0.005 * sin(a * 11.0) * step(0.35, 0.9, t) })
+                k.dye = w.vest
+                k.skin_over(trunk(b, q, 0.014), 1.86, 4.05, -PI, PI, 32, 8, false, { _, _ => 0.0 })
+                let t = trunk(b, q, 0.018)
+                for i in 0..4 { let y = 2.15 + 0.46 * f(i); k.touch([on_hoop(hoop_at(t, y), -0.17, 0.002), on_hoop(hoop_at(t, y + 0.42), 0.17, 0.002)], 1.7, 1, 2, 1.0); k.touch([on_hoop(hoop_at(t, y), 0.17, 0.002), on_hoop(hoop_at(t, y + 0.42), -0.17, 0.002)], 1.7, 1, 2, 1.0) }
+                for s in [1.0f32, -1.0] { k.sheet(2, 8, { u, v => on_hoop(hoop_at(trunk(b, q, 0.016), mix(3.9, 5.35, sin(PI * v))), s * mix(0.62, 2.55, v) + (u - 0.5) * 0.24, 0.0) }) }
+            } else {
+                k.look = cloth
+                k.dye = w.main
+                k.skin_over(shirt, 1.95, neck, -PI, PI, 32, 12, false, { a, t => 0.004 * sin(a * 9.0) * step(0.55, 0.0, t) })
+            }
+            k.look = FABRIC
+            k.dye = if w.vest > 0 { w.under } else { w.band }
+            if w.collar == 0 { k.skin_over(trunk(b, q, 0.012), neck - 0.14, neck + 0.12, -PI, PI, 40, 2, false, { a, _ => 0.004 * sin(a * 18.0) }) }
+        }
+        .Robe => {
+            k.look = cloth
+            k.dye = w.main
+            k.skin_over(trunk(b, q, 0.016), 1.95, 5.85, -PI, PI, 32, 12, false, { a, t => folds(a, 1.0 - t, 9, 0.010, 0.0, seed + 3) })
+        }
+        .Tunic => {
+            k.look = cloth
+            k.dye = w.main
+            k.skin_over(trunk(b, q, 0.012), 1.95, 5.80, -PI, PI, 32, 12, false, { a, t => folds(a, 1.0 - t, 7, 0.008, 0.0, seed + 3) * step(1.0, 0.6, t) })
+        }
+        .Shirt | .Coat => {
+            k.dye = w.under
+            k.skin_over(shirt, 0.4, 5.9, -PI, PI, 28, 14, false, { a, t => folds(a, 1.0 - t, 7, 0.008, 0.0, seed + 3) * step(1.0, 0.7, t) })
+            if w.vest > 0 {
+                k.look = cloth
+                k.dye = w.vest
+                k.skin_over(trunk(b, q, 0.015), 1.2, 5.25, 0.10, TAU - 0.10, 32, 10, false, { _, _ => 0.0 })
+                k.look = FABRIC
+            }
+        }
+    }
+    k.kind = ON_SKIRT
+    match w.garb {
+        .Gown | .Robe | .Tunic => {
+            let robe = w.garb == Garb.Robe
+            let tunic = w.garb == Garb.Tunic
+            let h = skirts(b, q, p, if robe { 0.016 } else if tunic { 0.012 } else { 0.010 }, w.flare, w.train)
+            k.look = cloth
+            k.dye = w.main
+            let n: u32 = if robe { 9 } else if tunic { 9 } else { 11 }
+            let deep = if robe { 0.034 } else if tunic { 0.026 } else { 0.030 + 0.10 * w.flare }
+            k.skin_over(h, 0.0, w.long, -PI, PI, 72, 18, true, { a, t => folds(a, t, n, deep, slide, seed) })
+            if w.band > 0 {
+                let wide = if tunic { 0.22 } else { 0.30 }
+                k.look = if w.gilt { GILT } else { FABRIC }
+                k.dye = if w.gilt { 0 } else { w.band }
+                k.skin_over(h, w.long - wide, w.long + 0.03, -PI, PI, 72, 2, true, { a, t => folds(a, mix(w.long - wide, w.long, t) / w.long, n, deep, slide, seed) + 0.005 })
+                if !tunic { k.skin_over(h, w.long - wide - 0.22, w.long - wide - 0.12, -PI, PI, 72, 1, true, { a, t => folds(a, mix(w.long - wide - 0.22, w.long - wide - 0.12, t) / w.long, n, deep, slide, seed) + 0.005 }) }
+                k.look = FABRIC
+                if w.belt == 0 { k.skin_over(trunk(b, q, if robe { 0.026 } else { 0.019 }), 1.95, 2.24, -PI, PI, 36, 2, false, { _, _ => 0.0 }) }
+            }
+        }
+        .Coat => {
+            let h = skirts(b, q, p, 0.020, w.flare, w.train)
+            let t = trunk(b, q, 0.020)
+            k.look = cloth
+            k.dye = w.main
+            let open = 0.36
+            k.skin_over(t, 1.95, 5.75, open, TAU - open, 32, 12, false, { _, _ => 0.0 })
+            k.skin_over(h, 0.0, w.long, open, TAU - open, 56, 12, true, { a, u => folds(a, u, 9, 0.030, slide, seed) })
+            k.look = if w.gilt { GILT } else { FABRIC }
+            k.dye = if w.gilt { 0 } else { w.band }
+            for s in [1.0f32, -1.0] {
+                let edge: Vec<V3> = []
+                for i in 0..9 { edge.push(on_hoop(hoop_at(h, w.long * (1.0 - f(i) / 8.0)), open * s, 0.004 + folds(open * s, 1.0 - f(i) / 8.0, 9, 0.030, slide, seed))) }
+                for i in 1..9 { edge.push(on_hoop(hoop_at(t, mix(1.95, 5.6, f(i) / 8.0)), open * s, 0.004)) }
+                k.tube(edge, [0.0085], 5)
+                k.look = cloth
+                k.dye = w.main
+                k.sheet(3, 2, { u, v => on_hoop(hoop_at(h, mix(0.62, 1.05, v)), s * mix(0.60, 1.15, u), 0.020 + 0.004 * sin(PI * u)) })
+                k.look = if w.gilt { GILT } else { FABRIC }
+                k.dye = if w.gilt { 0 } else { w.band }
+            }
+            k.look = FABRIC
+        }
+        .Shirt => {
+            if w.band > 0 && w.belt == 0 {
+                k.dye = w.band
+                k.skin_over(trunk(b, q, 0.018), 1.50, 1.86, -PI, PI, 28, 2, false, { _, _ => 0.0 })
+            }
+        }
+    }
+    k.kind = ON_TRIM
+    if w.buttons > 0 {
+        let ease: f32 = if w.garb == Garb.Tunic { 0.016 } else if w.garb == Garb.Robe { 0.020 } else { 0.018 }
+        let t = trunk(b, q, ease)
+        k.look = if w.buttons == GOLD { GOLD } else { PAINTED }
+        k.dye = if w.buttons == GOLD { 0 } else { w.buttons }
+        for i in 0..4 { let o = on_hoop(hoop_at(t, 2.45 + 0.72 * f(i)), if w.garb == Garb.Shirt || w.garb == Garb.Coat { 0.16 } else { 0.0 }, 0.003); k.ball(o, v3(0.0085, 0.0085, 0.0065), 8) }
+        k.look = FABRIC
+    }
+    if w.belt > 0 {
+        let ease: f32 = if w.garb == Garb.Coat { 0.026 } else if w.garb == Garb.Robe { 0.024 } else { 0.018 }
+        let t = trunk(b, q, ease)
+        k.look = LEATHER
+        k.dye = w.belt
+        let o = on_hoop(hoop_at(t, 1.80), 0.0, 0.006)
+        if w.garb == Garb.Shirt { k.skin_over(t, 1.62, 1.98, -PI, PI, 32, 2, false, { _, _ => 0.002 }) } else {
+            let sk = around(who, q, p)
+            let n: u32 = if w.garb == Garb.Gown { 11 } else { 9 }
+            k.skin_over(sk.h, -0.06, 0.30, -PI, PI, 72, 3, false, { a, u => folds(a, mix(0.0, 0.30, u) / sk.long, n, sk.deep, slide, seed) + 0.008 })
+            o = on_hoop(hoop_at(sk.h, 0.13), 0.0, 0.013 + folds(0.0, 0.13 / sk.long, n, sk.deep, slide, seed))
+        }
+        k.look = GOLD
+        k.dye = 0
+        let r = q.hips.x
+        let u = q.hips.y
+        k.sweep([o.go(r, -0.018).go(u, -0.016), o.go(r, 0.018).go(u, -0.016), o.go(r, 0.018).go(u, 0.016), o.go(r, -0.018).go(u, 0.016)], [v2(-0.004, 0.0), v2(-0.004, 0.007), v2(0.004, 0.007), v2(0.004, 0.0)], q.hips.z, true)
+        k.look = FABRIC
+    }
+    if w.apron > 0 {
+        k.kind = ON_APRON
+        let gown = w.garb == Garb.Gown
+        let h = skirts(b, q, p, if gown { 0.010 } else { 0.022 }, if gown { w.flare } else { 0.04 }, w.train)
+        k.dye = w.apron
+        let steps = if gown { umin((min(4.0, w.long) / w.long * 18.0 + 0.5).to_u64(), 18) } else { 12 }
+        let low = if gown { w.long * f(steps) / 18.0 } else { min(w.long, 3.4) }
+        let deep = if gown { 0.030 + 0.10 * w.flare } else { 0.014 }
+        let span_ = if gown { low / w.long } else { 1.0 }
+        let shift_ = if gown { slide } else { 0.0 }
+        k.skin_over(h, 0.0, low, -TAU * 11.0 / 72.0, TAU * 11.0 / 72.0, 22, steps, true, { a, t => folds(a, t * span_, 11, deep, shift_, seed) + 0.013 })
+        k.skin_over(h, low - 0.02, low + 0.22, -1.0, 1.0, 60, 2, true, { a, t => folds(a, span_, 11, deep, shift_, seed) + 0.017 + 0.007 * sin(a * 34.0) * t })
+        k.skin_over(h, 1.15, 2.05, 0.18, 0.78, 8, 5, true, { a, t => folds(a, mix(1.15, 2.05, t) / low * span_, 11, deep, shift_, seed) + 0.019 })
+        k.skin_over(trunk(b, q, 0.022), 1.9, 4.0, -0.66, 0.66, 12, 8, false, { _, _ => 0.0 })
+        for s in [1.0f32, -1.0] { k.sheet(2, 8, { u, v => on_hoop(hoop_at(trunk(b, q, 0.022), mix(3.9, 5.45, sin(PI * v))), s * mix(0.58, 2.6, v) + (u - 0.5) * 0.20, 0.0) }) }
+        k.skin_over(trunk(b, q, 0.027), 1.96, 2.20, -PI, PI, 36, 1, false, { _, _ => 0.0 })
+        k.bow(on_hoop(hoop_at(trunk(b, q, 0.022), 2.0), PI, 0.012), q.chest.z.mul(-1.0), 0.085, w.apron)
+    }
+    k.kind = ON_ARMS
+    k.arms(who, p, q, cloth)
+    k.kind = ON_TRIM
+    let grown = mix(0.96, 1.08, b.grown) * if b.woman { 0.90 } else { mix(1.0, b.girth, 0.25) }
+    let puff: f32 = if w.arms == 3 { 0.024 } else if w.arms == 4 { 0.012 } else if w.garb == Garb.Coat { 0.006 } else { 0.0 }
+    let from = k.tris.len()
+    let lines = k.marks.len()
+    k.neckwear(b, w, q, seed)
+    if w.collar == 2 || w.collar == 3 || w.collar == 5 { k.drape_over(b, q, grown, puff + 0.008, 0.0, from, lines) }
+    k.kind = ON_CAPE
+    from = k.tris.len()
+    lines = k.marks.len()
+    if w.cape > 0 { k.cape(b, w, q, seed); k.drape_over(b, q, grown, puff + 0.022, 0.0, from, lines) }
+    from = k.tris.len()
+    lines = k.marks.len()
+    if w.cloak > 0 { k.mantle(b, w, q, p, seed); k.drape_over(b, q, grown, puff + 0.026, 0.55, from, lines); k.over_skirt(who, q, p, from, lines) }
+    k.kind = kind
+    k.at = back
+    k.look = look
+    k.dye = 0
+    q
+}
+
+fn Kit.set_face(mut k: Kit, who: Who, p: Pose, seed: u32) {
+    let (eye, mouth) = features(p, seed)
+    let u = p.beat / TAU + unit(hash(seed + 77))
+    if eye == 0 && u - std.f32.floor(u) < 0.075 { eye = 1 }
+    let fine = k.fine
+    let size = k.at.x.len()
+    k.fine = fine * size
+    for i in 0..2 {
+        let s: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let n = k.at.dir(v3(sin(0.42) * s, 0.0, cos(0.42))).norm()
+        let side = k.at.dir(v3(cos(0.42), 0.0, -sin(0.42) * s)).norm()
+        let wide = max(sqrt(max(1.0 - side.z * side.z, 0.0)), 0.30)
+        if n.z < -0.12 { continue }
+        let from = k.marks.len()
+        k.stamp_all(who.head.eyes[eye * 2 + i])
+        for j in from..k.marks.len() { if k.marks[j].press == 1 { k.marks[j] = Mark { wide: k.marks[j].wide * wide, ..k.marks[j] } } }
+    }
+    k.stamp_all(who.head.mouths[mouth])
+    k.fine = fine
+}
+
+fn Kit.arms(mut k: Kit, who: Who, p: Pose, q: Bones, cloth: u32) {
+    let b = who.body
+    let w = who.wear
+    let coat = w.garb == Garb.Coat
+    let grown = mix(0.96, 1.08, b.grown) * if b.woman { 0.90 } else { mix(1.0, b.girth, 0.25) }
+    let blouse = w.garb == Garb.Shirt || (w.garb == Garb.Gown && w.vest > 0)
+    let dye = if blouse { w.under } else { w.main }
+    let stuff = if blouse { FABRIC } else { cloth }
+    for i in 0..2 {
+        let a = q.shoulder[i]
+        let m = q.elbow[i]
+        let e = q.wrist[i]
+        let d = e.sub(m).norm()
+        let grip = if i == 0 { p.left.grip } else { p.right.grip }
+        let s = mix(0.90, 1.0, b.grown)
+        k.look = FLESH
+        k.dye = w.skin
+        k.kind = ON_HANDS
+        k.stamp(who.hands[umin(grip.to_u64(), 2)], q.hand[i].then(scale(s, s, s)))
+        k.kind = ON_ARMS
+        if w.arms == 1 || w.arms == 4 {
+            k.tube([m.lerp(a, if w.arms == 4 { 0.6 } else { 0.12 }), m, m.lerp(e, 0.35), e], [0.036 * grown, 0.0355 * grown, 0.0345 * grown, 0.0255 * grown], 12)
+        }
+        k.look = stuff
+        k.dye = dye
+        let ease = if coat { 0.006 } else { 0.0 }
+        match w.arms {
+            1 => {
+                k.sleeve(a, a.lerp(m, 0.6), m.go(d, 0.022), [0.052 * grown, 0.052 * grown, 0.050 * grown, 0.049 * grown, 0.047 * grown], 0.0, 14)
+                k.tube([m.go(d, 0.008), m.go(d, 0.012), m.go(d, 0.036), m.go(d, 0.040)], [0.042 * grown, 0.052 * grown, 0.053 * grown, 0.042 * grown], 14)
+            }
+            2 => {
+                k.sleeve(a, m, e.go(d, 0.006), [0.054 * grown, 0.054 * grown, 0.060 * grown, 0.074 * grown, 0.094 * grown], 0.040, 18)
+                k.look = FABRIC
+                k.dye = w.under
+                k.tube([m.lerp(e, 0.5), e], [0.034 * grown, 0.030 * grown], 12)
+            }
+            4 => {
+                k.sleeve(a, a.lerp(m, 0.45), a.lerp(m, 0.80), [0.058 * grown, 0.064 * grown, 0.066 * grown, 0.062 * grown, 0.050 * grown], 0.0, 16)
+                k.look = FABRIC
+                k.dye = if w.band > 0 { w.band } else { dye }
+                k.tube([a.lerp(m, 0.72), a.lerp(m, 0.90)], [0.050 * grown, 0.050 * grown], 14)
+            }
+            _ => {
+                let puff = if w.arms == 3 { 0.022 } else { 0.0 }
+                k.sleeve(a, m, e, [(0.051 + ease + puff) * grown, (0.048 + ease + puff * 1.2) * grown, (0.043 + ease) * grown, (0.041 + ease) * grown, (0.037 + ease) * grown], 0.0, 16)
+                k.dye = if coat || w.arms == 5 { w.band } else if w.garb == Garb.Gown && w.vest == 0 { w.band } else { w.under }
+                k.look = if w.gilt && coat { GILT } else { FABRIC }
+                if k.look == GILT { k.dye = 0 }
+                if w.arms == 5 {
+                    k.tube([e.go(d, -0.062), e.go(d, -0.056), e.go(d, 0.000), e.go(d, 0.004)], [0.040 * grown, 0.057 * grown + ease, 0.062 * grown + ease, 0.034 * grown], 16)
+                } else {
+                    k.tube([e.go(d, -0.036), e.go(d, 0.004)], [0.042 * grown + ease, 0.045 * grown + ease], 14)
+                }
+                k.look = FABRIC
+                if coat {
+                    k.dye = w.under
+                    k.tube([e.go(d, 0.0), e.go(d, 0.016)], [0.037 * grown, 0.042 * grown], 12)
+                }
+            }
+        }
+        if w.gloves > 0 {
+            k.look = LEATHER
+            k.dye = w.gloves
+            k.tube([e.go(d, -0.030), e.go(d, 0.006)], [0.046 * grown, 0.034 * grown], 14)
+        }
+    }
+}
+
+fn Kit.neckwear(mut k: Kit, b: Body, w: Wear, q: Bones, seed: u32) {
+    let t = trunk(b, q, 0.022)
+    k.look = FABRIC
+    match w.collar {
+        1 => {
+            k.dye = w.band
+            k.skin_over(trunk(b, q, 0.010), 5.45, 6.0, -PI, PI, 24, 3, false, { a, _ => 0.005 * sin(a * 8.0) })
+            let o = on_hoop(hoop_at(t, 5.0), 0.0, 0.006)
+            k.bow(o, q.chest.z, 0.075, w.band)
+        }
+        2 => {
+            k.dye = w.band
+            k.skin_over(trunk(b, q, 0.032), 3.35, 5.75, 0.10, TAU - 0.10, 44, 8, false, { a, u => folds(a, 1.0 - u, 14, 0.012, 0.0, seed + 5) - 0.016 * u })
+            let o = on_hoop(hoop_at(t, 3.7), 0.0, 0.014)
+            k.ball(o, v3(0.022, 0.022, 0.018), 8)
+            for s in [1.0f32, -1.0] { k.tube([o, o.add(q.chest.dir(v3(0.024 * s, -0.060, 0.014))), o.add(q.chest.dir(v3(0.036 * s, -0.120, 0.008)))], [0.013, 0.025, 0.022], 8) }
+        }
+        3 => {
+            k.dye = w.band
+            k.skin_over(trunk(b, q, 0.028), 4.45, 5.85, 0.05, TAU - 0.05, 56, 5, false, { a, u => 0.006 * sin(a * 16.0) * (1.0 - u) - 0.016 * u })
+        }
+        4 => {
+            k.dye = w.band
+            k.skin_over(trunk(b, q, 0.020), 5.05, 5.98, -PI, PI, 28, 5, false, { a, u => 0.018 * sin(PI * u) + folds(a, u, 6, 0.008, 0.6, seed + 6) })
+            for s in [0.10f32, -0.34] {
+                let o = on_hoop(hoop_at(t, 5.1), s, 0.018)
+                let e = on_hoop(hoop_at(t, if s > 0.0 { 2.3 } else { 3.1 }), s * 1.5, 0.020)
+                k.sheet(4, 8, { u, v => o.lerp(e, v).add(q.chest.dir(v3((u - 0.5) * 0.062, 0.0, 0.010 * sin(PI * v) + 0.005 * sin(u * 9.0)))) })
+                for i in 0..5 { let x = (f(i) - 2.0) * 0.014; k.touch([e.add(q.chest.dir(v3(x, 0.004, 0.004))), e.add(q.chest.dir(v3(x * 1.2, -0.024, 0.004)))], 2.0, ink_of(Look { lined: false }, w.band), 2, 1.0) }
+            }
+        }
+        5 => {
+            k.dye = w.band
+            k.skin_over(trunk(b, q, 0.020), 5.10, 5.95, 0.12, TAU - 0.12, 36, 3, false, { _, u => 0.010 * (1.0 - u) })
+        }
+        _ => {}
+    }
+}
+
+fn Kit.cape(mut k: Kit, b: Body, w: Wear, q: Bones, seed: u32) {
+    let long = b.trunk_long()
+    let wide = b.shoulder() / 0.112
+    let h: Vec<Hoop> = []
+    for r in [[0.405f32, 0.055, 0.060, -0.006], [0.362, 0.130, 0.090, -0.004], [0.270, 0.200, 0.142, 0.000], [0.150, 0.236, 0.178, 0.000]] {
+        let c = torso(q, v3(0.0, r[0] * long, r[3]))
+        h.push(Hoop { o: c, x: torso(q, v3(r[1] * wide, r[0] * long, r[3])).sub(c), z: torso(q, v3(0.0, r[0] * long, r[3] + r[2])).sub(c) })
+    }
+    k.dye = w.cape
+    k.skin_over(h, 0.0, 3.0, 0.16, TAU - 0.16, 60, 10, true, { a, t => folds(a, t, 12, 0.030, 0.0, seed + 11) })
+    k.look = if w.gilt { GILT } else { FABRIC }
+    k.dye = if w.gilt { 0 } else { w.band }
+    k.skin_over(h, 2.72, 3.03, 0.15, TAU - 0.15, 60, 2, true, { a, t => folds(a, mix(0.90, 1.0, t), 12, 0.030, 0.0, seed + 11) + 0.004 })
+    k.skin_over(h, 0.0, 0.40, 0.14, TAU - 0.14, 40, 3, true, { _, u => 0.014 * sin(PI * u) + 0.006 })
+    k.look = GOLD
+    k.dye = 0
+    k.ball(on_hoop(hoop_at(h, 0.55), 0.0, 0.006), v3(0.017, 0.017, 0.012), 10)
+    k.look = FABRIC
+}
+
+fn Kit.mantle(mut k: Kit, b: Body, w: Wear, q: Bones, p: Pose, seed: u32) {
+    let leg = b.leg()
+    let long = b.trunk_long()
+    let wide = b.shoulder() / 0.112
+    let h: Vec<Hoop> = []
+    let rows: [[f32; 5]; 6] = [[0.405, 0.056, 0.062, -0.008, 0.0], [0.360, 0.134, 0.094, -0.010, 0.0], [0.240, 0.206, 0.150, -0.014, 0.10], [0.050, 0.236, 0.182, -0.024, 0.35], [-0.170, 0.252, 0.200, -0.032, 0.72], [-0.360, 0.268, 0.216, -0.040, 1.0]]
+    for r in rows {
+        let y = if r[0] < 0.0 { r[0] * leg } else { r[0] * long }
+        let c = torso(q, v3(0.0, y, r[3])).go(p.wind, r[4])
+        h.push(Hoop { o: c, x: torso(q, v3(r[1] * wide, y, r[3])).go(p.wind, r[4]).sub(c), z: torso(q, v3(0.0, y, r[3] + r[2])).go(p.wind, r[4]).sub(c) })
+    }
+    k.dye = w.cloak
+    let slide = 0.3 * sin(p.beat)
+    k.skin_over(h, 0.0, 5.0, 0.55, TAU - 0.55, 64, 16, true, { a, t => folds(a, t, 11, 0.046, slide, seed + 11) })
+    k.look = if w.gilt { GILT } else { FABRIC }
+    k.dye = if w.gilt { 0 } else { w.band }
+    k.skin_over(h, 4.70, 5.03, 0.55, TAU - 0.55, 64, 2, true, { a, t => folds(a, mix(0.94, 1.0, t), 11, 0.046, slide, seed + 11) + 0.004 })
+    k.skin_over(h, 0.0, 0.42, 0.45, TAU - 0.45, 40, 3, true, { _, u => 0.014 * sin(PI * u) + 0.008 })
+    k.ball(on_hoop(hoop_at(h, 0.5), 0.0, 0.0), v3(0.018, 0.018, 0.013), 10)
+    k.look = FABRIC
+}

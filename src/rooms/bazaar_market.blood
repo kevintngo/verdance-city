@@ -1,0 +1,222 @@
+namespace town
+
+const BZ_TOP: f32 = 0.64
+const BZ_STEPS: V2 = V2 { x: -3.6, y: -2.5 }
+const BZ_POT_X: f32 = -0.45
+const BZ_STEAM_X: f32 = 0.72
+
+const BZ_PRODUCE: V3 = V3 { x: -4.55, y: -1.1, z: 0.08 }
+const BZ_BREAD: V3 = V3 { x: 4.68, y: -1.1, z: -0.1 }
+const BZ_SEEDS: V3 = V3 { x: 2.88, y: -1.35, z: -0.06 }
+const BZ_CART: V3 = V3 { x: -2.3, y: -1.0, z: 1.36 }
+const BZ_EDGE_SIZE: f32 = 0.92
+const BZ_SPICE: V3 = V3 { x: -1.68, y: -3.65, z: 0.05 }
+const BZ_POTS: V3 = V3 { x: 2.0, y: -3.65, z: -0.04 }
+const BZ_NOODLE: V3 = V3 { x: 5.1, y: -4.0, z: -0.14 }
+
+fn bz_xf(p: V3) -> Xf { stand_at(p.x, bz_ground(p.y), p.y, p.z) }
+fn bz_in(p: V3, x: f32, y: f32, z: f32) -> V3 { bz_xf(p).point(v3(x, y, z)) }
+
+fn Kit.bz_back_shelf(mut k: Kit, w: f32, y: f32, z: f32) {
+    k.use(OAK, CEDAR)
+    k.box(-w * 0.5, y - 0.035, z - 0.16, w * 0.5, y, z + 0.12)
+}
+
+fn Kit.bz_produce(mut k: Kit, m: BzLooks) {
+    let w: f32 = 2.4
+    let h = BZ_TOP - 0.06
+    k.bz_trestle(w, 0.75, h, SIENNA)
+    k.bz_runner(-w * 0.5, w * 0.5, h, 0.75, 0.3, m.check, 0)
+    k.use(OAK, CEDAR)
+    k.box(-1.18, h, -0.75, 0.26, h + 0.2, -0.4)
+    let kinds: [u64; 5] = [0, 1, 6, 2, 5]
+    for i in 0..5 { k.bz_tray(m, -0.95 + 0.475 * f(i), h + 0.01, -0.21, 0.45, 0.36, 0.36, kinds[i]) }
+    let back: [u64; 3] = [3, 4, 7]
+    for i in 0..3 { k.bz_tray(m, -0.95 + 0.475 * f(i), h + 0.2, -0.58, 0.45, 0.32, 0.32, back[i]) }
+    k.bz_fruit_basket(m, 1.0, h, -0.6, 0.13, 3)
+    k.bz_crate(-0.85, 0.0, 0.26, 0.52, 0.26, 0.36, CEDAR)
+    k.bz_heap(m, -0.85, 0.22, 0.26, 0.46, 0.3, 0.052, 8)
+    k.bz_melon(m, -0.3, 0.0, 0.25, 0.15)
+    k.bz_melon(m, -0.05, 0.0, 0.2, 0.12)
+    k.pumpkin(0.55, 0.0, 0.5, 0.16, 0.3, SAFFRON)
+    k.pumpkin(0.85, 0.0, 0.25, 0.13, 1.2, SAGE)
+    k.bz_cabbage(0.5, 0.0, 0.18, 0.12, LICHEN)
+    k.bz_cabbage(-0.42, 0.0, 0.55, 0.1, PLUM)
+    for i in 0..3 { k.bz_fruit(m, v3(0.85 + 0.12 * f(i), 0.045, 0.62 + 0.06 * f(i % 2)), 0.045, 1, PERSIMMON) }
+    k.bz_crate(-0.95, 0.0, -1.25, 0.5, 0.32, 0.4, CEDAR)
+    k.bz_crate(-0.93, 0.32, -1.27, 0.5, 0.32, 0.4, CEDAR)
+    k.bz_crate(-0.97, 0.64, -1.25, 0.5, 0.32, 0.4, CEDAR)
+    k.bz_heap(m, -0.97, 0.92, -1.25, 0.44, 0.34, 0.055, 1)
+    k.bz_crate(-0.4, 0.0, -1.3, 0.5, 0.32, 0.4, CEDAR)
+    k.bz_crate(-0.42, 0.32, -1.3, 0.5, 0.32, 0.4, CEDAR)
+    k.bz_heap(m, -0.42, 0.6, -1.3, 0.44, 0.34, 0.055, 4)
+}
+
+fn Kit.bz_spice_stall(mut k: Kit, m: BzLooks) {
+    let w: f32 = 2.0
+    k.bz_counter(w, 0.62, BZ_TOP, INDIGO)
+    k.bz_runner(-0.97, 0.97, BZ_TOP, 0.62, 0.24, m.kilim, 0)
+    k.use(OAK, WALNUT)
+    k.box(-0.97, BZ_TOP, -0.62, 0.1, BZ_TOP + 0.16, -0.33)
+    for i in 0..6 { k.bz_spice(m, -0.8 + 0.32 * f(i), BZ_TOP + 0.01, -0.16, 0.14, BZ_SPICES[i]) }
+    for i in 0..3 { k.bz_spice(m, -0.78 + 0.34 * f(i), BZ_TOP + 0.16, -0.47, 0.14, BZ_SPICES[(i * 2 + 5) % 8]) }
+    k.bz_frame(w, -1.25, 2.3)
+    for i in 0..7 { if i == 4 || i == 5 { continue }; k.bz_ristra(m, v3(-0.85 + 0.28 * f(i), 2.3, -1.23), 0.4 + 0.2 * bz_rand(i, 3), if i % 3 == 1 { IVORY } else if i % 3 == 2 { SAFFRON } else { VERMILION }) }
+    k.bz_sign(0.42, 2.31, -1.22, 0.52, MADDER)
+    for j in 0..2 { let y = 0.95 + 0.38 * f(j); k.bz_back_shelf(w, y, -1.25); k.jam_row(-0.95, 0.95, y, -1.25, 1.7, [SAFFRON, MADDER, OLIVE, GINKGO, SIENNA]) }
+    for i in 1..4 { k.bz_sack_of(m, -0.75 + 0.5 * f(i), 0.0, 0.25 + 0.04 * f(i % 2), 0.18, 0.32 + 0.06 * f(i % 3), BZ_SPICES[(i * 3 + 1) % 8]) }
+}
+
+fn Kit.bz_bread_stall(mut k: Kit, m: BzLooks) {
+    let w: f32 = 2.0
+    k.bz_trestle(w, 0.65, BZ_TOP, CEDAR)
+    k.bz_runner(-1.0, 1.0, BZ_TOP, 0.65, 0.34, m.stripe, 0)
+    let b = k.put(shift(-0.3, BZ_TOP + 0.1, -0.27).then(turn_x(0.3)))
+    k.use(OAK, CEDAR)
+    k.box(-0.66, -0.03, -0.25, 0.66, 0.0, 0.25)
+    k.box(-0.66, 0.0, 0.23, 0.66, 0.05, 0.26)
+    k.bread_row(-0.64, 0.64, 0.0, 0.1, 1.35, [1, 3, 7, 1, 3])
+    k.bread_row(-0.64, 0.64, 0.0, -0.13, 1.3, [5, 1, 2])
+    k.at = b
+    k.use(OAK, WALNUT)
+    k.box(-0.9, BZ_TOP, -0.5, 0.3, BZ_TOP + 0.14, -0.44)
+    k.bz_basket(0.7, BZ_TOP, -0.25, 0.22, 0.13)
+    for i in 0..6 { let e = k.put(shift(0.7 + cos(f(i) * 1.3) * 0.1, BZ_TOP + 0.11 + 0.04 * f(i / 4), -0.25 + sin(f(i) * 1.3) * 0.1).then(turn_y(f(i)))); k.bake_of(if i % 2 == 0 { 3 } else { 4 }, 1.3); k.at = e }
+    k.use(OAK, CEDAR)
+    for x in [-0.95f32, 0.15] { k.box(x - 0.03, 0.0, -1.2, x + 0.03, 1.12, -1.14) }
+    for j in 0..2 {
+        let y = 1.0 - 0.3 * f(j)
+        k.use(OAK, CEDAR)
+        k.box(-1.0, y - 0.035, -1.32, 0.2, y, -1.02)
+        let kinds: Vec<u64> = if j == 1 { [1, 7, 1] } else { [5, 1, 3] }
+        k.bread_row(-0.96, 0.16, y, -1.17, 1.3, kinds)
+    }
+    k.use(OAK, WALNUT)
+    k.box(-1.0, 0.3, -1.32, 0.2, 0.34, -1.02)
+    k.baguettes(-0.75, 0.0, 0.25, 0.17, 0.4, 9)
+    k.bz_basket(0.7, 0.0, 0.25, 0.22, 0.24)
+    for i in 0..4 { let e = k.put(shift(0.7 + cos(f(i) * 1.6) * 0.09, 0.2, 0.25 + sin(f(i) * 1.6) * 0.09)); k.bake_of(1, 1.0); k.at = e }
+    k.bz_flour(0.5, 0.0, -0.35, 0.95, 0.2, OATMEAL)
+    k.bz_flour(-0.4, 0.0, -0.35, 0.9, -0.3, KHAKI)
+}
+
+fn bz_hip(u: f32, v: f32) -> V3 {
+    let g = u * 4.0
+    let i = umin(bz_cell(g), 3)
+    let q = g - f(i)
+    let cs = [v2(-1.0, 1.0), v2(1.0, 1.0), v2(1.0, -1.0), v2(-1.0, -1.0), v2(-1.0, 1.0)]
+    let e = cs[i].lerp(cs[i + 1], q)
+    let ridge = v3(e.x * 0.6, 3.25, -0.7)
+    let eave = v3(e.x * 1.42, 2.42 + 0.1 * abs(e.x * e.y) * abs(q * 2.0 - 1.0), -0.7 + e.y * 0.92)
+    let p = ridge.lerp(eave, v)
+    v3(p.x, mix(ridge.y, eave.y, 1.0 - power(1.0 - v, 1.6)) - 0.05 * sin(PI * q) * v, p.z)
+}
+
+fn Kit.bz_noodle_stall(mut k: Kit, m: BzLooks) {
+    let w: f32 = 2.3
+    let h: f32 = 0.66
+    k.bz_counter(w, 0.6, h, AUBERGINE)
+    k.use(m.band, 0)
+    k.box(-1.0, 0.14, -0.03, 1.0, 0.54, -0.015)
+    k.use(OAK, WALNUT)
+    for s in [-1.0f32, 1.0] {
+        k.box(s * 1.12 - 0.045, 0.0, -0.1, s * 1.12 + 0.045, 2.4, -0.01)
+        k.box(s * 1.12 - 0.045, 0.0, -1.4, s * 1.12 + 0.045, 2.5, -1.31)
+    }
+    k.box(-1.3, 2.32, -0.1, 1.3, 2.41, -0.01)
+    k.use(SLATS, CEDAR)
+    k.box(-1.12, 0.0, -1.45, 1.12, 2.5, -1.39)
+    k.use(PAINTED, AUBERGINE)
+    k.prism(bz_door(0.62, 0.6, 0.44, 1.75, 0.4), -1.39, -1.37)
+    k.use(m.brick, 0)
+    k.bar(bz_door(0.62, 0.6, 0.48, 1.75, 0.44), -1.39, 0.1, 0.06, false)
+    let silk = m.silk
+    k.skin(48, 10, { u, v => (silk, if v > 0.88 { INDIGO } else if v > 0.78 { SAFFRON } else if bz_cell(u * 16.0) % 4 == 0 { PERSIMMON } else { MADDER }) }, { u, v => v2(u * 8.0, v * 1.5) }, { u, v => bz_hip(u, v) })
+    k.use(OAK, WALNUT)
+    k.rod(v3(-0.6, 3.25, -0.7), v3(0.6, 3.25, -0.7), 0.04, 7)
+    k.use(COPPER, 0)
+    for s in [-0.6f32, 0.6] { k.turned(s, 3.22, -0.7, [v2(0.07, 0.0), v2(0.09, 0.08), v2(0.02, 0.18), v2(0.0, 0.36)], 12) }
+    for i in 0..6 {
+        let x = -1.08 + 0.36 * f(i)
+        k.cloth(4, 8, 1.0, 0, { _, v => (FABRIC, if v > 0.7 && v < 0.85 { SAFFRON } else { INDIGO }) }, { u, v => v3(x + 0.015 + u * 0.33, 2.32 - v * 0.26, -0.0 + 0.012 * sin(u * 6.0 + f(i))) })
+    }
+    k.use(PAINTED, OATMEAL)
+    for i in [1u64, 4] { k.spot2(-1.08 + 0.36 * f(i) + 0.18, 2.22, 0.022, 0.06, 0.06) }
+    let b = k.put(shift(BZ_POT_X, h, -0.42))
+    k.stew_pot(0.19, 0.2, COPPER, 0, PERSIMMON)
+    k.at = b
+    b = k.put(shift(BZ_STEAM_X, h, -0.36))
+    k.stew_pot(0.2, 0.12, IRON, 0, 0)
+    k.at = b
+    k.bz_steamer(BZ_STEAM_X, h + 0.12, -0.36, 0.19, 3)
+    k.bz_steamer(0.36, h, -0.44, 0.12, 2)
+    for i in 0..3 { k.bowl(-0.95, h + 0.04 * f(i), -0.42, 0.1, if i % 2 == 0 { INDIGO } else { OATMEAL }, 0) }
+    k.bz_noodles(-0.02, h, -0.16, 0.11, MULBERRY)
+    k.bz_noodles(0.3, h, -0.14, 0.11, MADDER)
+    k.bottle_row(-1.06, -0.8, h, -0.15, 1.2, [MADDER, UMBER, OLIVE])
+    k.use(OAK, WALNUT)
+    k.box(-1.05, 1.2, -1.39, 0.05, 1.23, -1.17)
+    k.bottle_row(-1.05, 0.05, 1.23, -1.27, 1.3, [OLIVE, AMBER, MADDER])
+    k.pan_row(-1.0, -0.55, 2.05, -1.35, 1.0)
+    k.price_board(-0.2, 1.82, -1.39, 0.46, 0.32, 3, WALNUT)
+    for s in [-1.0f32, 1.0] { k.bz_ristra(m, v3(s * 1.24, 2.33, 0.0), 0.5, if s < 0.0 { VERMILION } else { IVORY }) }
+    k.bz_fill(v3(-0.6, 1.9, 0.4), 2.6, 3.0)
+    k.use(IRON, 0)
+    k.rod(v3(0.8, 2.6, -1.2), v3(0.8, 3.4, -1.2), 0.07, 10)
+    k.turned(0.8, 3.42, -1.2, [v2(0.15, 0.0), v2(0.0, 0.12)], 14)
+    k.smoke(0.8, 3.55, -1.2, 0.7, 12)
+}
+
+fn Kit.bz_pot_stall(mut k: Kit, m: BzLooks) {
+    let w: f32 = 1.75
+    k.bz_trestle(w, 0.6, BZ_TOP, CEDAR)
+    k.bz_runner(-0.875, 0.875, BZ_TOP, 0.6, 0.38, FABRIC, INDIGO)
+    for i in 0..5 { k.bz_pot(m, -0.68 + 0.34 * f(i), BZ_TOP + 0.01, -0.16 - 0.04 * f(i % 2), 0.25 + 0.08 * bz_rand(i, 4), [3u64, 2, 4, 3, 0][i], BZ_GLAZES[i]) }
+    for i in 0..3 { k.bz_pot(m, -0.66 + 0.34 * f(i), BZ_TOP + 0.01, -0.44, 0.38 + 0.1 * bz_rand(i, 5), (i + 1) % 3, BZ_GLAZES[(i + 5) % 8]) }
+    k.bz_frame(w, -1.25, 2.3)
+    for j in 0..3 {
+        let y = 0.8 + 0.45 * f(j)
+        k.bz_back_shelf(w, y, -1.25)
+        if j == 2 { k.plate_row(-0.84, 0.84, y, -1.3, 0.15, [MULBERRY, INDIGO, PERSIMMON, SAFFRON]) }
+        else { for i in 0..5 { k.bz_pot(m, -0.68 + 0.34 * f(i), y, -1.25, 0.27 + 0.1 * bz_rand(i + j * 7, 7), (i + j * 2) % 5, BZ_GLAZES[(i * 3 + j) % 8]) } }
+    }
+    k.bz_pot(m, -0.58, 0.0, 0.28, 0.55, 0, TERRACOTTA)
+    k.bz_pot(m, -0.1, 0.0, 0.3, 0.4, 4, MULBERRY)
+    k.bz_pot(m, 0.42, 0.0, 0.3, 0.45, 0, GLOAM)
+}
+
+fn Kit.bz_seed_stall(mut k: Kit, m: BzLooks) {
+    for j in 0..2 {
+        let y = 0.16 + 0.2 * f(j)
+        let z = -0.14 - 0.3 * f(j)
+        k.use(OAK, CEDAR)
+        k.box(-0.62, y - 0.04, z - 0.16, 0.62, y, z + 0.16)
+        for s in [-0.57f32, 0.57] { k.box(s - 0.025, 0.0, z - 0.025, s + 0.025, y, z + 0.025) }
+        k.bz_seed_tray(-0.3, y, z, 4, j * 2)
+        k.bz_seed_tray(0.3, y, z, 4, j * 2 + 1)
+    }
+    k.bz_pot(m, 0.45, 0.0, -0.85, 0.4, 4, TERRACOTTA)
+    k.shrub(0.45, 0.36, -0.85, 0.26, GREENS, SAFFRON)
+    k.potted(-0.45, 0.0, 0.2, 0.2, 0, TERRACOTTA, SAFFRON)
+    k.potted(-0.15, 0.0, 0.26, 0.17, 0, OATMEAL, MADDER)
+    k.potted(0.2, 0.0, 0.2, 0.19, 3, GLOAM, GINKGO)
+    k.use(m.clay, TERRACOTTA)
+    k.turned(0.5, 0.0, 0.24, [v2(0.1, 0.0), v2(0.14, 0.16), v2(0.15, 0.2), v2(0.12, 0.2)], 16)
+    k.use(EARTH, 0)
+    k.turned(0.5, 0.18, 0.24, [v2(0.13, 0.0), v2(0.0, 0.01)], 14)
+    k.crop(0.5, 0.18, 0.24, 0.9, 0)
+}
+
+fn Kit.bz_market(mut k: Kit, m: BzLooks) {
+    let small = scale(BZ_EDGE_SIZE, 1.0, 1.0)
+    let b = k.put(bz_xf(BZ_PRODUCE).then(small)); k.bz_produce(m); k.at = b
+    b = k.put(bz_xf(BZ_NOODLE)); k.bz_noodle_stall(m); k.at = b
+    b = k.put(bz_xf(BZ_SPICE)); k.bz_spice_stall(m); k.at = b
+    b = k.put(bz_xf(BZ_BREAD).then(small)); k.bz_bread_stall(m); k.at = b
+    b = k.put(bz_xf(BZ_POTS)); k.bz_pot_stall(m); k.at = b
+    b = k.put(bz_xf(BZ_SEEDS)); k.bz_seed_stall(m); k.at = b
+    b = k.put(bz_xf(BZ_CART)); k.bz_handcart(m); k.at = b
+    k.bz_tree_seat(m)
+    k.bz_busk_pitch(m)
+    k.bz_dressing(m)
+}

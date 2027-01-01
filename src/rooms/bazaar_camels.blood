@@ -1,0 +1,156 @@
+namespace town
+
+const BZ_BARREL: f32 = 1.12
+
+fn bz_camel_body(p: V3, y: f32) -> f32 {
+    let body = egg(p, v3(0.0, y, 0.0), v3(0.29, 0.29, 0.66))
+    body = blend(body, egg(p, v3(0.0, y + 0.28, -0.08), v3(0.19, 0.27, 0.3)), 0.18)
+    body = blend(body, egg(p, v3(0.0, y - 0.04, 0.45), v3(0.25, 0.28, 0.28)), 0.1)
+    blend(body, egg(p, v3(0.0, y + 0.02, -0.48), v3(0.26, 0.27, 0.28)), 0.1)
+}
+
+fn bz_camel_hide(y: f32, z: f32, a: f32) -> V3 {
+    let c = v3(0.0, y, z)
+    let d = v3(sin(a), cos(a), 0.0)
+    let lo: f32 = 0.0
+    let hi: f32 = 0.9
+    for i in 0..14 { let mid = (lo + hi) * 0.5; if bz_camel_body(c.go(d, mid), y) < 0.0 { lo = mid } else { hi = mid } }
+    c.go(d, lo)
+}
+
+fn bz_blanket(y: f32, u: f32, v: f32) -> V3 {
+    let e = u * 2.0 - 1.0
+    let s: f32 = if e < 0.0 { -1.0 } else { 1.0 }
+    let t = abs(e)
+    let z = mix(-0.44, 0.28, v)
+    let zz = -0.08 + (z + 0.08) * (1.0 - 0.12 * t)
+    let lie: f32 = 1.45
+    if t < 0.72 {
+        let a = s * lie * t / 0.72
+        return bz_camel_hide(y, zz, a).add(v3(sin(a), cos(a), 0.0).mul(0.025))
+    }
+    let edge = bz_camel_hide(y, zz, s * lie)
+    let g = (t - 0.72) / 0.28
+    edge.add(v3(s * (0.025 + 0.04 * g + 0.012 * sin(v * 16.0) * g), -0.2 * g - 0.03 * sin(PI * v) * g, 0.0))
+}
+
+@derive(Copy)
+struct BzCamel { at: V3, turn: f32, s: f32 = 0.92, coat: u32 = SAND, sett: u64 = 0, look_: f32 = 0.0, load: u64 = 2, near: f32 = 1.0 }
+
+fn BzCamel.xf(c: BzCamel) -> Xf { stand_at(c.at.x, c.at.y, c.at.z, c.turn).then(scale(c.s, c.s, c.s)) }
+fn BzCamel.pt(c: BzCamel, x: f32, y: f32, z: f32) -> V3 { c.xf().point(v3(x, y, z)) }
+fn BzCamel.chin(c: BzCamel) -> V3 { c.xf().then(shift(c.look_ * 0.35, BZ_BARREL + 0.55, 1.14)).then(turn_y(c.look_ * 0.8)).then(turn_x(0.12)).point(v3(0.0, -0.1, 0.27)) }
+fn bz_flank(q: f32) -> V3 { v3(q * 0.52, BZ_BARREL - 0.1, -0.08) }
+const BZ_PACK: V3 = V3 { x: 0.4, y: 0.21, z: 0.16 }
+
+const BZ_BOW_F: f32 = 0.3
+const BZ_BOW_R: f32 = -0.46
+fn bz_bow_top(z: f32) -> f32 { bz_camel_hide(BZ_BARREL, z, 0.0).y + 0.16 }
+
+fn Kit.bz_pack_saddle(mut k: Kit, y: f32) {
+    for q in [-1.0f32, 1.0] {
+        k.use(FABRIC, KHAKI)
+        let line = [bz_camel_hide(y, mix(BZ_BOW_R - 0.1, BZ_BOW_F + 0.1, f(i) / 8.0), q * 1.05).add(v3(q * 0.05, 0.02, 0.0)) for i in 0..9]
+        k.tube(line, [0.04, 0.08, 0.09, 0.09, 0.09, 0.09, 0.09, 0.08, 0.04], 10)
+    }
+    for z in [BZ_BOW_F, BZ_BOW_R] {
+        let top = bz_bow_top(z)
+        let lean: f32 = if z > 0.0 { 0.06 } else { -0.06 }
+        for q in [-1.0f32, 1.0] {
+            let foot = bz_camel_hide(y, z, q * 1.25).add(v3(q * 0.1, -0.02, 0.0))
+            let cross_ = v3(0.0, top, z + lean)
+            k.use(OAK, WALNUT)
+            k.strut(foot, cross_.go(cross_.sub(foot).norm(), 0.16), 0.07, 0.06)
+        }
+        k.use(CASK, KHAKI)
+        k.ball(v3(0.0, top, z + lean), v3(0.06, 0.06, 0.06), 8)
+    }
+    for q in [-1.0f32, 1.0] {
+        for a in [0.95f32, 1.25] {
+            k.use(OAK, CEDAR)
+            k.tube([bz_camel_hide(y, mix(BZ_BOW_R - 0.14, BZ_BOW_F + 0.14, f(i) / 8.0), q * a).add(v3(q * 0.14, 0.03, 0.0)) for i in 0..9], [0.032], 6)
+        }
+    }
+    k.use(LEATHER, 0)
+    for z in [0.22f32, -0.36] { k.tube([bz_camel_hide(y, z, mix(1.2, TAU - 1.2, f(i) / 14.0)).add(v3(0.0, -0.012, 0.0)) for i in 0..15], [0.024], 5) }
+}
+
+fn Kit.bz_camel(mut k: Kit, m: BzLooks, c: BzCamel) {
+    let at = c.at
+    let turn = c.turn
+    let s = c.s
+    let coat = c.coat
+    let look_ = c.look_
+    let b = k.put(stand_at(at.x, at.y, at.z, turn).then(scale(s, s, s)))
+    let y = BZ_BARREL
+    let dark = if coat == SAND { SANDSTONE } else { NUT }
+    k.use(m.hide, coat)
+    k.carve(v3(-0.5, y - 0.5, -1.0), v3(0.5, y + 0.85, 1.5), 0.035, { p =>
+        let body = bz_camel_body(p, y)
+        let n1 = v3(look_ * 0.1, y - 0.14, 0.88)
+        let n2 = v3(look_ * 0.25, y + 0.08, 1.12)
+        let n3 = v3(look_ * 0.35, y + 0.5, 1.14)
+        body = blend(body, cap(p, v3(0.0, y, 0.55), n1, 0.19, 0.13), 0.12)
+        body = blend(body, cap(p, n1, n2, 0.13, 0.1), 0.08)
+        blend(body, cap(p, n2, n3, 0.1, 0.085), 0.08)
+    })
+    let h = k.put(shift(look_ * 0.35, y + 0.55, 1.14).then(turn_y(look_ * 0.8)).then(turn_x(0.12)))
+    k.use(m.hide, coat)
+    k.ball(v3(0.0, 0.02, 0.04), v3(0.11, 0.11, 0.14), 14)
+    k.soft_limb([v3(0.0, 0.02, 0.08), v3(0.0, 0.0, 0.24), v3(0.0, -0.04, 0.36)], [0.09, 0.07, 0.068], 4, 12)
+    k.ball(v3(0.0, -0.05, 0.37), v3(0.07, 0.065, 0.06), 12)
+    k.ball(v3(0.0, -0.1, 0.3), v3(0.05, 0.035, 0.09), 10)
+    for q in [-1.0f32, 1.0] {
+        k.use(m.hide, coat)
+        k.tube([v3(q * 0.07, 0.09, -0.04), v3(q * 0.12, 0.17, -0.08)], [0.035, 0.012], 6)
+        k.use(RUBBER, 0)
+        k.ball(v3(q * 0.1, 0.05, 0.1), v3(0.018, 0.022, 0.026), 8)
+        k.ball(v3(q * 0.035, -0.02, 0.425), v3(0.012, 0.01, 0.01), 6)
+        k.mark([v3(q * 0.06, -0.08, 0.4), v3(q * 0.065, -0.085, 0.3)], 1.4, 7)
+    }
+    k.use(WOOL, MADDER)
+    k.tube([v3(cos(f(i) / 12.0 * TAU) * 0.078, -0.02 + sin(f(i) / 12.0 * TAU) * 0.08, 0.27) for i in 0..13], [0.014], 5)
+    for q in [-1.0f32, 1.0] { k.rod(v3(q * 0.075, 0.0, 0.27), v3(q * 0.11, 0.08, 0.0), 0.012, 5) }
+    k.at = h
+
+    for q in [-1.0f32, 1.0] {
+        k.use(m.hide, coat)
+        for e in [0.42f32, -0.48] {
+            let o: f32 = if q * e > 0.0 { 0.08 } else { -0.06 }
+            let knee = v3(q * 0.17, 0.55, e + o * 0.5 + if e < 0.0 { -0.08 } else { 0.02 })
+            k.soft_limb([v3(q * 0.16, y - 0.05, e), knee, v3(q * 0.17, 0.06, e + o)], [0.12, 0.06, 0.045], 4, 10)
+            k.ball(knee, v3(0.07, 0.08, 0.07), 8)
+            k.use(m.hide, dark)
+            k.ball(v3(q * 0.17, 0.04, e + o + 0.03), v3(0.08, 0.045, 0.1), 10)
+            k.use(m.hide, coat)
+        }
+    }
+    k.use(m.hide, dark)
+    k.soft_limb([v3(0.0, y + 0.1, -0.72), v3(0.03, y - 0.1, -0.82), v3(0.05, y - 0.4, -0.84)], [0.04, 0.025, 0.035], 3, 6)
+
+    let sett = bz_sett(c.sett)
+    let stuff = m.weave
+    k.skin(30, 20, { u, v => (stuff, bz_weave_cell(sett, std.f32.floor(v * 20.0), std.f32.floor(u * 30.0), 20.0)) }, { u, v => v2(u * 1.5, v * 0.75) }, { u, v => bz_blanket(y, u, v) })
+    k.bz_pack_saddle(y)
+    for q in [-1.0f32, 1.0] {
+        let full = c.load == 2 || (c.load == 1 && q != c.near)
+        let o = bz_flank(q)
+        let bar = bz_camel_hide(y, -0.08, q * 0.95).add(v3(q * 0.14, 0.03, 0.0))
+        if full {
+            k.bz_bale(o, BZ_PACK, PI * 0.5, [3u64, 0, 2, 5, 6, 8][(c.sett + if q > 0.0 { 0 } else { 1 }) % 6])
+            for e in [-1.0f32, 1.0] {
+                let bow = v3(q * 0.05, bz_bow_top(if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R }), if e > 0.0 { BZ_BOW_F } else { BZ_BOW_R })
+                k.bz_rope(bow, o.add(v3(q * 0.12, BZ_PACK.y * 0.85, e * 0.2)), 0.016)
+            }
+        } else if c.load == 1 {
+            for e in [-0.22f32, 0.22] { k.use(CASK, KHAKI); k.tube(curve([bar.add(v3(0.0, 0.0, e)), o.add(v3(-q * 0.06, 0.1, e)), o.add(v3(-q * 0.08, -0.3, e * 1.1))], 4), [0.015], 5) }
+        }
+    }
+    if c.load == 2 {
+        for q in [-1.0f32, 1.0] {
+            let r = bz_flank(q).add(v3(-q * 0.06, BZ_PACK.y + 0.08, 0.0))
+            k.bz_roll(r.add(v3(0.0, 0.0, -0.46)), r.add(v3(0.0, 0.0, 0.46)), 0.1, if q > 0.0 { sett.one } else { sett.two }, OATMEAL)
+        }
+    }
+    k.at = b
+}

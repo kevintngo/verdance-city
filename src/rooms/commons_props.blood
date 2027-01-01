@@ -1,0 +1,296 @@
+namespace town
+
+fn Kit.cm_drawers(mut k: Kit, m: CmLooks, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, wood: u32, seed: u64) {
+    let deep: f32 = 0.34
+    let front = z + deep
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x0, y0, z, x1, y1, front - 0.02)
+    let bays = umax(((x1 - x0) / 0.9 + 0.5).to_u64(), 1)
+    let bw = (x1 - x0) / f(bays)
+    k.use(m.matt, wood)
+    for i in 0..bays + 1 { let x = x0 + bw * f(i); k.box(x - 0.03, y0, z, x + 0.03, y1, front + 0.01) }
+    k.box(x0 - 0.03, y0, z, x1 + 0.03, y0 + 0.10, front + 0.01)
+    k.box(x0 - 0.06, y1 - 0.02, z, x1 + 0.06, y1 + 0.06, front + 0.05)
+    k.use(m.glaze, CM_DEEPTEAL)
+    k.box(x0 - 0.04, y1 - 0.06, z, x1 + 0.04, y1 - 0.02, front + 0.025)
+    let tall = y1 - y0 - 0.16
+    let rows = umax((tall / 0.26 + 0.5).to_u64(), 1)
+    let rh = tall / f(rows)
+    let cols = umax((bw / 0.30 + 0.5).to_u64(), 1)
+    let cw = (bw - 0.06) / f(cols)
+    for i in 0..bays {
+        let family = seed + i * 5
+        let paint = [wood, CM_DEEPTEAL, wood, CM_MADDER, wood, FOREST][(i + seed) % 6]
+        for j in 0..rows { for q in 0..cols {
+            let a = x0 + bw * f(i) + 0.03 + cw * f(q) + 0.012
+            let b = a + cw - 0.024
+            let y = y0 + 0.10 + rh * f(j) + 0.012
+            let top = y + rh - 0.024
+            let c = cm_grain_of(family + (j / 3) * 3 + (q + j / 3) % 2 * 2)
+            let open = k.dice.roll() < 0.08
+            let out = if open { k.dice.span(0.12, 0.22) } else { 0.0 }
+            let fz = front + out
+            k.use(m.matt, paint)
+            k.box(a, y, fz - 0.03, b, top, fz)
+            if open {
+                k.box(a, y, front - 0.02, a + 0.015, top - 0.03, fz - 0.03)
+                k.box(b - 0.015, y, front - 0.02, b, top - 0.03, fz - 0.03)
+                k.use(m.grain, c)
+                k.box(a + 0.015, y, front - 0.02, b - 0.015, top - 0.05, fz - 0.03)
+            }
+            let cx = (a + b) * 0.5
+            let hw = (b - a) * 0.36
+            let hh = top - y
+            let _ = k.fresh()
+            k.use(m.grain, c)
+            k.cm_rect(cx - hw, y + hh * 0.36, cx + hw, top - hh * 0.12, fz + 0.004)
+            k.use(m.matt, CM_DARKWOOD)
+            k.box(cx - hw * 0.5, y + hh * 0.12, fz, cx + hw * 0.5, y + hh * 0.24, fz + 0.025)
+        } }
+    }
+}
+
+fn Kit.cm_slot_marks(mut k: Kit, m: CmLooks, x: f32, sw: f32, s0: f32, s1: f32, level: f32, z: f32) {
+    let n = ((level - s0) * 40.0).to_u64()
+    for i in 0..n {
+        let p = v3(x + k.dice.sway(sw * 0.9), k.dice.span(s0 + 0.02, max(level - 0.02, s0 + 0.03)), z)
+        k.touch([p, p.add(v3(0.02, -0.012, 0.0))], 1.4, if i % 3 == 0 { 26 } else { 7 }, 2, 0.75)
+    }
+    k.faint_mark([v3(x - sw * 0.55, s0 + 0.05, z), v3(x - sw * 0.55, s1 - 0.05, z)], 1.6, 1, 0.6)
+    k.use(m.matt, CM_DARKWOOD)
+    let bars = umax(((s1 - s0) / 0.45).to_u64(), 1)
+    for i in 1..bars + 1 { let y = mix(s0, s1, f(i) / f(bars + 1)); k.box(x - sw, y - 0.012, z - 0.01, x + sw, y + 0.012, z + 0.01) }
+}
+
+fn Kit.cm_bin(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, w: f32, d: f32, h: f32, legs: f32, c: u32, full: f32, trim: u32) {
+    let a = w * 0.5
+    let b = d * 0.5
+    let hop = w * 0.55
+    let y0 = y + legs
+    let y1 = y0 + hop
+    let y2 = y + h
+    k.use(m.matt, CM_DARKWOOD)
+    for i in 0..4 {
+        let sx: f32 = if i & 1 == 0 { 1.0 } else { -1.0 }
+        let sz: f32 = if i & 2 == 0 { 1.0 } else { -1.0 }
+        k.block(x + sx * (a - 0.04), y, z + sz * (b - 0.04), 0.08, y2 - y, 0.08)
+    }
+    if legs > 0.3 {
+        k.strut(v3(x - a + 0.05, y + 0.05, z - b + 0.05), v3(x + a - 0.05, y1, z - b + 0.05), 0.05, 0.04)
+        k.strut(v3(x + a - 0.05, y + 0.05, z - b + 0.05), v3(x - a + 0.05, y1, z - b + 0.05), 0.05, 0.04)
+    }
+    k.use(m.plank, 0)
+    k.taper(x, y0, z, 0.16, 0.16, hop, w - 0.04, d - 0.04)
+    k.use(m.stave, 0)
+    k.box(x - a + 0.02, y1, z - b + 0.02, x + a - 0.02, y2, z + b - 0.02)
+    k.use(m.matt, CHARCOAL)
+    let straps = umax(((y2 - y1) / 0.7).to_u64(), 1)
+    for i in 0..straps + 1 { let sy = mix(y1 + 0.04, y2 - 0.10, f(i) / f(straps)); k.box(x - a - 0.01, sy, z - b - 0.01, x + a + 0.01, sy + 0.05, z + b + 0.01) }
+    k.use(m.matt, trim)
+    k.box(x - a - 0.04, y2, z - b - 0.04, x + a + 0.04, y2 + 0.07, z + b + 0.04)
+    k.use(m.plank, 0)
+    k.taper(x, y2 + 0.07, z, w, d, w * 0.22, w * 0.4, d * 0.4)
+    let fz = z + b - 0.02
+    let sw = min(w * 0.2, 0.17)
+    let s0 = y1 + 0.16
+    let s1 = y2 - 0.22
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x - sw - 0.03, s0 - 0.03, fz, x + sw + 0.03, s1 + 0.03, fz + 0.035)
+    k.use(m.matt, BASALT)
+    k.box(x - sw, s0, fz + 0.03, x + sw, s1, fz + 0.04)
+    k.use(m.grain, c)
+    k.box(x - sw, s0, fz + 0.03, x + sw, mix(s0, s1, full), fz + 0.046)
+    k.cm_slot_marks(m, x, sw, s0, s1, mix(s0, s1, full), fz + 0.05)
+    k.use(m.glaze, trim)
+    let _ = k.fresh()
+    for s in [-1.0f32, 1.0] {
+        let px = x + s * (a * 0.62)
+        if a * 0.62 - sw > 0.12 { k.cm_rect(px - 0.05, y1 + 0.18, px + 0.05, y2 - 0.24, fz + 0.004) }
+    }
+    k.use(m.matt, CHARCOAL)
+    k.block(x, y0 - 0.10, z, 0.18, 0.12, 0.18)
+    k.use(m.matt, trim)
+    k.box(x - 0.14, y0 - 0.06, z + 0.08, x + 0.14, y0 - 0.03, z + 0.20)
+    k.use(m.matt, CM_DARKWOOD)
+    k.strut(v3(x, y0 - 0.08, z), v3(x, y0 - 0.30, z + 0.32), 0.10, 0.13)
+}
+
+fn Kit.cm_silo(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, r: f32, h: f32, legs: f32, c: u32, full: f32, roof: u32) {
+    let y0 = y + legs
+    let y1 = y0 + r * 0.9
+    let y2 = y + h
+    k.use(m.matt, CM_DARKWOOD)
+    for i in 0..4 {
+        let a = f(i) * PI * 0.5 + PI * 0.25
+        let p = v3(x + cos(a) * r * 0.9, y, z + sin(a) * r * 0.9)
+        k.block(p.x, y, p.z, 0.08, y1 - y + 0.1, 0.08)
+        let q = v3(x + cos(a + PI * 0.5) * r * 0.9, y1, z + sin(a + PI * 0.5) * r * 0.9)
+        k.strut(p.add(v3(0.0, 0.1, 0.0)), q, 0.04, 0.04)
+    }
+    k.use(m.matt, CEDAR)
+    k.turned(x, y0, z, [v2(0.08, 0.0), v2(r, r * 0.9)], 24)
+    k.use(m.stave, 0)
+    k.turned(x, y1, z, [v2(r, 0.0), v2(r, y2 - y1)], 28)
+    k.use(m.matt, CHARCOAL)
+    let hoops = umax(((y2 - y1) / 0.55).to_u64(), 1)
+    for i in 0..hoops + 1 { let hy = mix(y1 + 0.03, y2 - 0.10, f(i) / f(hoops)); k.turned(x, hy, z, [v2(r + 0.012, 0.0), v2(r + 0.012, 0.045)], 28) }
+    k.use(m.glaze, roof)
+    k.turned(x, y2, z, [v2(r + 0.06, 0.0), v2(r + 0.06, 0.05), v2(r * 0.2, r * 0.65), v2(r * 0.2, r * 0.8), v2(0.0, r * 0.9)], 28)
+    let s0 = y1 + 0.15
+    let s1 = y2 - 0.2
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x - 0.15, s0 - 0.03, z + r - 0.06, x + 0.15, s1 + 0.03, z + r + 0.02)
+    k.use(m.matt, BASALT)
+    k.box(x - 0.12, s0, z + r, x + 0.12, s1, z + r + 0.025)
+    k.use(m.grain, c)
+    k.box(x - 0.12, s0, z + r, x + 0.12, mix(s0, s1, full), z + r + 0.03)
+    k.cm_slot_marks(m, x, 0.12, s0, s1, mix(s0, s1, full), z + r + 0.035)
+    k.use(m.matt, CHARCOAL)
+    k.cm_cyl(x, y0 - 0.12, z, 0.09, 0.14)
+}
+
+fn Kit.cm_bunker(mut k: Kit, m: CmLooks, x0: f32, x1: f32, y: f32, z0: f32, z1: f32, h: f32, c: u32) {
+    let front = h * 0.55
+    k.use(m.plank, 0)
+    k.box(x0, y, z1 - 0.04, x1, y + front, z1)
+    k.box(x0, y, z0, x1, y + h, z0 + 0.04)
+    for x in [x0, x1 - 0.04] {
+        let b = k.put(shift(x + 0.04, 0.0, 0.0).then(turn_y(-PI * 0.5)))
+        k.prism([v2(z0, y), v2(z1, y), v2(z1, y + front), v2(z0, y + h)], 0.0, 0.04)
+        k.at = b
+    }
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x0 - 0.01, y + front - 0.03, z1 - 0.05, x1 + 0.01, y + front + 0.01, z1 + 0.01)
+    k.use(m.glaze, c)
+    k.box(mix(x0, x1, 0.38), y + front * 0.3, z1, mix(x0, x1, 0.62), y + front * 0.7, z1 + 0.008)
+    k.use(m.grain, c)
+    let ph = k.dice.roll() * 5.0
+    k.sheet(8, 6, { u, v => v3(mix(x0 + 0.04, x1 - 0.04, u), y + mix(front - 0.04, h - 0.06, v) + 0.10 * sin(PI * u) * sin(PI * v) + 0.015 * sin(u * 9.0 + ph), mix(z1 - 0.04, z0 + 0.04, v)) })
+}
+
+fn Kit.cm_trestle(mut k: Kit, m: CmLooks, w: f32, d: f32, h: f32, wood: u32) {
+    let a = w * 0.5
+    let b = d * 0.5
+    k.use(m.plank, 0)
+    k.box(-a, h - 0.05, -b, a, h, b)
+    k.use(m.matt, wood)
+    k.box(-a + 0.05, h - 0.11, -b + 0.04, a - 0.05, h - 0.05, b - 0.04)
+    let n = umax((w / 1.6).to_u64() + 1, 2)
+    for i in 0..n {
+        let x = mix(-a + 0.18, a - 0.18, f(i) / f(n - 1))
+        k.box(x - 0.04, 0.0, -b + 0.02, x + 0.04, 0.06, b - 0.02)
+        k.box(x - 0.04, 0.06, -0.05, x + 0.04, h - 0.1, 0.05)
+        for s in [-1.0f32, 1.0] { k.strut(v3(x, 0.08, s * (b - 0.08)), v3(x, h - 0.14, s * 0.04), 0.05, 0.05) }
+    }
+    k.box(-a + 0.18, 0.16, -0.025, a - 0.18, 0.22, 0.025)
+}
+
+fn Kit.cm_table(mut k: Kit, m: CmLooks, w: f32, d: f32, h: f32, wood: u32) {
+    k.use(m.matt, wood)
+    k.box(-w * 0.5, h - 0.045, -d * 0.5, w * 0.5, h, d * 0.5)
+    k.box(-w * 0.5 + 0.06, h - 0.12, -d * 0.5 + 0.05, w * 0.5 - 0.06, h - 0.045, d * 0.5 - 0.05)
+    for i in 0..4 {
+        let x = (w * 0.5 - 0.08) * if i & 1 == 0 { 1.0 } else { -1.0 }
+        let z = (d * 0.5 - 0.08) * if i & 2 == 0 { 1.0 } else { -1.0 }
+        k.taper(x, 0.0, z, 0.04, 0.04, h - 0.05, 0.065, 0.065)
+    }
+}
+
+fn Kit.cm_chair(mut k: Kit, m: CmLooks, wood: u32, pad: u32) {
+    k.use(m.matt, wood)
+    for s in [-1.0f32, 1.0] {
+        k.block(s * 0.15, 0.0, 0.14, 0.035, SEAT - 0.03, 0.035)
+        k.block(s * 0.15, 0.0, -0.15, 0.035, 0.74, 0.035)
+    }
+    k.box(-0.18, SEAT - 0.06, -0.17, 0.18, SEAT - 0.02, 0.17)
+    for i in 0..3 { let x = (f(i) - 1.0) * 0.08; k.box(x - 0.025, SEAT, -0.165, x + 0.025, 0.66, -0.145) }
+    k.box(-0.17, 0.64, -0.175, 0.17, 0.74, -0.135)
+    k.use(FABRIC, pad)
+    k.box(-0.16, SEAT - 0.02, -0.13, 0.16, SEAT + 0.005, 0.16)
+}
+
+fn Kit.cm_stool(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, h: f32) {
+    k.use(m.matt, CEDAR)
+    for i in 0..3 { let a = f(i) / 3.0 * TAU + 0.5; k.tube([v3(x + cos(a) * 0.16, y, z + sin(a) * 0.16), v3(x + cos(a) * 0.09, y + h - 0.03, z + sin(a) * 0.09)], [0.016, 0.02], 6) }
+    k.cm_cyl(x, y + h - 0.04, z, 0.16, 0.04)
+}
+
+fn Kit.cm_ladder(mut k: Kit, m: CmLooks, tall: f32, out: f32) {
+    let w: f32 = 0.22
+    k.use(m.matt, PINE)
+    for s in [-1.0f32, 1.0] { k.strut(v3(s * w, 0.0, 0.0), v3(s * w, tall + 0.15, -out - 0.15 * out / tall), 0.045, 0.06) }
+    let n = (tall / 0.26).to_u64()
+    for i in 1..n + 1 { let t = f(i) / f(n); k.box(-w, tall * t - 0.02, -out * t - 0.05, w, tall * t + 0.02, -out * t + 0.05) }
+}
+
+fn Kit.cm_flight(mut k: Kit, m: CmLooks, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, paint: u32, rail: bool) {
+    let n = umax(((y1 - y0) / 0.2 + 0.5).to_u64(), 2)
+    let run = (x1 - x0) / f(n)
+    let rise = (y1 - y0) / f(n)
+    k.use(m.matt, CM_HONEYWOOD)
+    for i in 0..n {
+        let xa = x0 + run * f(i)
+        let xb = xa + run
+        let y = y0 + rise * f(i + 1)
+        k.box(min(xa, xb) - 0.015, y - 0.045, z0, max(xa, xb) + 0.015, y, z1)
+    }
+    k.use(m.matt, paint)
+    for z in [z0 + 0.02, z1 - 0.02] { k.strut(v3(x0, y0 + 0.04, z), v3(x1, y1 - 0.06, z), 0.14, 0.05) }
+    if rail {
+        let h: f32 = 0.62
+        let z = z1 - 0.02
+        let posts = umax(n / 4, 1)
+        for i in 0..posts + 1 {
+            let t = f(i) / f(posts)
+            let p = v3(mix(x0, x1, t), mix(y0, y1, t) + rise * 0.5, z)
+            k.block(p.x, p.y - 0.05, z, 0.04, h, 0.04)
+        }
+        k.use(m.matt, CM_DARKWOOD)
+        k.strut(v3(x0, y0 + rise * 0.5 + h - 0.05, z), v3(x1, y1 + rise * 0.5 + h - 0.05, z), 0.045, 0.06)
+        k.use(m.matt, paint)
+        k.strut(v3(x0, y0 + rise * 0.5 + h * 0.5, z), v3(x1, y1 + rise * 0.5 + h * 0.5, z), 0.025, 0.025)
+    }
+}
+
+fn Kit.cm_crate(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, fill: u32, fruit: bool) {
+    let a = w * 0.5
+    let b = d * 0.5
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x - a + 0.02, y, z - b + 0.02, x + a - 0.02, y + h - 0.03, z + b - 0.02)
+    k.use(m.matt, CM_HONEYWOOD)
+    for i in 0..3 {
+        let y0 = y + h * f(i) / 3.0 + 0.008
+        k.box(x - a, y0, z - b, x + a, y0 + h / 3.0 - 0.022, z + b)
+    }
+    k.use(m.matt, CEDAR)
+    for s in [-1.0f32, 1.0] { k.box(x + s * (a - 0.03) - 0.025, y, z + b, x + s * (a - 0.03) + 0.025, y + h, z + b + 0.012) }
+    if fill == 0 { return }
+    if fruit {
+        let seed = k.dice.seed()
+        k.heap(x - a + 0.03, z - b + 0.03, x + a - 0.03, z + b - 0.03, y + h - 0.03, 0.042, 0.05, [fill, fill, fill], seed)
+    } else {
+        k.use(m.grain, fill)
+        k.box(x - a + 0.02, y + h - 0.03, z - b + 0.02, x + a - 0.02, y + h - 0.005, z + b - 0.02)
+        k.cm_heap(m.grain, v3(x, y + h - 0.01, z), a * 0.9, b * 0.9, h * 0.4, fill)
+    }
+}
+
+fn Kit.cm_barrow(mut k: Kit, m: CmLooks, x: f32, y: f32, z: f32, turn: f32) {
+    let b = k.put(stand_at(x, y, z, turn))
+    k.use(m.matt, CM_DEEPTEAL)
+    for s in [-0.18f32, 0.18] { k.tube([v3(0.15, 0.04, s), v3(-0.30, 1.0, s), v3(-0.42, 1.06, s)], [0.018], 6) }
+    for t in [0.3f32, 0.6, 0.85] { let p = v3(0.15, 0.04, 0.0).lerp(v3(-0.30, 1.0, 0.0), t); k.rod(p.add(v3(0.0, 0.0, -0.18)), p.add(v3(0.0, 0.0, 0.18)), 0.012, 5) }
+    k.box(0.12, 0.02, -0.2, 0.45, 0.04, 0.2)
+    k.use(RUBBER, 0)
+    for s in [-0.23f32, 0.23] {
+        k.rod(v3(0.05, 0.11, s - 0.025), v3(0.05, 0.11, s + 0.025), 0.11, 14)
+        let _ = k.fresh()
+        k.cm_disc(0.05, 0.11, 0.11, s + 0.026)
+    }
+    for i in 0..3 { k.cm_sack(m.sack, 0.27 - 0.09 * f(i), 0.04 + 0.19 * f(i), 0.0, 0.85, PI * 0.5, if i % 2 == 0 { CM_SACK } else { CM_SACK2 }, CM_MADDER) }
+    k.at = b
+}
+
+fn Kit.cm_rug(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, field: u32, edge: u32) {
+    k.rug(x0, z0, x1, z1, y, field, edge, 16)
+}

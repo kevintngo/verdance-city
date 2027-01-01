@@ -1,0 +1,266 @@
+namespace town
+
+fn cn_shop_at(x: f32, z: f32, turn: f32) -> Xf { stand_at(CN_SX0 + x, CN_SY0, z, turn) }
+
+const CN_PART_PAINTER: u32 = 30
+const CN_PART_CARRIER: u32 = 32
+const CN_BENCH: f32 = 0.52
+
+fn cn_painter(i: u64) -> Xf { if i == 0 { cn_shop_at(0.55, -0.95, 1.75) } else { cn_shop_at(2.35, -1.25, -1.85) } }
+fn cn_carrier() -> Xf { cn_shop_at(1.62, -2.25, 0.3) }
+
+fn cn_easel() -> Xf { shift(0.0, CN_BENCH + 0.11, 0.37).then(turn_y(PI)).then(turn_x(-0.7)) }
+
+fn Kit.cn_workshop(mut k: Kit) {
+    let back = -CN_SDEEP
+    let y0 = CN_SY0
+    let d = dice(303)
+    k.interior(CN_SX0, CN_SX1, CN_SY0, CN_SY1, Shell { joists: 5, wall: WALL, wall_dye: CHALK, deep: CN_SDEEP, floor: CN_FLOOR, frame: FOREST, fill: 1.15 }, [Win { view: 2, cols: 3, rows: 3, ..arch_win(CN_SX0 + 1.72, y0 + 1.08, 0.85, 1.2) }])
+    k.cut_frame(CN_SX0, CN_SX1, CN_SY0, CN_SY1, 0.2, CN_BRICK, 0)
+    k.use(CN_ASHLAR, 0)
+    k.box(CN_SX0 - 0.2, 0.0, -0.1, CN_SX1 + 0.2, CN_SY0 - 0.2, 0.06)
+    k.use(CN_DELFT, 0)
+    k.box(CN_SX0, y0, back, CN_SX1, y0 + 0.96, back + 0.02)
+    k.box(CN_SX0, y0, back, CN_SX0 + 0.02, y0 + 0.96, -0.05)
+    k.box(CN_SX1 - 0.02, y0, back, CN_SX1, y0 + 0.96, -0.05)
+    k.use(CN_WOOD, WALNUT)
+    k.box(CN_SX0, y0 + 0.96, back, CN_SX1, y0 + 1.0, back + 0.05)
+    k.box(CN_SX0, y0 + 0.96, back, CN_SX0 + 0.05, y0 + 1.0, -0.05)
+    k.box(CN_SX1 - 0.05, y0 + 0.96, back, CN_SX1, y0 + 1.0, -0.05)
+
+    let b = k.put(shift(CN_SX0, y0, 0.0))
+    k.cn_kiln(0.62, back + 0.55)
+
+    k.cn_worktable(1.25, 2.2, back + 0.05, back + 0.55, 0.62)
+    k.use(CN_CLAYBODY, 0)
+    k.block(1.45, 0.62, back + 0.25, 0.24, 0.14, 0.2)
+    k.block(1.47, 0.76, back + 0.25, 0.16, 0.1, 0.16)
+    k.box(1.75, 0.62, back + 0.15, 2.12, 0.645, back + 0.47)
+    for i in 1..3 { k.faint_mark([v3(1.75 + 0.123 * f(i), 0.65, back + 0.15), v3(1.75 + 0.123 * f(i), 0.65, back + 0.47)], 1.2, 7, 0.8) }
+    k.faint_mark([v3(1.75, 0.65, back + 0.31), v3(2.12, 0.65, back + 0.31)], 1.2, 7, 0.8)
+    let e = k.put(stand_at(1.95, 0.645, back + 0.22, 0.3)); k.rolling_pin(0.8); k.at = e
+    for i in 0..3 { k.cn_chip(v3(1.66, 0.63 + 0.02 * f(i), back + 0.4), 0.13, 0.2 * f(i), PI * 0.5, 0) }
+    k.open_sack(1.5, 0.17, back + 0.3, 0.12, 0.24, KHAKI, CHALK)
+    k.cn_bucket(v3(1.95, 0.17, back + 0.3), 0.12, 0.22, WHITE, COBALT)
+    k.potted(1.4, 1.08, back + 0.04, 0.13, 3, WHITE, VERMILION)
+
+    e = k.put(shift(2.68, 0.0, back + 0.24))
+    k.cn_dryrack(0.76, 2.3, 9, 0.4, 5)
+    k.at = e
+
+    k.use(CN_WOOD, WALNUT)
+    k.box(1.2, 2.42, back, 2.25, 2.45, back + 0.16)
+    for i in 0..6 { k.cn_chip(v3(1.3 + 0.17 * f(i), 2.53, back + 0.08), 0.15, 0.0, 0.15, if i % 3 == 1 { SAFFRON } else { COBALT }) }
+
+    e = k.put(stand_at(0.02, 0.0, -0.1, PI * 0.5))
+    k.cn_tableau(1.0, 1.65, 0.0)
+    k.use(CN_WOOD, WALNUT)
+    k.box(0.3, 2.3, 0.0, 2.2, 2.33, 0.18)
+    for i in 0..9 { let g = k.put(shift(0.42 + 0.205 * f(i), 2.33, 0.1)); k.jar(0.055, 0.13 + 0.03 * f(i % 2), [COBALT, WHITE, LAPIS, SAFFRON, WHITE, PRUSSIAN][i % 6], i % 2 == 0); k.at = g }
+    k.use(CN_WOOD, CEDAR)
+    k.box(1.75, 1.8, 0.0, 2.25, 1.85, 0.03)
+    for i in 0..5 {
+        let x = 1.8 + 0.1 * f(i)
+        k.use(CN_WOOD, if i % 2 == 0 { BARNRED } else { ASHWOOD })
+        k.rod(v3(x, 1.83, 0.05), v3(x, 1.55 - 0.04 * f(i % 2), 0.05), 0.011, 5)
+        k.use(CN_PAINT, COBALT)
+        k.tube([v3(x, 1.55 - 0.04 * f(i % 2), 0.05), v3(x, 1.46 - 0.04 * f(i % 2), 0.05)], [0.02, 0.004], 6)
+    }
+    k.at = e
+
+    e = k.put(stand_at(2.9, 0.0, -2.1, -PI * 0.5))
+    k.cn_dryrack(0.9, 2.0, 8, 0.34, 9)
+    k.at = e
+    e = k.put(stand_at(3.09, 0.0, back, -PI * 0.5))
+    k.use(CN_WOOD, LAPIS)
+    k.prism(hole(2.5, 0.0, 0.8, 1.95, .Round), 0.0, 0.05)
+    for i in 1..5 { let x = 2.5 - 0.4 + 0.16 * f(i); k.faint_mark([v3(x, 0.05, 0.055), v3(x, 1.75, 0.055)], 1.4, 8, 0.8) }
+    k.use(CN_PAINT, WHITE)
+    for y in [0.4f32, 1.4] { k.box(2.12, y, 0.05, 2.88, y + 0.06, 0.065) }
+    k.use(CN_DELFT_BIG, 0)
+    k.box(1.6, 2.15, 0.0, 3.1, 2.41, 0.02)
+    k.at = e
+
+    k.cn_worktable(0.78, 2.12, -1.45, -0.75, CN_BENCH)
+    for i in 0..6 {
+        let x = 1.25 + 0.2 * f(i % 3)
+        let z = -0.9 - 0.2 * f(i / 3)
+        k.cn_tile_at(v3(x, CN_BENCH, z), 0.17, i % 4, 0.08 * sin(f(i) * 3.0), PI * 0.5)
+    }
+    k.use(CN_WOOD, CEDAR)
+    k.box(1.15, CN_BENCH, -1.44, 1.78, CN_BENCH + 0.2, -1.41)
+    for i in 0..3 { k.cn_tile_at(v3(1.26 + 0.205 * f(i), CN_BENCH + 0.11, -1.38), 0.19, (i + 1) % 4, 0.0, 0.3) }
+    k.bowl(1.12, CN_BENCH, -1.25, 0.065, WHITE, COBALT)
+    k.bowl(1.9, CN_BENCH, -0.9, 0.065, WHITE, PRUSSIAN)
+    k.bowl(1.12, CN_BENCH, -1.1, 0.05, WHITE, SAFFRON)
+    k.cn_brushes(v3(1.92, CN_BENCH, -1.36))
+    k.cn_stack(v3(1.05, 0.17, -1.1), 0.2, 9)
+    k.cn_stack(v3(1.32, 0.17, -1.05), 0.2, 6)
+    k.cn_bucket(v3(1.85, 0.17, -1.1), 0.12, 0.22, WHITE, WHITE)
+
+    k.cn_tilecrate(v3(1.15, 0.0, -0.4), 0.15)
+    k.cn_stack(v3(1.62, 0.0, -0.36), 0.2, 10)
+    k.cn_stack(v3(1.86, 0.0, -0.45), 0.2, 7)
+    k.cn_tilecrate(v3(2.75, 0.0, -0.45), -0.3)
+    k.sack(0.3, 0.0, -1.8, 0.46, 0.4, OATMEAL)
+    for i in 0..12 {
+        let p = v3(d.span(0.4, 2.7), 0.004, d.span(-2.3, -0.2))
+        k.use(CN_PAINT, if i % 3 == 0 { COBALT } else { CHALK })
+        k.ball(p, v3(d.span(0.03, 0.07), 0.004, d.span(0.02, 0.05)), 8)
+    }
+    k.at = b
+
+    b = k.put(shift(CN_SX0, y0, 0.0))
+    k.cn_bucket(v3(1.12, 0.0, -2.3), 0.16, 0.42, CEDAR, CHALK)
+    k.use(CN_WOOD, ASHWOOD)
+    k.rod(v3(1.1, 0.3, -2.3), v3(1.24, 0.85, -2.36), 0.016, 6)
+    k.at = b
+
+    for i in 0..2 {
+        b = k.put(cn_painter(i))
+        k.milk_stool(0.0, 0.0, 0.0, SEAT, 0.16, if i == 0 { FOREST } else { LAPIS })
+        k.use(CN_WOOD, CEDAR)
+        let g = k.put(cn_easel())
+        k.box(-0.15, -0.14, -0.03, 0.15, 0.14, 0.0)
+        k.box(-0.15, -0.15, 0.0, 0.15, -0.12, 0.04)
+        k.cn_tile(0.22, if i == 0 { 1 } else { 0 }, 0.5)
+        k.at = g
+        k.strut(v3(0.0, CN_BENCH, 0.5), v3(0.0, CN_BENCH + 0.15, 0.45), 0.04, 0.04)
+        k.at = b
+    }
+
+    k.lamp(v3(CN_SX0 + 0.7, CN_SY1 - 0.7, -1.0), 2.6, 0.5, 3.8, v3(1.0, 0.92, 0.82))
+    k.lamp(v3(CN_SX0 + 2.4, CN_SY1 - 0.8, -1.1), 2.6, 0.5, 3.8, v3(1.0, 0.92, 0.82))
+}
+
+fn Kit.cn_worktable(mut k: Kit, x0: f32, x1: f32, z0: f32, z1: f32, h: f32) {
+    k.use(CN_WOOD, ASHWOOD)
+    k.box(x0, h - 0.05, z0, x1, h, z1)
+    k.use(CN_WOOD, NUT)
+    for x in [x0 + 0.06, x1 - 0.06] { for z in [z0 + 0.06, z1 - 0.06] { k.block(x, 0.0, z, 0.06, h - 0.05, 0.06) } }
+    k.box(x0 + 0.05, 0.14, z0 + 0.05, x1 - 0.05, 0.17, z1 - 0.05)
+    k.box(x0 + 0.05, h - 0.11, z1 - 0.07, x1 - 0.05, h - 0.05, z1 - 0.04)
+}
+
+fn Kit.cn_kiln(mut k: Kit, x: f32, z: f32) {
+    let r: f32 = 0.42
+    let y: f32 = 0.34
+    let h: f32 = 0.78
+    k.use(STEEL, CHARCOAL)
+    for i in 0..4 { let a = 0.78 + f(i) * PI * 0.5; k.rod(v3(x + cos(a) * 0.32, 0.0, z + sin(a) * 0.32), v3(x + cos(a) * 0.32, y, z + sin(a) * 0.32), 0.025, 6) }
+    k.turned(x, y - 0.05, z, [v2(0.0, 0.0), v2(r, 0.0), v2(r, 0.05), v2(0.0, 0.05)], 12)
+    for i in 0..3 {
+        let y0 = y + h * f(i) / 3.0
+        k.use(STEEL, SILVER)
+        k.turned(x, y0, z, [v2(r, 0.0), v2(r, h / 3.0)], 12)
+        k.use(STEEL, CHARCOAL)
+        k.turned(x, y0 + 0.1, z, [v2(r + 0.008, 0.0), v2(r + 0.008, 0.05)], 12)
+        k.use(CN_PAINT, TERRACOTTA)
+        k.turned(x, y0 + h / 3.0 - 0.02, z, [v2(r + 0.004, 0.0), v2(r + 0.004, 0.02)], 12)
+    }
+    k.use(CN_CLAYBODY, 0)
+    k.turned(x, y + h, z, [v2(r - 0.01, 0.0), v2(r - 0.01, 0.07), v2(r - 0.05, 0.1), v2(0.0, 0.1)], 12)
+    k.use(STEEL, CHARCOAL)
+    k.turned(x, y + h + 0.02, z, [v2(r, 0.0), v2(r, 0.04)], 12)
+    k.tube([v3(x - 0.12, y + h + 0.03, z + r - 0.02), v3(x - 0.12, y + h + 0.03, z + r + 0.1), v3(x + 0.12, y + h + 0.03, z + r + 0.1), v3(x + 0.12, y + h + 0.03, z + r - 0.02)], [0.018], 6)
+    k.use(ENAMEL, PRUSSIAN)
+    k.box(x + 0.12, y + 0.32, z + r - 0.06, x + 0.34, y + 0.62, z + r + 0.06)
+    k.use(SCREEN, 0)
+    k.box(x + 0.16, y + 0.52, z + r + 0.06, x + 0.30, y + 0.57, z + r + 0.066)
+    k.use(STEEL, CONCRETE)
+    k.tube([v3(x - 0.3, 0.2, z - 0.2), v3(x - 0.45, 0.2, z - 0.45), v3(x - 0.45, 2.9, z - 0.45)], [0.06], 10)
+    k.use(CN_CLAYBODY, 0)
+    for i in 0..3 { k.turned(x, 0.02 + 0.07 * f(i), z, [v2(0.0, 0.0), v2(0.22, 0.0), v2(0.22, 0.03), v2(0.0, 0.03)], 10) }
+    let wz = z - 0.53
+    k.use(CN_WOOD, WALNUT)
+    k.box(x - 0.3, 1.5, wz, x + 0.52, 2.32, wz + 0.03)
+    for i in 0..9 { k.cn_tile_at(v3(x - 0.15 + 0.26 * f(i % 3), 1.65 + 0.26 * f(i / 3), wz + 0.03), 0.24, (i + i / 3) % 4, 0.0, 0.0) }
+}
+
+fn Kit.cn_dryrack(mut k: Kit, w: f32, h: f32, rows: u64, deep: f32, seed: u32) {
+    let d = dice(seed)
+    let a = w * 0.5
+    k.use(CN_WOOD, NUT)
+    for x in [-a, a] { for z in [-deep * 0.5, deep * 0.5] { k.block(x, 0.0, z, 0.045, h, 0.045) } }
+    let gap = (h - 0.2) / f(rows)
+    let n = umax((w / 0.17).to_u64(), 1)
+    for r in 0..rows {
+        let y = 0.15 + gap * f(r)
+        let pull = if r % 4 == 2 { 0.08 } else { 0.0 }
+        k.use(CN_WOOD, ASHWOOD)
+        k.box(-a, y - 0.02, -deep * 0.5 + pull, a, y, deep * 0.5 + pull)
+        let raw = r < 2 || (r + seed.to_u64()) % 5 == 0
+        for i in 0..n {
+            if d.roll() < 0.12 { continue }
+            let x = mix(-a + 0.04, a - 0.04, (f(i) + 0.5) / f(n))
+            let c: u32 = if raw { 0 } else if r % 4 == 1 { SAFFRON } else if (i + r) % 5 == 0 { CERULEAN } else { COBALT }
+            k.cn_chip(v3(x, y + 0.065, deep * 0.5 - 0.08 + pull), 0.14, d.sway(0.06), 0.55, c)
+            k.cn_chip(v3(x, y + 0.01, -0.06 + pull), 0.14, 0.0, PI * 0.5, 0)
+        }
+    }
+}
+
+fn Kit.cn_tableau(mut k: Kit, x: f32, y: f32, z: f32) {
+    let w: f32 = 1.1
+    let h: f32 = 0.8
+    k.use(CN_WOOD, WALNUT)
+    k.box(x - w * 0.5 - 0.05, y - h * 0.5 - 0.05, z, x + w * 0.5 + 0.05, y + h * 0.5 + 0.05, z + 0.03)
+    k.use(ENAMEL, WHITE)
+    k.box(x - w * 0.5, y - h * 0.5, z, x + w * 0.5, y + h * 0.5, z + 0.035)
+    let f_ = z + 0.04
+    let base = y - 0.18
+    for i in 0..4 {
+        let cx = x - 0.39 + 0.26 * f(i)
+        let top = base + [0.26f32, 0.32, 0.24, 0.3][i]
+        k.use(ENAMEL, if i % 2 == 0 { COBALT } else { LAPIS })
+        let line = cn_gable(i, 0.12, 0.2, top)
+        let out: Vec<V2> = [v2(cx + 0.12, base)]
+        for p in line { out.push(v2(cx + p.x, p.y)) }
+        out.push(v2(cx - 0.12, base))
+        k.prism(out, z + 0.035, f_)
+        k.use(ENAMEL, WHITE)
+        for c in [-0.055f32, 0.055] { for r in 0..2 { let wy = base + 0.05 + 0.11 * f(r); k.flat([v3(cx + c - 0.025, wy, f_ + 0.003), v3(cx + c + 0.025, wy, f_ + 0.003), v3(cx + c + 0.025, wy + 0.07, f_ + 0.003), v3(cx + c - 0.025, wy + 0.07, f_ + 0.003)]) } }
+    }
+    for i in 0..4 { k.faint_mark([v3(x - 0.5 + f(j) * 0.1, base - 0.04 - 0.045 * f(i) + 0.012 * sin(f(j) * 1.8 + f(i)), f_) for j in 0..11], 2.4, 17, 0.9) }
+    for i in 1..6 { let gx = x - w * 0.5 + w * f(i) / 6.0; k.faint_mark([v3(gx, y - h * 0.5, f_ + 0.006), v3(gx, y + h * 0.5, f_ + 0.006)], 1.0, 11, 0.5) }
+    for i in 1..4 { let gy = y - h * 0.5 + h * f(i) / 4.0; k.faint_mark([v3(x - w * 0.5, gy, f_ + 0.006), v3(x + w * 0.5, gy, f_ + 0.006)], 1.0, 11, 0.5) }
+}
+
+fn Kit.cn_bucket(mut k: Kit, p: V3, r: f32, h: f32, body: u32, fill: u32) {
+    k.use(if body == WHITE { ENAMEL } else { CN_WOOD }, body)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(r * 0.85, 0.0), v2(r, h), v2(r * 0.92, h), v2(r * 0.9, h * 0.8)], 18)
+    k.use(if body == WHITE { ENAMEL } else { STEEL }, if body == WHITE { COBALT } else { CHARCOAL })
+    for t in [0.25f32, 0.75] { let rr = r * (0.85 + 0.15 * t) + 0.005; k.turned(p.x, p.y + h * t, p.z, [v2(rr, 0.0), v2(rr + 0.004, h * 0.08)], 18) }
+    k.use(ENAMEL, fill)
+    k.turned(p.x, p.y, p.z, [v2(r * 0.92, h * 0.88), v2(0.0, h * 0.88)], 18)
+}
+
+fn Kit.cn_brushes(mut k: Kit, p: V3) {
+    k.use(ENAMEL, WHITE)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(0.04, 0.0), v2(0.045, 0.1), v2(0.0, 0.09)], 12)
+    k.use(ENAMEL, COBALT)
+    k.turned(p.x, p.y + 0.04, p.z, [v2(0.045, 0.0), v2(0.046, 0.025)], 12)
+    for i in 0..5 {
+        let a = f(i) * 1.3
+        let tip = p.add(v3(cos(a) * 0.06, 0.22 + 0.02 * f(i % 3), sin(a) * 0.06))
+        k.use(CN_WOOD, if i % 2 == 0 { BARNRED } else { ASHWOOD })
+        k.rod(p.add(v3(0.0, 0.05, 0.0)), tip, 0.006, 4)
+        k.use(ENAMEL, COBALT)
+        k.ball(tip, v3(0.01, 0.02, 0.01), 6)
+    }
+}
+
+fn Kit.cn_tilecrate(mut k: Kit, p: V3, turn: f32) {
+    let b = k.put(stand_at(p.x, p.y, p.z, turn))
+    k.use(CN_WOOD, CEDAR)
+    for y in [0.02f32, 0.12] {
+        for s in [-0.14f32, 0.14] { k.box(-0.22, y, s - 0.012, 0.22, y + 0.07, s + 0.012) }
+        for s in [-0.22f32, 0.22] { k.box(s - 0.012, y, -0.14, s + 0.012, y + 0.07, 0.14) }
+    }
+    for i in 0..9 {
+        k.use(ENAMEL, if i % 3 == 0 { COBALT } else { WHITE })
+        let x = -0.18 + 0.045 * f(i)
+        k.box(x, 0.03, -0.11, x + 0.035, 0.25, 0.11)
+    }
+    k.at = b
+}

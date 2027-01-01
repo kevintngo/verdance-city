@@ -1,0 +1,53 @@
+namespace town
+
+fn cm_trader(n: u32, c: u32) -> (Body, Wear) {
+    let p = vendor(n)
+    (p.0, Wear { apron: c, hat: .No, ..p.1 })
+}
+
+fn cm_storekeeper() -> (Body, Wear) {
+    (Body { woman: true, tall: 1.46, girth: 1.12 }, Wear { garb: .Coat, main: BARNRED, under: OATMEAL, vest: MUSTARD, legs: INDIGO, long: 2.6, flare: 0.05, band: OATMEAL, collar: 2, apron: OATMEAL, boots: true, shoes: UMBER, glasses: true, skin: BRONZE, hair: SILVER, style: .Bun, hat: .No })
+}
+
+fn Stage.cm_sit(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    s.stay(who, at, turn, what, 12, 4)
+}
+
+fn Stage.cm_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let back = -PI * 0.5
+    s.person(wearing(citizen(5), TEAL), cm_council_seat(1.45, back - 0.30, CM_DAIS), 0.55, Doing { act: .Point, side: 1.0 })
+    s.person(wearing(maker(4), OCHRE), cm_council_seat(1.45, back + 0.32, CM_DAIS), -0.6, Doing { act: .Chat, side: -1.0 })
+    s.cm_sit(elder(3), cm_chair_at(0), CM_CHAIRS[0].z, sitting(.Talk, SEAT, 0.0, 0))
+    s.cm_sit(wearing(citizen(8), RUST), cm_chair_at(1), CM_CHAIRS[1].z, Doing { act: .Talk, high: SEAT, side: -1.0 })
+    s.cm_sit(grower(3), cm_chair_at(2), CM_CHAIRS[2].z, sitting(.Sit, SEAT, 0.0, 0))
+    s.cm_sit(wearing(citizen(11), INDIGO), cm_chair_at(3), CM_CHAIRS[3].z, sitting(.Cheer, SEAT, 0.0, 0))
+
+    s.cm_sit(cm_trader(7, FOREST), cm_ex_at(CM_SORT_A), CM_SORT_A.z, Doing { act: .Piano, high: SEAT, far: DESK + 0.04 })
+    s.cm_sit(researcher(2), cm_ex_at(CM_SORT_B), CM_SORT_B.z, Doing { act: .Weave, high: SEAT, far: DESK + 0.04 })
+    s.person(grower(5), cm_ex_at(CM_SORT_C), CM_SORT_C.z, Doing { act: .Stir, far: 0.68 })
+    s.person(cm_trader(20, TEAL), cm_ex_at(CM_TRADER), CM_TRADER.z, Doing { act: .Sell, hold: .Jar, dye: PERSIMMON })
+    s.person(wearing(citizen(23), TERRACOTTA), cm_ex_at(CM_BUYER), CM_BUYER.z, holding(.Listen, .Basket, OCHRE))
+    s.person(grower(10), cm_ex_at(CM_PORTER), CM_PORTER.z, holding(.Stand, .Crate, SAFFRON))
+    let up: f32 = 2.08 * 3.0 / 8.0
+    s.person(cm_trader(12, DENIM), cm_ex(CM_CLIMBER_X, up + 0.02, -4.45 - 0.55 * up / 2.08 + 0.06), PI + 0.6, Doing { act: .Climb, glance: -0.6 })
+    s.person(elder(4), cm_ex(0.75, CM_LG, -CM_LD + CM_GDECK - 0.25), -0.2, Doing { act: .Lean, far: 0.60 })
+
+    s.cm_sit(maker(6), CM_CUTTER, CM_CUTTER_T, Doing { act: .Hammer, high: SEAT, far: 0.42, gait: 0.0 })
+    s.cm_sit(wearing(citizen(27), DENIM), CM_LAYER, CM_LAYER_T, Doing { act: .Piano, high: SEAT, far: DESK + 0.03 })
+    s.person(maker(9), CM_GLAZER, CM_GLAZER_T, Doing { act: .Stir, far: 0.60 })
+
+    s.person(cm_storekeeper(), cm_storekeeper_at(), -0.6, Doing { act: .Sell, hold: .Jar, dye: SAFFRON })
+    s.person(grower(14), cm_winder_at(), CM_WINDER_T, Doing { act: .Press, far: 0.70 })
+    s.person(wearing(maker(3), MUSTARD), cm_sacker_at(), 1.0, Doing { act: .Stir, far: 0.42 })
+
+    s.person(grower(8), cm_sower_at(), -1.2, Doing { act: .Water, dye: TURQUOISE, far: 0.2 })
+    s.person(grower(11), cm_broadcaster_at(), 1.25, Doing { act: .Feed, dye: 0 })
+    s.person(kid(9), cm_watcher_at(), -1.0, Doing { act: .Point, side: -1.0 })
+
+    s.person(grower(1), CM_GARDENER, CM_GARDENER_T, Doing { act: .Water, dye: TEAL, far: 0.28 })
+    s.person(wearing(citizen(32), SAGE), CM_PICKER, CM_PICKER_T, Doing { act: .Sell, hold: .Fruit, dye: LEMON })
+    s.person(wearing(citizen(29), OCHRE), CM_STAIRGOER, 0.7, holding(.Stand, .Crate, ORANGE))
+    s.person(grower(6), CM_ROOFER, CM_ROOFER_T, Doing { act: .Water, dye: TERRACOTTA, far: 0.34 })
+    s.person(grower(13), CM_CLEANER, CM_CLEANER_T, Doing { act: .Stir, far: 0.68 })
+}

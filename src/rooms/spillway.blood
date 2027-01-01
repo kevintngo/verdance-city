@@ -1,0 +1,58 @@
+namespace town
+
+const SW_BACK: f32 = -1.1
+fn sw_rear(p: V3) -> V3 { p.add(v3(0.0, 0.0, SW_BACK)) }
+
+const SW_TX: f32 = -1.85
+const SW_TZ: f32 = -5.6
+const SW_SHAFT: f32 = 6.3
+const SW_DECK: f32 = 9.1
+const SW_TANK: f32 = 9.25
+const SW_TANK_H: f32 = 2.9
+
+const SW_POND: f32 = 0.40
+const SW_WHEEL: V3 = V3 { x: 1.0, y: 1.62, z: -1.05 }
+const SW_WHEEL_R: f32 = 1.18
+
+const SW_PX0: f32 = 2.62
+const SW_PX1: f32 = 5.00
+const SW_PY0: f32 = 0.24
+const SW_PY1: f32 = 2.95
+const SW_PDEPTH: f32 = 3.0
+
+const SW_AQ: f32 = 7.3
+const SW_AQZ: f32 = -5.7
+
+pub fn spillway() -> Room {
+    let k = city_kit("spillway", 201)
+    k.sw_stuff()
+    k.city_deck(PAVERS, 0, 12)
+    k.sw_under()
+    k.sw_ground()
+    let home = k.put(shift(0.0, 0.0, SW_BACK))
+    k.sw_tower()
+    k.sw_aqueduct()
+    k.sw_steps()
+    k.sw_planting()
+    k.at = home
+    k.sw_mill()
+    k.sw_pumphouse()
+    k.sw_shore()
+    k.sw_props()
+    let fronts: Vec<Front> = [
+        Front { x0: SW_PX0, y0: SW_PY0, x1: SW_PX1, y1: SW_PY1, eye: v3((SW_PX0 + SW_PX1) * 0.5, SW_PY0 + 1.75, 8.0), mood: v3(0.85, 0.85, 0.95) }]
+    let room = city_room(k, "spillway", 17.2, fronts)
+    room.moves = sw_moves()
+    room.graded(v3(1.10, 1.0, 0.92), 1.06, 1.02)
+    room
+}
+
+pub fn spillway_part(mut k: Kit, i: u64, t: f32, stage: Stage) { k.sw_part(i, t, stage) }
+
+pub fn spillway_folk() -> Stage needs { std.tasks.Tasks } { let s = Stage.new(201); s.sw_folk(); s }
+
+pub fn spillway_cover(p: V3) -> f32 {
+    if abs(p.x) < SW_POOLW && p.z > SW_WELL_Z + 0.3 && p.y < SW_WELL + 0.06 { return 0.0 }
+    if abs(p.x) < SW_SPINE - 0.05 && p.z < SW_WELL_Z + 0.4 && p.z > SW_REARWALL && p.y < SW_RIM + 0.1 { return 0.0 }
+    1.0
+}

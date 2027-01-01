@@ -1,0 +1,224 @@
+namespace town
+
+const CN_STAGE: f32 = 0.42
+const CN_HIGH: f32 = 1.52
+const CN_BOARD_Z: f32 = -0.38
+fn cn_stage_at() -> Xf { stand_at(-0.85, 0.0, -3.8, -0.3) }
+const CN_POISE: V3 = V3 { x: 1.36, y: 1.52, z: -0.38 }
+
+const CN_SUN: f32 = 0.54
+const CN_RISE: f32 = 0.16
+const CN_RUN: f32 = 0.46
+const CN_SZ: f32 = 0.20
+const CN_SW: f32 = 1.25
+fn cn_steps_at() -> Xf { stand_at(3.45, 0.0, -3.95, -0.16) }
+fn cn_tread_y(i: u64) -> f32 { CN_SUN - CN_RISE * f(i + 1) }
+fn cn_on_tread(x: f32, i: u64) -> V3 { v3(x, cn_tread_y(i), CN_SZ + 0.03 + CN_RUN * (f(i) + 0.82)) }
+const CN_LOUNGER: V3 = V3 { x: 0.25, y: 0.54, z: -0.42 }
+const CN_LOUNGER_TURN: f32 = -1.5
+fn cn_quay_x(z: f32) -> f32 {
+    let m = cn_steps_at()
+    let x = CN_SW
+    for _ in 0..4 { let p = m.point(v3(x, 0.0, z)); x += (cn_right(p.z) - p.x) / m.dir(v3(1.0, 0.0, 0.0)).x }
+    x
+}
+
+const CN_LANEX: f32 = -1.25
+const CN_LANEZ: f32 = -0.28
+const CN_LANEW: f32 = 0.93
+fn cn_lanes_at() -> Xf { stand_at(CN_LANEX, 0.0, CN_LANEZ, 0.0) }
+fn cn_in_lane(i: f32, x: f32) -> V3 { cn_lanes_at().point(v3(x, 0.0, -CN_LANEW * (i + 0.5))) }
+
+fn Kit.cn_lido(mut k: Kit) {
+    k.cn_moored_raft(-1.95, -1.25, 1.40, 1.6, 0.7, 0.75, 1.2, 32)
+    k.cn_moored_raft(0.4, -6.5, 0.05, 1.5, 0.75, 0.8, 1.1, 31)
+    k.cn_moored_raft(cn_left(-11.8) + 1.2, -11.8, 1.35, 3.2, 1.4, 1.5, 0.7, 33)
+    k.cn_moored_raft(cn_right(-17.0) - 1.4, -17.0, 1.75, 3.2, 1.5, 1.6, 0.6, 34)
+    k.cn_moored_raft(cn_left(-22.0) + 1.6, -22.0, 1.3, 4.0, 1.8, 1.8, 0.4, 35)
+
+    let m = cn_stage_at()
+    let b = k.put(m)
+    k.cn_tower()
+    k.at = b
+    k.cn_mirror(m.point(v3(-1.3, 0.0, 0.8)), m.point(v3(1.0, 0.0, 0.8)), 0.0, 0.45, 0, 1.4)
+    k.cn_mirror(m.point(v3(-0.8, 0.0, 0.0)), m.point(v3(0.6, 0.0, 0.0)), 0.45, 1.8, 4, 1.2)
+    k.cn_stage(CN_SX1 + 0.22, CN_SX1 + 0.62, -3.6, -2.1, CN_QUAY + 0.14, LAPIS)
+    let g0 = m.point(v3(-1.25, CN_STAGE, -0.45))
+    k.cn_gangway(g0, v3(cn_left(g0.z - 0.1) - 0.25, CN_QUAY + 0.05, g0.z - 0.1), 0.65)
+
+    let s = cn_steps_at()
+    b = k.put(s)
+    k.cn_sunsteps()
+    k.at = b
+    k.cn_mirror(s.point(v3(-CN_SW, 0.0, CN_SZ + 1.4)), s.point(v3(CN_SW, 0.0, CN_SZ + 1.4)), 0.0, 0.6, 3, 1.2)
+
+    k.cn_lanes()
+    k.cn_far_lido()
+}
+
+fn Kit.cn_gangway(mut k: Kit, a: V3, b: V3, w: f32) {
+    let way = b.sub(a)
+    let l = v2(way.x, way.z).len()
+    let e = k.put(stand_at(a.x, a.y, a.z, std.f32.atan2(way.x, way.z)))
+    let n = umax((l / 0.17).to_u64(), 1)
+    for i in 0..n {
+        let t = (f(i) + 0.5) / f(n)
+        k.use(CN_WOOD, cn_plank(i))
+        k.block(0.0, way.y * t - 0.05, l * t, w, 0.05, l / f(n) - 0.015)
+    }
+    k.use(CN_WOOD, WALNUT)
+    for s in [-0.4f32, 0.4] { k.rod(v3(s * w, -0.1, 0.0), v3(s * w, way.y - 0.1, l), 0.05, 6) }
+    k.at = e
+}
+
+fn Kit.cn_tower(mut k: Kit) {
+    let y = CN_STAGE
+    k.cn_stage(-1.3, 1.0, -0.8, 0.8, y, LAPIS)
+    k.use(CN_DELFT, 0)
+    k.box(-1.3, y - 0.16, 0.83, 1.0, y - 0.03, 0.84)
+    k.box(1.03, y - 0.16, -0.8, 1.04, y - 0.03, 0.8)
+
+    let top = CN_HIGH - 0.05
+    let bz = CN_BOARD_Z
+    k.use(CN_RENDER, WHITE)
+    k.taper(-0.85, y, bz, 0.8, 0.72, top - y - 0.05, 0.62, 0.62)
+    k.use(CN_DELFT, 0)
+    k.box(-1.2, y + 0.1, bz + 0.33, -0.5, y + 0.58, bz + 0.37)
+    k.use(CN_PAINT, LAPIS)
+    k.box(-1.27, y, bz - 0.38, -0.43, y + 0.1, bz + 0.38)
+    k.cn_planks(-1.25, -0.6, -0.76, 0.6, top)
+    k.use(CN_PAINT, LAPIS)
+    k.box(-1.27, top - 0.13, 0.6, -0.58, top - 0.01, 0.63)
+    k.use(CN_WOOD, 0)
+    k.box(-1.22, y, 0.5, -1.13, top - 0.05, 0.59)
+
+    k.use(CN_WOOD, 0)
+    for z in [bz - 0.2, bz + 0.2] {
+        k.rib_beam([v2(-0.5, y + 0.05), v2(-0.42, y + 0.45), v2(-0.1, top - 0.28), v2(0.5, top - 0.08), v2(1.15, top - 0.06)], 0.13, z - 0.04, z + 0.04)
+        k.rib_beam([v2(0.25, y), v2(0.28, y + 0.4), v2(0.5, top - 0.28), v2(0.95, top - 0.08)], 0.09, z - 0.035, z + 0.035)
+    }
+    k.box(-0.6, top - 0.1, bz - 0.26, 0.6, top, bz + 0.26)
+
+    let n: u64 = 6
+    let xa: f32 = 0.55
+    let xb: f32 = -0.6
+    for i in 0..n - 1 {
+        let x = mix(xa, xb, (f(i) + 0.5) / f(n - 1))
+        let h = mix(y, top, f(i + 1) / f(n))
+        k.use(CN_WOOD, ASHWOOD)
+        k.box(x - 0.12, h - 0.04, 0.08, x + 0.12, h, 0.58)
+    }
+    k.use(CN_PAINT, LAPIS)
+    for z in [0.08f32, 0.58] { k.strut(v3(xa + 0.05, y, z), v3(xb, top - 0.1, z), 0.12, 0.04) }
+
+    k.use(CN_PAINT, WHITE)
+    k.box(-0.7, top, bz - 0.22, 1.78, CN_HIGH, bz + 0.22)
+    k.use(CN_PAINT, VERMILION)
+    k.box(-0.65, CN_HIGH, bz - 0.15, 1.75, CN_HIGH + 0.008, bz + 0.15)
+    k.use(CN_PAINT, SAFFRON)
+    for x in [1.56f32, 1.67] { k.box(x, CN_HIGH, bz - 0.15, x + 0.06, CN_HIGH + 0.012, bz + 0.15) }
+    k.use(STEEL, CHARCOAL)
+    k.rod(v3(1.1, top - 0.04, bz - 0.27), v3(1.1, top - 0.04, bz + 0.27), 0.055, 10)
+
+    k.use(CN_PAINT, WHITE)
+    k.tube([v3(xa, y, 0.6), v3(xa, y + 0.7, 0.6), v3(xb, top + 0.6, 0.6), v3(-1.23, top + 0.6, 0.6), v3(-1.23, top + 0.6, -0.74), v3(0.3, top + 0.6, -0.74)], [0.024], 6)
+    for p in [v3(xb, top, 0.6), v3(-1.23, top, 0.6), v3(-1.23, top, -0.74), v3(0.3, top, -0.74)] { k.rod(p, p.add(v3(0.0, 0.6, 0.0)), 0.02, 5) }
+    k.use(CN_WOOD, 0)
+    k.box(-0.6, top - 0.08, -0.77, 0.35, top - 0.02, bz - 0.2)
+    k.cn_drape(-0.92, top + 0.6, 0.6, 0.36, 0.38, SAFFRON, WHITE)
+
+    k.use(CN_PAINT, WHITE)
+    k.rod(v3(-1.23, top, -0.74), v3(-1.23, top + 1.3, -0.74), 0.025, 6)
+    k.pennant(v3(-1.23, top + 1.2, -0.74), v3(1.0, 0.05, 0.3).norm(), 0.7, 0.24, MALACHITE, WHITE)
+
+    k.cn_kitbag(v3(-0.95, y, 0.3), CERULEAN)
+}
+
+fn Kit.cn_sunsteps(mut k: Kit) {
+    let z0: f32 = -0.9
+    let x1 = max(cn_quay_x(CN_SZ), CN_SW) + 0.3
+    k.cn_stage(-CN_SW, x1, z0, CN_SZ, CN_SUN, LAPIS)
+    for i in 0..3 {
+        let a = CN_SZ + 0.03 + CN_RUN * f(i)
+        let e = min(cn_quay_x(a + CN_RUN) + 0.05, CN_SW + 0.3)
+        k.cn_treads(-CN_SW, e, cn_tread_y(i) + CN_RISE, a, 1, CN_RISE, CN_RUN)
+    }
+    let e = CN_SZ + 0.03 + 3.0 * CN_RUN
+    let c = k.put(shift(-CN_SW - 0.04, 0.0, 0.0).then(turn_y(-PI * 0.5)))
+    k.use(CN_PAINT, LAPIS)
+    k.prism([v2(CN_SZ, -0.2), v2(e, -0.2), v2(e, 0.09), v2(CN_SZ, CN_SUN)], -0.04, 0.04)
+    k.at = c
+    k.use(STEEL, SILVER)
+    let hx = -CN_SW + 0.1
+    k.tube([v3(hx, CN_SUN, CN_SZ - 0.08), v3(hx, CN_SUN + 0.62, CN_SZ - 0.08), v3(hx, 0.7, e - 0.2), v3(hx, 0.0, e - 0.2)], [0.022], 6)
+
+    k.cn_rail(v3(-CN_SW + 0.03, CN_SUN, z0 + 0.03), v3(-CN_SW + 0.03, CN_SUN, CN_SZ - 0.2), 0.6, WHITE)
+    let b = k.put(stand_at(CN_LOUNGER.x, CN_SUN, CN_LOUNGER.z, CN_LOUNGER_TURN))
+    k.cn_lounger(VERMILION, WHITE)
+    k.at = b
+    k.cn_kitbag(v3(-0.95, CN_SUN, -0.55), CERULEAN)
+    k.toy_ball(1.3, CN_SUN, -0.5, 0.11, SAFFRON, WHITE)
+    for i in 0..3 { k.use(FABRIC, [MALACHITE, WHITE, CERULEAN][i]); k.block(1.25, CN_SUN + 0.06 * f(i), -0.1, 0.34, 0.06, 0.26) }
+}
+
+fn Kit.cn_cabin(mut k: Kit, x: f32, y: f32, z: f32, paint: u32) {
+    let b = k.put(shift(x, y, z))
+    let a: f32 = 0.5
+    k.use(SIDING, WHITE)
+    k.box(-a, 0.0, -0.45, a, 1.9, 0.45)
+    k.use(CN_PAINT, paint)
+    k.box(-0.32, 0.12, 0.45, 0.32, 1.7, 0.48)
+    k.use(CN_PAINT, WHITE)
+    k.prism([v2(0.0, 1.15), v2(0.16, 1.35), v2(0.0, 1.55), v2(-0.16, 1.35)], 0.48, 0.49)
+    k.use(CN_PAINT, paint)
+    for s in [-1.0f32, 1.0] { k.box(s * a - 0.04, 0.0, 0.42, s * a + 0.04, 1.9, 0.5) }
+    k.prism([v2(-a - 0.1, 1.88), v2(a + 0.1, 1.88), v2(0.0, 2.35)], -0.55, 0.6)
+    k.use(CN_PAINT, WHITE)
+    k.prism([v2(-a + 0.08, 1.92), v2(a - 0.08, 1.92), v2(0.0, 2.25)], 0.6, 0.61)
+    k.use(CN_DELFT_BIG, 0)
+    k.prism([v2(0.0, 1.95), v2(0.12, 2.07), v2(0.0, 2.19), v2(-0.12, 2.07)], 0.61, 0.62)
+    k.at = b
+}
+
+fn Kit.cn_lanes(mut k: Kit) {
+    let m = cn_lanes_at()
+    for i in 0..3 {
+        let a = m.point(v3(0.08, 0.0, -CN_LANEW * f(i)))
+        let way = m.dir(v3(1.0, 0.0, 0.0))
+        let l: f32 = 5.0
+        for _ in 0..4 { let p = a.go(way, l); l += (cn_right(p.z) - p.x) / way.x }
+        let end = a.go(way, l)
+        k.cn_lane(a, end.go(way, -0.05), if i == 1 { LAPIS } else { SAFFRON }, WHITE, 1.0)
+        k.use(STEEL, CHARCOAL)
+        k.box(end.x - 0.06, 0.0, end.z - 0.05, end.x, 0.14, end.z + 0.05)
+    }
+    let b = k.put(m)
+    let za = -CN_LANEW * 2.0 - 0.1
+    let zb: f32 = 0.1
+    k.use(CN_PAINT, WHITE)
+    k.tube([v3(0.0, 0.04, za), v3(0.0, 0.04, za + 0.06), v3(0.0, 0.04, zb - 0.06), v3(0.0, 0.04, zb)], [0.04, 0.09, 0.09, 0.04], 10)
+    k.use(CN_PAINT, LAPIS)
+    for i in 0..3 { let z = -CN_LANEW * f(i); k.rod(v3(0.0, 0.04, z - 0.06), v3(0.0, 0.04, z + 0.06), 0.098, 10) }
+    for z in [za - 0.08, zb + 0.06] {
+        k.use(CN_WOOD, WALNUT)
+        k.rod(v3(-0.04, -0.1, z), v3(-0.04, 0.4, z), 0.055, 8)
+        k.use(CN_PAINT, WHITE)
+        k.rod(v3(-0.04, 0.29, z), v3(-0.04, 0.41, z), 0.06, 8)
+        k.cn_rings(v3(-0.04, 0.0, z), 0.14, 0.14, 2)
+    }
+    k.at = b
+}
+
+fn Kit.cn_far_lido(mut k: Kit) {
+    let z: f32 = -12.6
+    let x = cn_right(z)
+    let b = k.put(stand_at(x - 1.3, 0.0, z, -0.8))
+    k.cn_stage(-1.8, 1.8, -0.9, 0.9, 0.45, FOREST)
+    for i in 0..3 { k.cn_cabin(-1.15 + 1.15 * f(i), 0.45, -0.35, [LAPIS, SAFFRON, VERMILION][i]) }
+    k.cn_treads(-1.6, 1.6, 0.45, 0.93, 2, 0.15, 0.35)
+    k.at = b
+    for i in 0..3 {
+        let o = 3.0 + 1.3 * f(i)
+        k.cn_lane(v3(cn_left(-9.5) + o, 0.0, -9.5), v3(cn_left(-20.0) + o, 0.0, -20.0), LAPIS, WHITE, 1.6)
+    }
+}

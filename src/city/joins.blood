@@ -1,0 +1,331 @@
+namespace town
+
+@derive(Copy)
+struct JoinSide { ease: f32 = 1.6, melt: f32 = 1.8, soil: f32 = 1.5, spare: f32 = 1.5, ceil: f32 = -3.4, all: bool = false, carry: f32 = 0.0, sward: bool = false, own: f32 = -5.0 }
+
+@derive(Copy)
+struct Join { x: f32, crest: f32, turf: u32, soil: u32, west: JoinSide, east: JoinSide }
+
+fn joins() -> Vec<Join> {
+    [
+        Join { x: -60.0, crest: -5.3, turf: 0xb0b07a, soil: 0xcdb898, west: JoinSide { ease: 1.2, own: -5.3, melt: 1.2, spare: 4.0 }, east: JoinSide { ease: 1.2, own: -5.3, melt: 1.2, spare: 7.4 } },
+        Join { x: -49.0, crest: -5.3, turf: 0x9a9c70, soil: 0xc2a48c, west: JoinSide { ease: 1.2, own: -5.3, melt: 1.2, spare: 7.4 }, east: JoinSide { ease: 1.6, own: -5.35, melt: 1.6, spare: 4.0 } },
+        Join { x: -36.0, crest: -5.4, turf: 0xa08c70, soil: 0xc4a088, west: JoinSide { ease: 1.0, own: -5.4, melt: 1.0, spare: 4.0 }, east: JoinSide { ease: 1.2, own: -5.6, melt: 1.0, spare: 4.0, sward: true } },
+        Join { x: -25.0, crest: -5.2, turf: 0x989468, soil: 0xc3a888, west: JoinSide { ease: 1.6, own: -5.6, melt: 1.2, spare: 4.0, sward: true }, east: JoinSide { ease: 1.6, own: -5.15, melt: 2.0, carry: 0.5 } },
+        Join { x: -12.0, crest: -4.85, turf: 0x9cb070, soil: 0xc0a484, west: JoinSide { ease: 2.0, own: -5.15, melt: 1.6 }, east: JoinSide { ease: 1.6, own: -4.5, melt: 1.4, all: true, spare: 6.5 } },
+        Join { x: 0.0, crest: -4.6, turf: 0x9cb27a, soil: 0xbca084, west: JoinSide { ease: 1.2, own: -4.5, melt: 1.2, all: true, spare: 6.5 }, east: JoinSide { ease: 1.4, own: -4.7, melt: 1.2, spare: 6.0 } },
+        Join { x: 38.0, crest: -4.8, turf: 0x7a8868, soil: 0xc3aa8c, west: JoinSide { ease: 1.8, own: -4.65, melt: 2.2, all: true, spare: 5.0, carry: 0.3 }, east: JoinSide { ease: 2.2, own: -5.2, melt: 2.2, spare: 4.5, carry: 0.8 } },
+        Join { x: 49.0, crest: -4.95, turf: 0x5a7a5c, soil: 0xb4a088, west: JoinSide { ease: 1.8, own: -5.2, melt: 1.8, spare: 4.5, carry: 0.8 }, east: JoinSide { ease: 1.0, own: -4.85, melt: 1.2, soil: 1.0, spare: 5.0, all: true } }
+    ]
+}
+
+@derive(Copy)
+struct Joining { on: bool = false, x: f32 = 0.0, crest: f32 = 0.0, turf: V3 = V3 {}, soil: V3 = V3 {}, side: JoinSide = JoinSide {}, dir: f32 = 1.0, own: f32 = 0.0 }
+
+fn joining_at(x: f32, dir: f32) -> Joining {
+    for j in joins() {
+        if abs(j.x - x) > 0.01 { continue }
+        return Joining { on: true, x: j.x, crest: j.crest, turf: vista_ink(j.turf), soil: vista_ink(j.soil), side: if dir > 0.0 { j.east } else { j.west }, dir, own: j.crest }
+    }
+    Joining {}
+}
+
+fn JoinSide.span(s: JoinSide) -> f32 { max(s.ease, max(s.melt, s.soil)) + 0.5 }
+fn join_xy(fr: Frame, px: f32, py: f32) -> V2 { v2((px - fr.cx + fr.east) / fr.ppm, (fr.cy - py) / fr.ppm) }
+fn join_col(fr: Frame, wx: f32) -> u64 { clamp_((wx * fr.ppm - fr.east) + fr.cx, 0.0, f(fr.w)).to_u64() }
+fn join_row(fr: Frame, y: f32) -> u64 { clamp_(fr.cy - y * fr.ppm, 0.0, f(fr.h)).to_u64() }
+
+fn join_crest(j: Joining, wx: f32) -> f32 { j.crest + 0.04 * noise2(wx * 1.7, 3.0, 611) + 0.02 * noise2(wx * 9.0, 5.0, 612) }
+fn join_lip(wx: f32) -> f32 { UNDER_SEAM + 0.03 * noise2(wx * 2.3, 7.0, 613) + 0.015 * noise2(wx * 11.0, 1.0, 614) }
+
+fn Joining.line_at(j: Joining, wx: f32) -> f32 {
+    let t = sat(abs(wx - j.x) / j.side.ease)
+    let e = t * t * (3.0 - 2.0 * t)
+    mix(join_crest(j, wx), j.own, e) + 0.05 * noise2(wx * 4.0, 9.0, 615) * sin(PI * t)
+}
+fn Joining.fill_at(j: Joining, wx: f32) -> f32 { let t = sat(abs(wx - j.x) / j.side.ease); j.line_at(wx) - 1.2 * t * t * t }
+
+fn join_turf(base: V3, crest: f32, wx: f32, y: f32) -> V3 {
+    let lip = join_lip(wx)
+    let pool = cloud2(wx * 0.9, y * 1.8, 631, 3)
+    let grain = 1.0 + 0.10 * noise2(wx * 15.0, y * 15.0, 632) + 0.08 * noise2(wx * 36.0, y * 36.0, 633)
+    let up = sat((y - lip) / max(crest - lip, 0.5))
+    let drift = noise2(wx * 1.1, y * 3.2, 634)
+    let blades = noise2(wx * 16.0, y * 3.5, 635)
+    let c = base.per(v3(1.0 + 0.08 * drift, 1.0, 1.0 - 0.10 * drift))
+    c.mul(max(mix(1.06, 0.94, up) * (1.0 + 0.22 * pool + 0.07 * blades) * grain, 0.0))
+}
+fn join_soil(base: V3, turf: V3, wx: f32, y: f32) -> V3 {
+    let down = join_lip(wx) - y
+    let pool = cloud2(wx * 0.9, y * 1.6, 631, 3)
+    let grain = 1.0 + 0.12 * noise2(wx * 15.0, y * 15.0, 632) + 0.10 * noise2(wx * 36.0, y * 36.0, 633)
+    let q = down * 3.4 + 0.5 * noise2(wx * 0.8, 2.0, 636) + 0.12 * noise2(wx * 3.0, 4.0, 637)
+    let band = unit(hash2(cell(q), 638))
+    let fr_ = q - std.f32.floor(q)
+    let c = base.per(v3(1.0 + 0.12 * (band - 0.5), 1.0, 1.0 - 0.16 * (band - 0.5)))
+    let k = (0.86 + 0.30 * band) * (1.0 + 0.25 * pool) * (1.0 + 0.22 * (1.0 - step(0.0, 0.12, fr_)))
+    let sod = 1.0 - step(0.04, 0.10, down + 0.04 * noise2(wx * 8.0, 1.0, 639))
+    c.mul(max(k * grain, 0.0)).lerp(turf.mul(1.3), sod)
+}
+
+const JOIN_BANDS: u64 = 6
+const JOIN_GROUND: u8 = 1
+const JOIN_FILL: u8 = 2
+const JOIN_GONE: u8 = 3
+const JOIN_SOIL: u8 = 4
+const JOIN_OTHER: u8 = 5
+
+struct JoinPlan {
+    sides: Vec<Joining>
+    w: u64
+    y0: u64
+    kind: Vec<u8>
+}
+
+fn join_is_ground(lk: Look) -> bool { lk.lay == Lay.Soil && lk.glow <= 0.0 }
+fn join_leafy(lk: Look) -> bool { lk.glow <= 0.0 && !lk.lined && lk.lay != Lay.Water }
+
+fn join_plan(mut spots: Vec<Spot>, looks: [Look], fr: Frame) -> JoinPlan {
+    let mid = fr.east / fr.ppm
+    let plan = JoinPlan { sides: [], w: fr.w, y0: join_row(fr, -3.0), kind: [] }
+    if abs(mid) < 0.01 || plan.y0 >= fr.h { return plan }
+    let half = half_at_east(mid)
+    for j in [joining_at(mid - half, 1.0), joining_at(mid + half, -1.0)] {
+        if !j.on { continue }
+        let a = join_col(fr, j.x - 0.1 * j.dir)
+        let b = join_col(fr, j.x + j.dir * j.side.span())
+        let x0 = umin(a, b)
+        let x1 = umax(a, b)
+        if x1 <= x0 + 2 { continue }
+        if plan.kind.len() == 0 { plan.kind = Vec.filled<u8>(fr.w * (fr.h - plan.y0), 0) }
+        let top = join_row(fr, j.side.ceil)
+        let g = Joining { own: j.side.own, ..j }
+        plan.sides.push(g)
+        for cx in x0..x1 {
+            let wx = join_xy(fr, f(cx) + 0.5, 0.0).x
+            let d = abs(wx - g.x)
+            let lip = join_lip(wx)
+            let foot = under_edge(wx)
+            let easing = d < g.side.ease
+            let t = sat(d / g.side.ease)
+            let cut = g.line_at(wx) + 0.02 + 1.5 * t * t * t
+            let fill = g.fill_at(wx)
+            for py in top..fr.h {
+                let i = py * fr.w + cx
+                let o = i - plan.y0 * fr.w
+                let y = (fr.cy - f(py) - 0.5) / fr.ppm
+                let s = spots[i]
+                if s.deep < 0.0 {
+                    if easing && y < fill && y > foot { plan.kind[o] = JOIN_FILL }
+                    continue
+                }
+                if s.folk { continue }
+                let z = 100.0 - s.deep
+                let lk = looks[s.look.to_u64()]
+                let leafy = join_leafy(lk) && z < -0.05 && y < max(g.own, g.crest) + 0.5
+                let ground = (join_is_ground(lk) || (g.side.sward && leafy)) && z < 0.05
+                if y < lip && z > -0.6 { plan.kind[o] = JOIN_SOIL; continue }
+                if easing && y > cut && z < -g.side.spare && (ground || g.side.all) {
+                    spots[i].deep = -1.0
+                    plan.kind[o] = JOIN_GONE
+                    continue
+                }
+                plan.kind[o] = if ground { JOIN_GROUND } else if leafy { JOIN_OTHER } else { 0 }
+            }
+        }
+    }
+    plan
+}
+
+fn join_chart(mut spots: Vec<Spot>, looks: [Look], fr: Frame) {
+    join_foot(mut spots, fr)
+    let plan = join_plan(mut spots, looks, fr)
+    for o in 0..plan.kind.len() {
+        if plan.kind[o] == JOIN_FILL {
+            let i = o + plan.y0 * fr.w
+            spots[i] = Spot { deep: 130.0, n: v3(0.0, 1.0, 0.0), flat: v3(0.0, 0.0, 1.0), look: TURF, dye: 0, part: 0, ..spots[i] }
+        }
+    }
+}
+
+fn Joining.weights(j: Joining, wx: f32, y: f32, soil: bool) -> V2 {
+    let d = abs(wx - j.x)
+    let wide = if soil { j.side.soil } else { j.side.melt }
+    let wob = (0.25 * noise2(wx * 1.1, y * 2.4, 621) + 0.08 * noise2(wx * 5.0, y * 7.0, 622)) * wide * sat(d * 3.0)
+    let shift_ = 1.0 - step(0.1, wide, d + wob)
+    let core = if soil { 1.0 - step(0.15, wide * 0.8, d + wob) } else { 1.0 - step(0.12, min(0.8, wide * 0.6), d + wob * 0.6) }
+    v2(shift_, core)
+}
+
+struct JoinMask { w: u64, h: u64, core: Vec<f32>, fill: Vec<V3>, filled: Vec<bool>, gone: Vec<bool> }
+
+fn join_band(j: Joining, y: f32) -> f32 { sat((y - UNDER_SEAM) / max(j.own - UNDER_SEAM, 0.5)) * f(JOIN_BANDS) }
+
+fn JoinPlan.kind_at(p: JoinPlan, cx: u64, cy: u64) -> u8 {
+    let py = cy * 2
+    if py < p.y0 { return 0 }
+    p.kind[(py - p.y0) * p.w + cx * 2]
+}
+
+fn JoinPlan.melt(p: JoinPlan, mut wash: Wash, fr: Frame) -> JoinMask {
+    if p.sides.len() == 0 { return JoinMask { w: 0, h: 0, core: [], fill: [], filled: [], gone: [] } }
+    let w = wash.w
+    let h = wash.h
+    let mask = JoinMask { w, h, core: Vec.filled<f32>(w * h, 0.0), fill: Vec.filled<V3>(w * h, V3 {}), filled: Vec.filled<bool>(w * h, false), gone: Vec.filled<bool>(w * h, false) }
+    for j in p.sides {
+        let a = join_col(fr, j.x - 0.1 * j.dir) / 2
+        let b = join_col(fr, j.x + j.dir * j.side.span()) / 2
+        let x0 = umin(a, b)
+        let x1 = umin(umax(a, b), w)
+        let r0 = p.y0 / 2 + 1
+        let sum = Vec.filled<V3>(JOIN_BANDS, V3 {})
+        let n = Vec.filled<f32>(JOIN_BANDS, 0.0)
+        let whole = V3 {}
+        let many: f32 = 0.0
+        for cy in r0..h { for cx in x0..x1 {
+            if p.kind_at(cx, cy) != JOIN_GROUND { continue }
+            let q = join_xy(fr, f(cx * 2) + 1.0, f(cy * 2) + 1.0)
+            if abs(q.x - j.x) > 1.5 { continue }
+            let c = wash.d[cy * w + cx]
+            let k = umin(join_band(j, q.y).to_u64(), JOIN_BANDS - 1)
+            sum[k] = sum[k].add(c); n[k] += 1.0
+            whole = whole.add(c); many += 1.0
+        } }
+        let mean = if many > 0.0 { whole.mul(1.0 / many) } else { j.turf }
+        let means: Vec<V3> = [if n[k] > 8.0 { sum[k].mul(1.0 / n[k]) } else { mean } for k in 0..JOIN_BANDS]
+        for cy in r0..h { for cx in x0..x1 {
+            let kind = p.kind_at(cx, cy)
+            if kind == 0 || (kind == JOIN_OTHER && j.side.carry <= 0.0) { continue }
+            let i = cy * w + cx
+            let q = join_xy(fr, f(cx * 2) + 1.0, f(cy * 2) + 1.0)
+            let soil = q.y < join_lip(q.x)
+            let wt = j.weights(q.x, q.y, soil)
+            if kind == JOIN_GONE { mask.gone[i] = true; continue }
+            if kind == JOIN_SOIL {
+                wash.d[i] = wash.d[i].lerp(join_soil(j.soil, j.turf, q.x, q.y), wt.y)
+                mask.core[i] = wt.y
+                continue
+            }
+            let u = clamp_(join_band(j, q.y) - 0.5, 0.0, f(JOIN_BANDS - 1) - 0.001)
+            let k = u.to_u64()
+            let mine = means[k].lerp(means[k + 1], u - f(k))
+            if kind == JOIN_FILL {
+                let c = if soil { join_soil(j.soil, j.turf, q.x, q.y) } else { join_turf(mine.lerp(j.turf, wt.x), j.crest, q.x, q.y) }
+                let below = j.fill_at(q.x) - q.y
+                mask.fill[i] = c.mul(1.0 + 0.25 * std.f32.exp(-max(below, 0.0) * 16.0))
+                mask.filled[i] = true
+                mask.core[i] = 1.0
+                continue
+            }
+            if soil { continue }
+            let share = if kind == JOIN_GROUND { wt.x } else { wt.x * j.side.carry }
+            let moved = wash.d[i].add(j.turf.sub(mine).mul(share))
+            moved = v3(max(moved.x, 0.0), max(moved.y, 0.0), max(moved.z, 0.0))
+            if kind == JOIN_OTHER { wash.d[i] = moved; continue }
+            wash.d[i] = moved.lerp(join_turf(j.turf, j.crest, q.x, q.y), wt.y * 0.95)
+            mask.core[i] = wt.y
+        } }
+    }
+    mask
+}
+
+fn JoinMask.cell_at(k: JoinMask, px: f32, py: f32) -> u64 {
+    let x = umin((max(px, 0.0) * 0.5).to_u64(), k.w - 1)
+    let y = umin((max(py, 0.0) * 0.5).to_u64(), k.h - 1)
+    y * k.w + x
+}
+
+fn JoinMask.thin(k: JoinMask, d: Drawing) -> Drawing {
+    let out = Drawing.new()
+    if k.w == 0 { out.append(d); return out }
+    let run: Vec<Dab> = []
+    for s in d.strokes {
+        let from = s.from.to_u64()
+        let to = from + s.count.to_u64()
+        let touched = false
+        for i in from..to { let c = k.cell_at(d.dabs[i].x, d.dabs[i].y); if k.core[c] > 0.3 || k.gone[c] { touched = true; break } }
+        if !touched { out.stroke(d.dabs[from..to], s.ink, s.strong, s.when); continue }
+        run.clear()
+        for i in from..to {
+            let p = d.dabs[i]
+            let c = k.cell_at(p.x, p.y)
+            let up = k.cell_at(p.x, p.y - 6.0)
+            let dn = k.cell_at(p.x, p.y + 6.0)
+            let buried = (k.filled[up] && k.core[dn] > 0.3) || (k.gone[up] && k.gone[dn]) || (k.core[c] > 0.6 && k.core[up] > 0.6 && k.core[dn] > 0.6)
+            if buried { out.stroke(run, s.ink, s.strong, s.when); run.clear(); continue }
+            run.push(Dab { w: p.w * (1.0 - 0.5 * k.core[c]), ..p })
+        }
+        out.stroke(run, s.ink, s.strong, s.when)
+    }
+    out
+}
+
+fn JoinMask.fill_in(k: JoinMask, mut all: Vec<V3>, lift: u64) {
+    for i in 0..k.filled.len() { if k.filled[i] { all[i + lift / 2 * k.w] = k.fill[i] } }
+}
+
+fn join_path(a: V2, b: V2, bend: f32, n: u64) -> Vec<V2> {
+    [v2(mix(a.x, b.x, f(i) / f(n)), mix(a.y, b.y, f(i) / f(n)) + bend * sin(PI * f(i) / f(n))) for i in 0..n + 1]
+}
+
+fn JoinMask.pen(k: JoinMask, mut out: Drawing, fr: Frame, line: [V2], ink: u32, wide: f32, strong: f32) {
+    let run: Vec<Dab> = []
+    let n = line.len()
+    for i in 0..n {
+        let px = line[i].x * fr.ppm - fr.east + fr.cx
+        let py = fr.cy - line[i].y * fr.ppm
+        let inside = px >= 0.0 && px < f(fr.w) && py >= 0.0 && py < f(fr.h)
+        let near = if inside { max(k.core[k.cell_at(px, py)], max(k.core[k.cell_at(px, py + 4.0)], k.core[k.cell_at(px, py - 4.0)])) } else { 0.0 }
+        if near < 0.5 { out.stroke(run, ink, strong, 0.6); run.clear(); continue }
+        let t = f(i) / f(n - 1)
+        run.push(Dab { x: px, y: py, w: wide * (0.35 + 0.65 * sin(PI * (0.08 + 0.84 * t))) })
+    }
+    out.stroke(run, ink, strong, 0.6)
+}
+
+fn JoinPlan.ink(p: JoinPlan, k: JoinMask, mut out: Drawing, fr: Frame) {
+    for j in p.sides {
+        let r = dice(cell(j.x) + 77)
+        let span: f32 = 2.4
+        for i in 0..40 {
+            let x = j.x + r.sway(span)
+            let y = mix(join_lip(x) + 0.05, j.crest - 0.1, power(r.roll(), 1.2))
+            let h = r.span(0.08, 0.18)
+            for b in 0..3 { let o = (f(b) - 1.0) * 0.035; k.pen(mut out, fr, join_path(v2(x + o, y), v2(x + o * 3.0 + r.sway(0.03), y + h * r.span(0.6, 1.0)), 0.0, 4), 6, 1.6, 0.45) }
+        }
+        for i in 0..14 {
+            let x = j.x + r.sway(span)
+            let y = mix(under_edge(x) + 0.15, join_lip(x) - 0.2, r.roll())
+            let l = r.span(0.3, 0.9)
+            k.pen(mut out, fr, join_path(v2(x, y), v2(x + l, y + r.sway(0.05)), r.sway(0.04), 8), 7, 1.8, 0.5)
+        }
+        for i in 0..10 {
+            let c = v2(j.x + r.sway(span), mix(under_edge(j.x) + 0.25, join_lip(j.x) - 0.25, r.roll()))
+            let s = r.span(0.04, 0.09)
+            k.pen(mut out, fr, [v2(c.x + cos(f(a) / 10.0 * 5.6) * s * 1.5, c.y + sin(f(a) / 10.0 * 5.6) * s) for a in 0..11], 7, 1.6, 0.55)
+        }
+        k.pen(mut out, fr, [v2(j.x - span + f(i) * 0.08, join_lip(j.x - span + f(i) * 0.08)) for i in 0..61], 7, 2.2, 0.6)
+        k.pen(mut out, fr, [v2(j.x - span + f(i) * 0.08, under_edge(j.x - span + f(i) * 0.08) + 0.01) for i in 0..61], 0, 3.0, 0.8)
+        let run: Vec<Dab> = []
+        for i in 0..61 {
+            let x = j.x + j.dir * j.side.ease * f(i) / 60.0
+            let px = x * fr.ppm - fr.east + fr.cx
+            let py = fr.cy - j.fill_at(x) * fr.ppm
+            if px >= 0.0 && px < f(fr.w) && k.filled[k.cell_at(px, py + 5.0)] { run.push(Dab { x: px, y: py, w: 2.2 }); continue }
+            out.stroke(run, 6, 0.7, 0.6)
+            run.clear()
+        }
+        out.stroke(run, 6, 0.7, 0.6)
+    }
+}
+
+fn join_foot(mut spots: Vec<Spot>, fr: Frame) {
+    let mid = fr.east / fr.ppm
+    if abs(mid) < 0.01 { return }
+    let r0 = join_row(fr, -CITY_BOTTOM + 1.0)
+    if r0 >= fr.h { return }
+    for px in 0..fr.w {
+        let e = under_edge(join_xy(fr, f(px) + 0.5, 0.0).x) - 0.01
+        for py in umax(join_row(fr, e), r0)..fr.h { spots[py * fr.w + px].deep = -1.0 }
+    }
+}

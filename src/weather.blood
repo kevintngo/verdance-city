@@ -1,0 +1,206 @@
+namespace town
+
+fn lies(look: u32, lk: Look) -> f32 {
+    if lk.lay == Lay.Water || look == 52 || look == 27 { return 0.65 }
+    if look == CASCADE { return 0.5 }
+    if look == DEEPWATER || look == SHALLOWS { return 0.65 }
+    0.3
+}
+
+pub fn at_dusk(move room: Room, dim: f32) -> Chart needs { std.tasks.Tasks } {
+    room.day.sun = v3(-0.530, 0.235, 0.815).norm()
+    room.day.sunlight = v3(1.0, 0.0, 0.0)
+    room.day.skylight = v3(0.0, 0.62, 0.0)
+    room.day.pale_side = v3(0.62, 0.55, 0.56)
+    room.day.soft = 0.010
+    room.day.lamps = []
+    let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    join_chart(mut spots, room.looks, fr)
+    verge_chart(mut spots, fr)
+    let ghosts = guest(room.ghosts)
+    let glows = light_all(scene, ghosts, fr, spots, 40)
+    let kind = Vec.filled<f32>(glows.len(), 0.0)
+    let lit = Vec.filled<V3>(glows.len(), V3 {})
+    for i in 0..glows.len() {
+        let s = spots[i]
+        if s.deep < 0.0 { continue }
+        let lk = room.looks[s.look.to_u64()]
+        let what = lies(s.look, lk)
+        kind[i] = what
+        lit[i] = glows[i].plain
+        if what >= 0.5 { lit[i] = v3(0.5, 0.5, 0.0); continue }
+        if lk.glow > 0.0 {
+            let p = fr.at(f(i % fr.w) + 0.5, f(i / fr.w) + 0.5, s.deep)
+            let own = color_of(lk, room.paints, s.dye, s.piece)
+            if shuts(lk, own, p.y) { kind[i] = 1.0; lit[i] = v3(0.5, 0.5, 0.0) } else { lit[i] = v3(0.62, 0.20, 0.0) }
+        }
+    }
+    lit = soothe(spots, lit, fr.w, fr.h, 1)
+    let gone = [s.deep < 0.0 for s in spots]
+    for ring in 0..10 {
+        let fresh: Vec<(u64, V3)> = []
+        for y in 0..fr.h { for x in 0..fr.w {
+            let at = y * fr.w + x
+            if !gone[at] { continue }
+            let sum = V3 {}
+            let n: f32 = 0.0
+            for q in [(0u64, 1u64), (2, 1), (1, 0), (1, 2)] {
+                let u = x + q.0
+                let v = y + q.1
+                if u == 0 || v == 0 || u > fr.w || v > fr.h || gone[(v - 1) * fr.w + u - 1] { continue }
+                sum = sum.add(lit[(v - 1) * fr.w + u - 1])
+                n += 1.0
+            }
+            if n > 0.0 { fresh.push((at, sum.mul(1.0 / n))) }
+        } }
+        for q in fresh { lit[q.0] = q.1; gone[q.0] = false }
+    }
+    let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
+    for i in 0..lit.len() {
+        out[i * 4] = (std.f32.sqrt(1.0 - std.f32.exp(-lit[i].x * 1.8)) * 255.0 + 0.5).to_u8()
+        out[i * 4 + 1] = (std.f32.sqrt(1.0 - std.f32.exp(-lit[i].y * 1.8)) * 255.0 + 0.5).to_u8()
+        out[i * 4 + 2] = (kind[i] * 255.0 + 0.5).to_u8()
+    }
+    Chart { w: fr.w, h: fr.h, px: out }
+}
+
+fn Scene.open_above(sc: Scene, p: V3, lean: f32, tries: u64, far: f32, mut d: Dice) -> f32 {
+    let n: f32 = 0.0
+    let turn = d.roll() * TAU
+    for i in 0..tries {
+        let a = turn + f(i) * 2.399963
+        let r = lean * sqrt((f(i) + 0.5) / f(tries))
+        if !sc.all.blocked(p, v3(cos(a) * r, 1.0, sin(a) * r).norm(), 0.0, far) { n += 1.0 }
+    }
+    n / f(tries)
+}
+
+fn from_edge(mark: [bool], w: u64, h: u64, most: u64) -> Vec<f32> needs { std.tasks.Tasks } {
+    let side = Vec.filled<f32>(w * h, f(most))
+    std.tasks.par_for_chunks_mut(mut side, w, { y, mut run =>
+        for want in [true, false] {
+            let last: f32 = 1.0e6
+            for x in 0..w { if mark[y * w + x] == want { last = 0.0 } else { last += 1.0; if mark[y * w + x] != want { run[x] = min(run[x], last) } } }
+            last = 1.0e6
+            for q in 0..w { let x = w - 1 - q; if mark[y * w + x] == want { last = 0.0 } else { last += 1.0; if mark[y * w + x] != want { run[x] = min(run[x], last) } } }
+        }
+    })
+    let out = Vec.filled<f32>(w * h, 0.0)
+    std.tasks.par_for_chunks_mut(mut out, w, { y, mut run =>
+        for x in 0..w {
+            let mine = mark[y * w + x]
+            let best = side[y * w + x]
+            for k in 1..most {
+                let dy = f(k)
+                if dy >= best { break }
+                for v in [y - umin(y, k), umin(y + k, h - 1)] {
+                    if v == y { continue }
+                    let r = if mark[v * w + x] != mine { 0.0 } else { side[v * w + x] }
+                    let q = sqrt(r * r + dy * dy)
+                    if q < best { best = q }
+                }
+            }
+            run[x] = if mine { best - 0.5 } else { 0.5 - best }
+        }
+    })
+    out
+}
+
+fn softened(a: [f32], w: u64, h: u64, wide: u64) -> Vec<f32> needs { std.tasks.Tasks } {
+    let c = [q for q in a]
+    let each = 1.0 / f(wide * 2 + 1)
+    for turn in 0..4 {
+        let across = turn % 2 == 0
+        let from = c.clone()
+        let row = if across { w } else { h }
+        let rows = [q for q in 0..(if across { h } else { w })]
+        let done = std.tasks.par_map_dynamic(rows, 16, { q =>
+            let out: Vec<f32> = []
+            for i in 0..row {
+                let sum: f32 = 0.0
+                for k in 0..wide * 2 + 1 { let j = umin(i + k - umin(i + k, wide), row - 1); sum += from[nth(across, w, q, j)] }
+                out.push(sum * each)
+            }
+            out
+        })
+        for q in 0..done.len() { for i in 0..row { c[nth(across, w, q, i)] = done[q][i] } }
+    }
+    c
+}
+
+pub fn in_weather(name: str, move room: Room, dim: f32) -> Chart needs { std.tasks.Tasks } {
+    let fr = Frame { east: room.kit.east * dim, ..room.frame(dim) }
+    let scene = Scene.new(room.kit.tris, room.looks, room.paints, room.day)
+    let spots = look_once(scene.all, scene.tris, room.looks, fr)
+    join_chart(mut spots, room.looks, fr)
+    verge_chart(mut spots, fr)
+    let looks = room.looks
+    let high = v3(-0.42, 0.84, 0.35).norm()
+    let found = Vec.filled<V3>(fr.w * fr.h, V3 {})
+    std.tasks.par_for_chunks_mut(mut found, fr.w * 4, { b, mut rows =>
+        for i in 0..rows.len() {
+            let at = b * 4 * fr.w + i
+            let s = spots[at]
+            let x = f(i % fr.w) + 0.5
+            let y = f(b * 4 + i / fr.w) + 0.5
+            let d = dice(at.to_u32() + 77)
+            if s.deep < 0.0 { rows[i] = v3(0.0, 1.0, 1.0); continue }
+            let p = fr.at(x, y, s.deep)
+            let to = fr.way(x, y, s.deep)
+            let lk = looks[s.look.to_u64()]
+            let snow: f32 = 0.0
+            let warm = sheltered(name, p)
+            if !warm && s.flat.y > 0.10 && (lk.glow <= 0.0 || lk.daylit) && lk.lay != Lay.Water && s.look != FOAM {
+                let hold = drift_hold(name, p, fr.east / dim)
+                if hold > 0.0 {
+                    let open = scene.open_above(p.go(s.flat, 0.012), 0.45, 14, drift_reach(p), mut d)
+                    snow = step(0.14, 0.42, s.flat.y) * step(0.30, 0.80, open) * hold
+                }
+            }
+            let air: f32 = 0.0
+            for k in 0..6 {
+                let z = mix(min(p.z + 0.05, 0.0), min(max(p.z, 0.0), 0.0), (f(k) + d.roll()) / 6.0)
+                let q = if p.z >= -0.05 { p.go(to, -0.10 - 0.8 * f(k) / 6.0) } else { p.go(to, (z - p.z) / to.z) }
+                air += scene.open_above(q, 0.12, 2, drift_reach(p), mut d) / 6.0
+            }
+            let top: f32 = 0.0
+            let face = s.flat.dot(high)
+            if face > 0.0 {
+                for k in 0..8 { if !scene.day.underground(p, high) && !scene.all.blocked(p.go(s.flat, 0.012), high.add(v3(d.sway(0.05), d.sway(0.05), d.sway(0.05))).norm(), 0.0, 60.0) { top += 0.125 } }
+                top *= sqrt(face)
+            }
+            rows[i] = v3(snow, if warm { min(air, 0.42) } else { air }, top)
+        }
+    })
+    let cap = Vec.filled<f32>(fr.w * fr.h, 0.0)
+    for y in 0..fr.h { for x in 0..fr.w {
+        let at = y * fr.w + x
+        let much = found[at].x
+        if much < 0.3 { continue }
+        cap[at] = max(cap[at], much)
+        let tall = (dim * (0.075 + 0.045 * noise2(f(x) / dim * 1.7, f(y) / dim * 1.7, 881)) * much).to_u64()
+        for k in 1..tall + 1 {
+            if k > y { break }
+            let up = (y - k) * fr.w + x
+            if spots[up].deep >= 0.0 && spots[up].deep < spots[at].deep - 0.03 { break }
+            cap[up] = max(cap[up], much)
+        }
+    } }
+    let soft = softened(cap, fr.w, fr.h, 1)
+    let mark = [q > 0.45 for q in soft]
+    let far = from_edge(mark, fr.w, fr.h, 12)
+    let fair = softened(far, fr.w, fr.h, 1)
+    let air = softened([q.y for q in found], fr.w, fr.h, 2)
+    let top = soothe(spots, [v3(q.z, q.z, q.z) for q in found], fr.w, fr.h, 1)
+    let out = Vec.filled<u8>(fr.w * fr.h * 4, 255)
+    for i in 0..fair.len() {
+        let edge = max(0.5 + fair[i] / 22.0, 0.15)
+        if edge < 0.5 && spots[i].deep >= 0.0 && lies(spots[i].look, looks[spots[i].look.to_u64()]) == 0.65 { edge = (edge - 0.36) * 3.5 }
+        out[i * 4] = (sat(edge) * 255.0 + 0.5).to_u8()
+        out[i * 4 + 1] = (sat(air[i]) * 255.0 + 0.5).to_u8()
+        out[i * 4 + 2] = (sat(if spots[i].deep < 0.0 { 1.0 } else { top[i].x }) * 255.0 + 0.5).to_u8()
+    }
+    Chart { w: fr.w, h: fr.h, px: out }
+}

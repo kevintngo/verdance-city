@@ -1,0 +1,341 @@
+namespace town
+
+@derive(Copy, std.Eq)
+pub enum Act {
+    Stand, Listen, Folded, Chat, Wave, Clap, Point, Fan, Lean, Jig
+    Stroll, Dash
+    Sit, Talk, Cheer, Eat, Sew, Comb, Bathe, Drive
+    Violin, Cello, Flute, Lute, Drum, Piano
+    Paint, Water, Plant, Sweep, Knead, Hammer, Sell, Peer, Stir, Chop, Bake, Weave, Shape, Hang, Press, Grind, Tinker, Climb
+    Kneel, Feed
+    Dog, Duck
+    Streak, Glint, Splash, Petal
+}
+fn arm_to(x: f32, y: f32, z: f32, grip: u32) -> Arm2 { reach(v3(x, y, z), v3(0.80, -0.75, -0.25), V3 {}, V3 {}, grip) }
+fn arm_so(x: f32, y: f32, z: f32, along: V3, palm: V3, grip: u32) -> Arm2 { reach(v3(x, y, z), v3(0.80, -0.75, -0.25), along, palm, grip) }
+fn flipped(a: Arm2) -> Arm2 { Arm2 { to: v3(-a.to.x, a.to.y, a.to.z), along: v3(-a.along.x, a.along.y, a.along.z), palm: v3(-a.palm.x, a.palm.y, a.palm.z), ..a } }
+fn Pose.lean(p: Pose, chest: V3, head: V3) -> Pose { Pose { chest: p.chest.add(chest), head: p.head.add(head), ..p } }
+fn heave(t: f32) -> f32 { 0.5 - 0.5 * cos(t * TAU) }
+fn between_(t: f32, a: f32, b: f32, w: f32) -> f32 { step(a, a + w, t) * step(b, b - w, t) }
+
+fn kneeling(t: f32) -> Pose {
+    let b = sin(t * TAU)
+    Pose {
+        hips: v3(0.0, -0.225, 0.0), chest: v3(0.0, 0.03 + 0.012 * b, 0.0),
+        foot_l: v3(0.058, 0.060, -0.205), foot_r: v3(-0.058, 0.060, -0.205), tip: v2(-1.25, -1.25), out_: v2(0.05, 0.05), knees: v3(0.0, -0.75, 0.6), beat: t * TAU,
+    }
+}
+
+fn crouching(t: f32) -> Pose {
+    let b = sin(t * TAU)
+    Pose {
+        hips: v3(0.0, -0.235, 0.0), hip_turn: v3(0.0, 0.16, 0.0), chest: v3(0.0, 0.30 + 0.03 * b, 0.0), head: v3(0.05 * b, 0.02, 0.0),
+        foot_l: v3(0.080, ANKLE, 0.150), foot_r: v3(-0.070, 0.070, -0.190), tip: v2(0.0, -1.15), out_: v2(0.12, 0.05), knees: v3(0.10, 0.15, 1.0), beat: t * TAU, face: .Down,
+    }
+}
+fn perhaps_seated(d: Doing, t: f32, high: f32) -> Pose { if d.high > 0.12 && d.far > 0.5 { seated(t, high) } else { stand(t, d.side) } }
+fn planted(t: f32) -> Pose { Pose { foot_l: v3(0.078, ANKLE, 0.020), foot_r: v3(-0.078, ANKLE, -0.030), hip_turn: V3 {}, ..stand(t, 1.0) } }
+fn on_hip() -> Arm2 { reach(v3(0.128, 0.590, 0.036), v3(1.0, 0.0, -0.30), v3(-0.5, -0.4, 0.5), v3(0.0, 0.2, 1.0), 2) }
+fn on_hip_right() -> Arm2 { reach(v3(-0.128, 0.590, 0.036), v3(1.0, 0.0, -0.30), v3(0.5, -0.4, 0.5), v3(0.0, 0.2, 1.0), 2) }
+
+pub fn pose_of(d: Doing, t: f32, b: Body) -> Pose {
+    let s = TALL / b.tall
+    let high = d.high * s
+    let far = d.far * s
+    let w = sin(t * TAU)
+    let c1 = cos(t * TAU)
+    let w2 = sin(t * TAU * 2.0)
+    let p = match d.act {
+        .Stand => stand(t, d.side)
+        .Stroll => stroll(t, d.gait)
+        .Dash => dash(t)
+        .Drive => {
+            let p = seated(0.0, high)
+            let o = p.hips.y
+            Pose { face: .Glad, hips: p.hips.add(v3(0.0, 0.006 * w2, 0.0)), head: v3(-0.22, 0.03 * w2, 0.0), beat: t * TAU, ..p.arms(
+                arm_so(0.062, 0.700 + o + 0.008 * w2, 0.235, v3(-0.35, 0.15, 0.9), v3(-0.7, 0.0, -0.3), 1),
+                arm_so(-0.062, 0.700 + o - 0.008 * w2, 0.235, v3(0.35, 0.15, 0.9), v3(0.7, 0.0, -0.3), 1)) }
+        }
+        .Folded => folded(t, d.side)
+        .Chat => chatting(t, d.side)
+        .Wave => waving(t, d.side)
+        .Clap => clapping(t, stand(t, d.side))
+        .Listen => {
+            let nod = between_(t, 0.15, 0.45, 0.08) * sin(t * TAU * 5.0)
+            stand(t, d.side).lean(V3 {}, v3(-0.05, 0.05 * nod + 0.03, 0.05 * w)).arms(
+                reach(v3(0.024, 0.615, -0.128), v3(1.0, 0.0, -0.5), v3(-0.9, -0.3, 0.0), v3(0.0, 0.2, -1.0), 0),
+                reach(v3(-0.034, 0.600, -0.126), v3(1.0, 0.0, -0.5), v3(0.9, -0.3, 0.0), v3(0.0, 0.2, -1.0), 0))
+        }
+        .Lean => {
+            let q = planted(t)
+            Pose { hips: v3(0.0, -0.030, -0.070), hip_turn: v3(0.0, 0.10, 0.0), chest: v3(0.05 * w, 0.20, 0.0), head: v3(0.16 * w * d.side, -0.16 + 0.02 * w2, 0.05 * w), ..q.arms(
+                reach(v3(0.040, far + 0.050, 0.200), v3(0.9, -0.55, 0.0), v3(-0.9, 0.05, 0.3), v3(0.0, -1.0, 0.0), 0),
+                reach(v3(-0.050, far + 0.062, 0.215), v3(0.9, -0.55, 0.0), v3(0.9, 0.05, 0.3), v3(0.0, -1.0, 0.0), 0)) }
+        }
+        .Point => {
+            let up = between_(t, 0.10, 0.85, 0.12)
+            Pose { face: if up > 0.5 { .Talk } else { .Calm }, ..stand(t, d.side).lean(v3(-0.18 * up, 0.0, 0.0), v3(-0.14 * up, -0.08 * up, 0.0)).arms(
+                on_hip(),
+                arm_so(mix(-0.17, -0.300, up), mix(0.66, 0.960, up) + 0.010 * w2, mix(0.12, 0.215, up), v3(-0.45, 0.35 * up, 0.75), v3(0.3, -0.9, 0.0), 2)) }
+        }
+        .Fan => {
+            let q = sin(t * TAU * 4.0)
+            let p = perhaps_seated(d, t, high)
+            let o = p.hips.y
+            let right = arm_so(-0.120 - 0.010 * q, 0.800 + o, 0.195, v3(0.25 + 0.20 * q, 0.9, 0.1), v3(0.3, 0.0, -0.95), 1)
+            if o < -0.10 { return Pose { head: v3(0.14 + 0.08 * w, 0.0, 0.05), right, face: .Glad, ..p } }
+            p.lean(V3 {}, v3(0.12, -0.02, 0.06)).arms(on_hip(), right)
+        }
+        .Jig => {
+            let g = sin(t * TAU)
+            let l = max(g, 0.0)
+            let r = max(-g, 0.0)
+            Pose {
+                hips: v3(0.012 * g, 0.026 * abs(g) - 0.014, 0.0), hip_turn: v3(0.12 * g, 0.0, 0.03 * g), chest: v3(-0.10 * g, -0.02, -0.05 * g), head: v3(0.08 * g, -0.04, 0.09 * g),
+                foot_l: v3(0.062 + 0.05 * l, ANKLE + 0.115 * l + 0.012 * r, 0.150 * l), foot_r: v3(-0.062 - 0.05 * r, ANKLE + 0.115 * r + 0.012 * l, 0.150 * r), tip: v2(0.35 * l - 0.35 * r, 0.35 * r - 0.35 * l), out_: v2(0.25, 0.25),
+                left: if d.side < 0.0 { reach(v3(0.250, 1.120 + 0.03 * w2, 0.030), v3(1.0, -0.6, 0.0), v3(0.2, 0.95, 0.0), v3(0.0, 0.0, 1.0), 2) } else { on_hip() }, right: on_hip_right(),
+                wind: v3(0.0, 0.016 * abs(g), 0.0), beat: t * TAU, face: .Laugh,
+            }
+        }
+        .Sit => seated(t, high)
+        .Talk => {
+            let p = seated(t, high)
+            let o = p.hips.y
+            Pose { face: .Talk, chest: v3(0.10 * w * d.side, 0.05, 0.0), head: v3(0.16 * d.side + 0.08 * w, 0.02 * w2, 0.06 * w), right: arm_so(-0.195 - 0.03 * w, 0.760 + o + 0.035 * w2, 0.185 + 0.02 * w, v3(-0.15, 0.55 + 0.35 * w2, 0.75), v3(0.45, 0.65, 0.0), 0), ..p }
+        }
+        .Cheer => clapping(t, seated(t, high))
+        .Eat => {
+            let p = seated(t, high)
+            let o = p.hips.y
+            let up = between_(t, 0.35, 0.70, 0.18)
+            Pose { chest: v3(0.0, 0.10, 0.0), head: v3(0.06 * w, 0.06, 0.0), face: if up > 0.8 { .Glad } else { .Calm }, ..p.arms(
+                arm_so(0.105, far + 0.040, 0.190, v3(-0.6, -0.1, 0.6), v3(0.0, -1.0, 0.0), 0),
+                arm_so(mix(-0.085, -0.075, up), mix(far + 0.075, 0.985 + o, up), mix(0.205, 0.190, up), v3(0.55, mix(-0.1, 0.45, up), 0.55), v3(0.3, -0.6, -0.4), 1)) }
+        }
+        .Sew => {
+            let pull = between_(t, 0.35, 0.85, 0.20)
+            let p = perhaps_seated(d, t, high)
+            let y = if p.hips.y < -0.10 { high + 0.235 } else { 0.70 }
+            Pose { face: .Down, chest: v3(-0.05 * pull, 0.08, 0.0), head: v3(0.10 - 0.12 * pull, 0.16, 0.05), ..p.arms(
+                arm_so(0.066, y, 0.185, v3(-0.65, 0.20, 0.5), v3(0.0, -0.3, -0.9), 1),
+                arm_so(mix(-0.040, -0.215, pull), y + mix(0.010, 0.120, pull), mix(0.195, 0.180, pull), v3(0.55, 0.10, 0.6), v3(0.2, -0.8, -0.2), 1)) }
+        }
+        .Comb => {
+            let g = t * 2.0 - std.f32.floor(t * 2.0)
+            let down = step(0.0, 0.75, g) * step(1.0, 0.90, g)
+            let p = perhaps_seated(d, t, high)
+            let o = p.hips.y
+            Pose { head: v3(0.22, 0.02, 0.10), ..p.arms(
+                arm_so(0.200, 0.780 + o, 0.120, v3(0.10, 0.7, 0.3), v3(-0.8, 0.0, 0.0), 0),
+                arm_so(-0.285, mix(1.150, 0.860, down) + o, 0.085, v3(0.30, 0.7, -0.1), v3(0.9, 0.0, 0.1), 1)) }
+        }
+        .Bathe => {
+            let q = seated(t, high)
+            Pose { face: .Glad, hip_turn: v3(0.0, -0.20, 0.0), chest: v3(0.0, -0.03 + 0.012 * w, 0.0), head: v3(0.10 * w, -0.04, 0.07 * w), ..q.arms(
+                reach(v3(0.330, far + 0.030, 0.090), v3(0.6, -0.2, -0.8), v3(0.35, -0.35, 0.8), v3(0.0, -1.0, 0.0), 0),
+                reach(v3(-0.330, far + 0.030, 0.090), v3(0.6, -0.2, -0.8), v3(-0.35, -0.35, 0.8), v3(0.0, -1.0, 0.0), 0)) }
+        }
+        .Violin => {
+            let long = 0.075 + 0.190 * heave(t)
+            let p = perhaps_seated(d, t, high)
+            let v = violin_at(p.hips.y)
+            let h = v.point(v3(0.0, 0.036, 0.118)).go(BOWING, long)
+            Pose { face: .Glad, chest: v3(0.10 + 0.07 * w, 0.02 + 0.03 * w, 0.03 * w), head: v3(0.34, 0.04 + 0.04 * w, 0.16), ..p.arms(
+                reach(v.point(v3(0.0, -0.052, 0.265)), v3(0.35, -1.0, 0.1), v3(-0.35, 0.90, 0.05), v3(-0.6, 0.2, -0.75), 1),
+                reach(h.add(v3(-0.030, 0.022, -0.030)), v3(0.9, -0.35, 0.0), v3(0.62, -0.42, 0.45), v3(0.2, -0.9, -0.3), 1)) }
+        }
+        .Cello => {
+            let long = 0.070 + 0.200 * heave(t)
+            let p = seated(t, high)
+            let o = p.hips.y
+            Pose { face: .Glad, chest: v3(-0.05 + 0.08 * w, 0.12 + 0.03 * w, 0.0), head: v3(0.14, 0.06 + 0.05 * w, 0.08), foot_l: v3(0.175, ANKLE, 0.225), foot_r: v3(-0.175, ANKLE, 0.225), out_: v2(0.45, 0.45), knees: v3(0.75, 0.55, 0.6), ..p.arms(
+                arm_so(0.215, 0.800 + o + 0.030 * sin(t * TAU + 1.0), 0.175, v3(-0.80, 0.3, 0.15), v3(-0.3, 0.0, -0.9), 1),
+                reach(v3(-0.030 - long, 0.635 + o, 0.215), v3(0.8, -0.5, -0.2), v3(0.7, -0.35, 0.45), v3(0.2, -0.9, -0.3), 1)) }
+        }
+        .Flute => {
+            let q = perhaps_seated(d, t, high)
+            let o = q.hips.y
+            Pose { chest: v3(-0.05 + 0.06 * w, 0.0, 0.03 * w), head: v3(0.10 + 0.05 * w, 0.02 + 0.03 * w2, -0.08), face: if t < 0.5 { .Down } else { .Calm }, ..q.arms(
+                arm_so(-0.075, 1.000 + o, 0.205, v3(-0.45, 0.60, 0.10), v3(-0.2, 0.3, -0.9), 1),
+                arm_so(-0.225, 0.975 + o, 0.190, v3(0.05, 0.85, 0.35), v3(0.1, 0.1, 0.9), 1)) }
+        }
+        .Lute => {
+            let q = perhaps_seated(d, t, high)
+            let o = q.hips.y
+            let strum = sin(t * TAU * 3.0)
+            Pose { face: .Glad, chest: v3(0.06 * w, 0.04, 0.03 * w), head: v3(0.20 + 0.08 * w, 0.06 + 0.05 * w2, 0.09), ..q.arms(
+                arm_so(0.225 + 0.018 * sin(t * TAU + 1.5), 0.765 + o, 0.190, v3(-0.35, 0.80, 0.15), v3(-0.3, 0.2, -0.9), 1),
+                arm_so(-0.140, 0.720 + o + 0.018 * strum, 0.205, v3(0.80, -0.30, 0.10), v3(0.1, 0.0, -1.0), 0)) }
+        }
+        .Piano => {
+            let p = seated(t, high)
+            let a = max(sin(t * TAU * 4.0), 0.0)
+            let c = max(-sin(t * TAU * 4.0), 0.0)
+            Pose { face: .Glad, chest: v3(0.08 * w, 0.10 + 0.03 * w2, 0.05 * w), head: v3(0.10 * w, 0.08 + 0.05 * w2, 0.06 * w), ..p.arms(
+                arm_so(0.110 + 0.040 * w, far + 0.052 + 0.016 * a, 0.250, v3(-0.12, -0.25, 0.9), v3(0.0, -1.0, 0.0), 0),
+                arm_so(-0.110 + 0.050 * sin(t * TAU + 1.2), far + 0.052 + 0.016 * c, 0.250, v3(0.12, -0.25, 0.9), v3(0.0, -1.0, 0.0), 0)) }
+        }
+        .Drum => {
+            let a = max(sin(t * TAU * 2.0), 0.0)
+            let c = max(-sin(t * TAU * 2.0), 0.0)
+            let q = perhaps_seated(Doing { far: 1.0, ..d }, t, high)
+            let o = if q.hips.y < -0.10 { q.hips.y } else { 0.0 }
+            Pose { face: .Laugh, head: v3(0.10 * w, 0.04 + 0.05 * w2, 0.05 * w), chest: v3(0.08 * w2, 0.02, 0.0), ..q.arms(
+                arm_so(0.120, 0.715 + o + 0.085 * a, 0.175, v3(-0.40, -0.05 + 0.75 * a, 0.65), v3(-0.3, -0.9, 0.0), 1),
+                arm_so(-0.120, 0.715 + o + 0.085 * c, 0.175, v3(0.40, -0.05 + 0.75 * c, 0.65), v3(0.3, -0.9, 0.0), 1)) }
+        }
+        .Paint => {
+            let go = between_(t, 0.62, 0.95, 0.10)
+            let q = perhaps_seated(d, t, high)
+            let o = q.hips.y
+            let x = -0.075 + 0.060 * sin(t * TAU * 2.0) * (1.0 - go)
+            let y = 0.880 + 0.055 * cos(t * TAU * 3.0) * (1.0 - go)
+            Pose { face: if go > 0.5 { .Down } else { .Calm }, ..q.lean(v3(0.0, 0.05, 0.0), v3(mix(0.0, 0.24, go), mix(0.02, 0.18, go), 0.05)).arms(
+                arm_so(0.125, 0.705 + o, 0.150, v3(-0.45, 0.10, 0.8), v3(0.0, 1.0, 0.0), 1),
+                arm_so(mix(x, 0.02, go), mix(y, 0.790, go) + o, mix(0.285, 0.190, go), v3(0.10, mix(0.35, -0.2, go), 0.9), v3(0.5, -0.8, 0.0), 1)) }
+        }
+        .Water => {
+            Pose { face: .Glad, ..stand(t, d.side).lean(v3(-0.10 + 0.10 * w, 0.12, 0.0), v3(0.0, 0.12, 0.0)).arms(
+                arm_so(0.050 + 0.03 * w, 0.640, 0.220, v3(-0.6, -0.4, 0.5), v3(-0.2, 0.5, -0.6), 1),
+                arm_so(-0.090 + 0.03 * w, 0.690, 0.190, v3(0.10, -0.55, 0.8), v3(0.8, 0.0, 0.0), 1)) }
+        }
+        .Plant => {
+            let dig = sin(t * TAU * 2.0)
+            crouching(t).arms(
+                arm_so(0.075, 0.130 + 0.012 * w, 0.290, v3(-0.35, -0.75, 0.4), v3(-0.6, 0.0, -0.4), 0),
+                arm_so(-0.055 + 0.02 * w, 0.170 + 0.036 * dig, 0.290 + 0.018 * dig, v3(0.10, -0.75, 0.5), v3(0.6, -0.2, -0.3), 1))
+        }
+        .Sweep => {
+            let x = 0.16 * w
+            Pose { hip_turn: v3(-0.16 * w, 0.06, 0.0), chest: v3(-0.30 * w, 0.12, 0.0), head: v3(0.12 * w, 0.14, 0.0), foot_l: v3(0.080, ANKLE, 0.085), foot_r: v3(-0.080, ANKLE, -0.065), beat: t * TAU, ..stand(t, 1.0).arms(
+                arm_to(0.030 - x * 0.25, 0.800, 0.170, 1),
+                arm_to(-0.055 + x * 0.42, 0.600, 0.235, 1)) }
+        }
+        .Knead => {
+            let g = heave(t * 2.0)
+            Pose { hips: v3(0.0, -0.008 * g, 0.018 * g), hip_turn: v3(0.0, 0.08, 0.0), chest: v3(0.10 * w, 0.16 + 0.12 * g, 0.0), head: v3(0.0, 0.08, 0.0), foot_l: v3(0.080, ANKLE, 0.055), foot_r: v3(-0.080, ANKLE, -0.075), ..stand(t, 1.0).arms(
+                arm_so(0.060, far + 0.072 - 0.012 * g, mix(0.215, 0.295, g), v3(-0.35, -0.35, 0.8), v3(0.0, -1.0, 0.2), 2),
+                arm_so(-0.060, far + 0.072 - 0.012 * g, mix(0.215, 0.295, g), v3(0.35, -0.35, 0.8), v3(0.0, -1.0, 0.2), 2)) }
+        }
+        .Hammer => {
+            let a = t * 2.0 - std.f32.floor(t * 2.0)
+            let up = if a < 0.70 { step(0.0, 0.62, a) } else { 1.0 - step(0.70, 0.92, a) }
+            let q = perhaps_seated(Doing { far: if d.high > 0.12 && d.gait < 0.5 { 1.0 } else { 0.0 }, ..d }, t, high)
+            let o = if q.hips.y < -0.10 { q.hips.y } else { 0.0 }
+            Pose { face: .Down, chest: v3(-0.12 * up, 0.18 - 0.08 * up, 0.0), head: v3(0.0, 0.12, 0.0), ..q.arms(
+                arm_so(0.075, far + 0.062, 0.235, v3(-0.35, -0.10, 0.8), v3(0.0, -1.0, 0.0), 1),
+                arm_so(mix(-0.070, -0.190, up), mix(far + 0.095, 0.960 + o, up), mix(0.240, 0.115, up), v3(0.10, mix(-0.05, 0.95, up), mix(0.9, 0.2, up)), v3(0.9, 0.0, -0.1), 1)) }
+        }
+        .Tinker => {
+            let q = perhaps_seated(Doing { far: if d.high > 0.12 { 1.0 } else { 0.0 }, ..d }, t, high)
+            Pose { face: .Down, chest: v3(0.02 * w, 0.18, 0.0), head: v3(0.06 * w, 0.18, 0.08), ..q.arms(
+                arm_so(0.065, far + 0.060, 0.215, v3(-0.55, 0.05, 0.7), v3(0.0, -0.9, 0.0), 1),
+                arm_so(-0.060 + 0.012 * w2, far + 0.085 + 0.012 * sin(t * TAU * 5.0), 0.225, v3(0.50, -0.25, 0.7), v3(0.2, -0.9, 0.0), 1)) }
+        }
+        .Sell => {
+            let up = between_(t, 0.05, 0.50, 0.10)
+            Pose { face: if up > 0.5 { .Laugh } else { .Talk }, ..stand(t, d.side).lean(v3(0.10 * w, 0.02, 0.0), v3(0.14 * w, -0.05 * up, 0.0)).arms(
+                arm_so(0.225, 0.695 + 0.030 * w2, 0.160, v3(0.35, 0.15, 0.8), v3(-0.2, 0.9, 0.0), 0),
+                arm_so(mix(-0.225, -0.190, up), mix(0.685, 0.890, up) + 0.012 * w2, mix(0.155, 0.215, up), v3(-0.15, mix(0.1, 0.75, up), 0.7), v3(0.3, 0.8, 0.0), 1)) }
+        }
+        .Peer => {
+            let down = sat((1.17 - far) / 0.42)
+            let y = 0.62 * down
+            Pose { hips: v3(0.0, -0.01 - 0.03 * down, -0.06 * down), hip_turn: v3(0.0, y * 0.7, 0.0), chest: v3(0.03 * w, y * 0.8, 0.0), head: v3(0.0, -y * 0.95, 0.04 * w), foot_l: v3(0.075, ANKLE, 0.055), foot_r: v3(-0.075, ANKLE, -0.085), ..stand(t, 1.0).arms(
+                reach(v3(0.080, far - 0.060, 0.235 + 0.10 * down), v3(0.7, -0.7, -0.2), v3(-0.3, 0.5, 0.7), v3(-0.6, 0.0, 0.2), 1),
+                reach(v3(-0.034, 0.620 - 0.05 * down, -0.130 - 0.06 * down), v3(0.9, 0.0, -0.5), v3(0.9, -0.3, 0.0), v3(0.0, 0.2, -1.0), 0)) }
+        }
+        .Stir => {
+            let q = planted(t)
+            Pose { face: .Glad, chest: v3(0.10 * w, 0.12, 0.0), head: v3(0.06 * w, 0.10, 0.05), ..q.arms(
+                if d.side < 0.0 { arm_so(0.105, far + 0.030, 0.215, v3(-0.4, -0.3, 0.7), v3(0.0, -0.9, 0.0), 1) } else { on_hip() },
+                arm_so(-0.055 + 0.050 * c1, max(far + 0.140, 0.72), 0.225 + 0.035 * w, v3(0.35, -0.25, 0.7), v3(0.3, -0.8, 0.0), 1)) }
+        }
+        .Chop => {
+            let a = t * 4.0 - std.f32.floor(t * 4.0)
+            let up = sin(PI * a)
+            let q = planted(t)
+            Pose { face: .Down, chest: v3(-0.05, 0.14, 0.0), head: v3(0.03 * w, 0.12, 0.0), ..q.arms(
+                arm_so(0.075, far + 0.045, 0.235, v3(-0.55, -0.15, 0.6), v3(0.0, -1.0, 0.0), 0),
+                arm_so(-0.085, far + 0.068 + 0.050 * up, 0.225, v3(0.25, -0.05 + 0.25 * up, 0.8), v3(0.5, -0.7, 0.0), 1)) }
+        }
+        .Bake => {
+            let g = heave(t)
+            let m = if d.side < 0.0 { -1.0f32 } else { 1.0 }
+            let front = arm_so(0.090, far, mix(0.180, 0.290, g), v3(-0.6, -0.1, 0.6), v3(0.0, 0.9, 0.0), 1)
+            let rear = arm_so(-0.085, far + 0.010, mix(-0.010, 0.120, g), v3(0.6, -0.2, 0.6), v3(0.0, -0.9, 0.0), 1)
+            let q = Pose { hips: v3(0.0, -0.030, 0.030 * g), hip_turn: v3(0.25 * m, 0.05, 0.0), chest: v3(0.12 * m, 0.08 + 0.12 * g, 0.0), head: v3(-0.30 * m, 0.04, 0.0), foot_l: v3(0.085, ANKLE, 0.120 * m), foot_r: v3(-0.085, ANKLE, -0.120 * m), beat: t * TAU, ..stand(t, 1.0) }
+            if m > 0.0 { q.arms(front, rear) } else { q.arms(flipped(rear), flipped(front)) }
+        }
+        .Weave => {
+            let q = seated(t, high)
+            let g = between_(t, 0.38, 0.52, 0.05) + between_(t, 0.88, 1.02, 0.05)
+            Pose { face: .Down, chest: v3(0.12 * w, 0.12 - 0.06 * g, 0.0), head: v3(0.10 * w, 0.12, 0.0), ..q.arms(
+                arm_so(0.150 + 0.030 * w, far + 0.050, 0.205 + 0.045 * (1.0 - g), v3(-0.25, 0.0, 0.9), v3(-0.3, -0.7, 0.0), 1),
+                arm_so(-0.150 + 0.030 * w, far + 0.050, 0.205 + 0.045 * (1.0 - g), v3(0.25, 0.0, 0.9), v3(0.3, -0.7, 0.0), 1)) }
+        }
+        .Shape => {
+            let q = seated(t, high)
+            let g = heave(t)
+            Pose { face: .Down, chest: v3(0.02 * w2, 0.18 - 0.03 * g, 0.0), head: v3(0.03 * w, 0.12, 0.04), foot_l: v3(0.150, ANKLE, 0.215), foot_r: v3(-0.150, ANKLE, 0.200), out_: v2(0.4, 0.4), knees: v3(0.75, 0.6, 0.5), ..q.arms(
+                arm_so(0.092, far + 0.030 + 0.070 * g, 0.215, v3(-0.45, 0.05, 0.75), v3(-0.9, 0.0, -0.1), 2),
+                arm_so(-0.092, far + 0.030 + 0.070 * g, 0.215, v3(0.45, 0.05, 0.75), v3(0.9, 0.0, -0.1), 2)) }
+        }
+        .Hang => {
+            let g = between_(t, 0.05, 0.55, 0.12)
+            Pose { hips: v3(0.0, 0.016, 0.0), tip: v2(-0.30, -0.30), foot_l: v3(0.062, ANKLE + 0.018, 0.0), foot_r: v3(-0.062, ANKLE + 0.018, 0.0), chest: v3(0.10 * w, -0.05, 0.03 * w), head: v3(0.14 * w, -0.16, 0.0), beat: t * TAU, ..stand(t, 1.0).arms(
+                reach(v3(0.245, mix(1.030, 1.110, g), 0.130), v3(1.0, -0.6, 0.0), v3(-0.15, 0.95, 0.15), v3(-0.4, 0.0, 0.8), 1),
+                reach(v3(-0.245, mix(1.110, 1.030, g), 0.130), v3(1.0, -0.6, 0.0), v3(0.15, 0.95, 0.15), v3(0.4, 0.0, 0.8), 1)) }
+        }
+        .Press => {
+            let g = between_(t, 0.20, 0.75, 0.22)
+            Pose { hips: v3(0.0, -0.030, -0.045 * g), hip_turn: v3(0.18 * g, -0.10 * g, 0.0), chest: v3(0.20 * g, 0.06 - 0.16 * g, 0.0), head: v3(-0.20 * g, 0.02, 0.0), foot_l: v3(0.085, ANKLE, 0.130), foot_r: v3(-0.085, ANKLE, -0.110), beat: t * TAU, ..stand(t, 1.0).arms(
+                arm_so(0.050, far, mix(0.285, 0.170, g), v3(-0.7, 0.2, 0.5), v3(0.0, -0.8, 0.0), 1),
+                arm_so(-0.040, far + 0.010, mix(0.290, 0.175, g), v3(0.7, 0.2, 0.5), v3(0.0, -0.8, 0.0), 1)) }
+        }
+        .Grind => {
+            let q = planted(t)
+            Pose { face: .Down, chest: v3(0.03 * w, 0.14, 0.0), head: v3(0.03 * w, 0.12, 0.05), ..q.arms(
+                arm_so(0.075, far + 0.060, 0.215, v3(-0.5, -0.1, 0.6), v3(-0.8, 0.0, 0.0), 1),
+                arm_so(-0.030 + 0.022 * cos(t * TAU * 2.0), far + 0.165 + 0.010 * w2, 0.225 + 0.018 * w2, v3(0.25, -0.35, 0.7), v3(0.6, -0.4, 0.0), 1)) }
+        }
+        .Climb => {
+            let up = between_(t, 0.20, 0.75, 0.16)
+            Pose { hips: v3(0.0, -0.030, 0.0), foot_l: v3(0.060, ANKLE, 0.050), foot_r: v3(-0.060, ANKLE + 0.155, 0.095), chest: v3(-0.12 * up, -0.02, -0.05 * up), head: v3(-0.22 * up, -0.08 * up, 0.0), knees: v3(0.35, 0.1, 1.0), beat: t * TAU, ..stand(t, 1.0).arms(
+                arm_so(0.105, 0.860, 0.190, v3(-0.7, 0.4, 0.4), v3(0.0, -0.2, -0.9), 1),
+                arm_so(mix(-0.120, -0.265, up), mix(0.720, 0.940, up), mix(0.150, 0.180, up), v3(-0.2, 0.35, 0.8), v3(0.8, 0.0, 0.0), 1)) }
+        }
+        .Kneel => kneeling(t).lean(V3 {}, v3(0.0, 0.06 + 0.04 * w, 0.0)).arms(
+            arm_so(0.110, max(far + 0.03, 0.330), 0.190, v3(-0.4, -0.5, 0.6), v3(0.0, -1.0, 0.0), 0), arm_so(-0.070 + 0.03 * w, max(far + 0.05, 0.350) + 0.015 * w2, 0.215, v3(0.3, -0.5, 0.6), v3(0.0, -1.0, 0.0), 1))
+        .Feed => {
+            let out = between_(t, 0.35, 0.80, 0.14)
+            Pose { face: .Glad, ..stand(t, d.side).lean(v3(-0.20 * out + 0.08, 0.08, 0.0), v3(-0.10 * out, 0.12, 0.0)).arms(
+                arm_so(0.075, 0.680, 0.155, v3(-0.6, 0.1, 0.6), v3(0.0, 0.8, -0.3), 1),
+                arm_so(mix(0.0, -0.250, out), mix(0.715, 0.700, out) + 0.060 * sin(PI * out), mix(0.175, 0.215, out), v3(mix(0.6, -0.55, out), -0.05, 0.65), v3(0.0, mix(0.6, 0.9, out), 0.0), 0)) }
+        }
+        _ => stand(t, d.side)
+    }
+    let q = Pose { held: d.hold, ..p.carry(d, t) }
+    if d.glance == 0.0 { q } else { Pose { head: q.head.add(v3(d.glance, 0.0, 0.0)), ..q } }
+}
+fn violin_at(up: f32) -> Xf { shift(0.060, 0.930 + up, 0.095).then(turn_y(0.85)).then(turn_x(0.10)).then(turn_z(0.42)) }
+const BOWING: V3 = V3 { x: -0.633, y: -0.406, z: 0.659 }
+
+fn Pose.carry(p: Pose, d: Doing, t: f32) -> Pose {
+    let o = p.hips
+    let w = sin(t * TAU)
+    match d.hold {
+        .Basket => Pose { right: arm_so(-0.145 + o.x, 0.690 + o.y, 0.140, v3(0.45, 0.10, 0.75), v3(0.4, 0.8, 0.0), 1), ..p }
+        .Bouquet => Pose { right: arm_so(-0.052 + o.x, 0.715 + o.y, 0.165, v3(0.55, 0.45, 0.4), v3(0.1, 0.0, -0.9), 1), ..p }
+        .Crate | .Loaf | .Linen => Pose { chest: p.chest.add(v3(0.0, -0.05, 0.0)), left: arm_so(0.145 + o.x, 0.665 + o.y, 0.195, v3(-0.10, 0.0, 0.95), v3(-0.35, 0.9, 0.0), 2), right: arm_so(-0.145 + o.x, 0.665 + o.y, 0.195, v3(0.10, 0.0, 0.95), v3(0.35, 0.9, 0.0), 2), ..p }
+        .Cart | .Push => Pose { hip_turn: p.hip_turn.add(v3(0.0, 0.08, 0.0)), chest: p.chest.add(v3(0.0, 0.05, 0.0)), left: arm_so(0.145 + o.x, 0.620 + o.y, 0.225, v3(-0.05, -0.25, 0.9), v3(0.0, -0.9, -0.2), 1), right: arm_so(-0.145 + o.x, 0.620 + o.y, 0.225, v3(0.05, -0.25, 0.9), v3(0.0, -0.9, -0.2), 1), ..p }
+        .Leash => Pose { chest: v3(p.chest.x, -0.20, p.chest.z), head: p.head.add(v3(-0.08, 0.06, 0.0)), face: .Laugh, left: arm_so(0.055 + o.x, 0.720 + o.y, 0.265, v3(-0.25, 0.10, 0.95), v3(-0.9, 0.0, 0.0), 1), right: arm_so(-0.055 + o.x, 0.690 + o.y, 0.285, v3(0.25, 0.10, 0.95), v3(0.9, 0.0, 0.0), 1), ..p }
+        .Sack => Pose { chest: p.chest.add(v3(0.0, 0.10, 0.0)), right: arm_so(-0.180 + o.x, 0.880 + o.y, 0.090, v3(0.10, 0.45, -0.55), v3(0.2, -0.5, -0.4), 1), ..p }
+        .Cane | .Pack => {
+            let u = t - std.f32.floor(t)
+            if d.act == Act.Stroll { return Pose { right: arm_so(-0.175 + o.x, 0.610 + o.y + 0.012 * w, 0.10 + 0.10 * cos((u - 0.5) * TAU), v3(0.0, -0.45, 0.75), v3(0.35, -0.75, 0.0), 1), ..p } }
+            Pose { right: arm_so(-0.165 + o.x, 0.625 + o.y, 0.155, v3(0.0, -0.45, 0.75), v3(0.35, -0.75, 0.0), 1), ..p }
+        }
+        _ => p
+    }
+}

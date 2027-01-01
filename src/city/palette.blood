@@ -1,0 +1,149 @@
+namespace town
+
+pub const SPRUCE: u32 = 78
+pub const FERN: u32 = 79
+pub const CLOVER: u32 = 80
+pub const LICHEN: u32 = 81
+pub const SUNLEAF: u32 = 82
+pub const CEDAR: u32 = 83
+pub const ASHWOOD: u32 = 84
+pub const CHARCOAL: u32 = 85
+pub const SLATEBLUE: u32 = 86
+pub const CONCRETE: u32 = 87
+pub const BARNRED: u32 = 88
+pub const DENIM: u32 = 89
+pub const KHAKI: u32 = 90
+pub const FOREST: u32 = 91
+pub const MARIGOLD: u32 = 92
+pub const INDIGO: u32 = 93
+pub const OATMEAL: u32 = 94
+pub const SOLARBLUE: u32 = 95
+pub const ALGAE: u32 = 96
+pub const GLOWTEAL: u32 = 97
+pub const GROWPINK: u32 = 98
+pub const LOAM: u32 = 99
+
+pub fn city_paints(mut paints: Vec<V3>) {
+    for c in [v3(0.08, 0.24, 0.19), v3(0.17, 0.38, 0.19), v3(0.31, 0.5, 0.18), v3(0.52, 0.62, 0.22), v3(0.72, 0.72, 0.28), v3(0.62, 0.36, 0.2), v3(0.82, 0.66, 0.46), v3(0.2, 0.21, 0.24), v3(0.36, 0.44, 0.54), v3(0.7, 0.68, 0.63), v3(0.62, 0.2, 0.14), v3(0.24, 0.34, 0.5), v3(0.7, 0.62, 0.44), v3(0.16, 0.32, 0.26), v3(0.92, 0.56, 0.12), v3(0.18, 0.2, 0.4), v3(0.86, 0.8, 0.68), v3(0.1, 0.19, 0.46), v3(0.42, 0.72, 0.22), v3(0.3, 0.86, 0.76), v3(0.92, 0.46, 0.72), v3(0.4, 0.28, 0.19)] { paints.push(c) }
+}
+
+pub const SOLAR: u32 = 108
+pub const CEMENT: u32 = 110
+pub const CEMENT_PLAIN: u32 = 111
+pub const GLULAM: u32 = 113
+pub const GLULAM_UP: u32 = 114
+pub const SIDING: u32 = 115
+pub const CLAPBOARD: u32 = 116
+pub const SLATS: u32 = 117
+pub const STEEL: u32 = 118
+pub const ENAMEL: u32 = 119
+pub const CORRUGATED: u32 = 120
+pub const GLAZING: u32 = 121
+pub const WINDOWGLASS: u32 = 122
+pub const TURF: u32 = 123
+pub const TURF_CUT: u32 = 124
+pub const GRAVEL: u32 = 125
+pub const CANOPY: u32 = 126
+pub const CANOPY_SOFT: u32 = 127
+pub const BLADE: u32 = 128
+pub const TREEBARK: u32 = 129
+pub const CASCADE: u32 = 130
+pub const DEEPWATER: u32 = 131
+pub const SHALLOWS: u32 = 132
+pub const SCREEN: u32 = 133
+pub const GROWLIGHT: u32 = 134
+pub const BIOGLOW: u32 = 135
+pub const HONEYCOMB: u32 = 138
+pub const HERRINGBONE: u32 = 139
+pub const BAMBOO: u32 = 140
+pub const CANVAS: u32 = 141
+pub const RUBBER: u32 = 142
+pub const CUTAWAY: u32 = 143
+pub const PAVERS: u32 = 144
+pub const THATCH: u32 = 145
+pub const FARAWAY: u32 = 146
+pub const SUBSOIL: u32 = 148
+pub const BRICKWORK: u32 = 149
+pub const VERDIGRIS_ROOF: u32 = 151
+
+pub fn city_looks(mut looks: Vec<Look>) {
+    looks.push(Look { lay: .Cells, w: 0.17, h: 0.17, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.25, wash: v3(0.07, 0.13, 0.36), pair: SOLARBLUE, net: DENIM, spot: CONCRETE, pitch: 8.0, ink: 8, edge: 0, line: 0.9, most: 0.30, span: 6.0 })
+    looks.push(Look { lay: .Cells, w: 0.26, h: 0.26, bevel: 0.010, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.25, wash: v3(0.07, 0.13, 0.36), pair: SOLARBLUE, net: DENIM, spot: CONCRETE, pitch: 8.0, ink: 8, edge: 0, line: 0.9, most: 0.30, span: 5.0 })
+    looks.push(Look { lay: .Ashlar, w: 1.6, h: 0.8, bevel: 0.012, rough: 0.10, pale: 0.95, mixed: 0.08, motley: 0.25, wash: v3(0.74, 0.71, 0.65), pitch: 8.5, ink: 11, most: 0.50 })
+    looks.push(Look { rough: 0.10, pale: 0.95, wash: v3(0.76, 0.73, 0.67), pitch: 8.0, ink: 11, most: 0.55, tinted: true })
+    looks.push(Look { lay: .Strata, w: 1.0, h: 0.16, bevel: 0.006, pale: 0.98, rough: 0.08, motley: 0.2, wash: v3(0.80, 0.60, 0.42), pitch: 8.0, ink: 7, most: 0.40, level: true, span: 20.0 })
+    looks.push(Look { lay: .Plank, w: 6.0, h: 0.045, bevel: 0.004, pale: 0.95, mixed: 0.12, motley: 0.35, wash: v3(0.82, 0.60, 0.36), pitch: 7.0, ink: 7, line: 0.85, most: 0.50, level: true })
+    looks.push(Look { lay: .Plank, w: 6.0, h: 0.045, bevel: 0.004, pale: 0.95, mixed: 0.12, motley: 0.35, wash: v3(0.82, 0.60, 0.36), pitch: 7.0, ink: 7, line: 0.85, most: 0.50, upright: true })
+    looks.push(Look { lay: .Plank, w: 5.0, h: 0.16, bevel: 0.012, pale: 0.95, mixed: 0.12, motley: 0.35, wash: v3(0.64, 0.22, 0.15), pitch: 7.5, ink: 7, tinted: true, most: 0.55, upright: true })
+    looks.push(Look { lay: .Plank, w: 5.0, h: 0.14, bevel: 0.014, pale: 0.95, mixed: 0.10, motley: 0.3, wash: v3(0.86, 0.82, 0.72), pitch: 7.5, ink: 7, tinted: true, most: 0.50, level: true })
+    looks.push(Look { lay: .Plank, w: 5.0, h: 0.08, bevel: 0.014, pale: 0.95, mixed: 0.16, motley: 0.5, wash: v3(0.70, 0.46, 0.27), pitch: 7.0, ink: 7, tinted: true, most: 0.55, upright: true })
+    looks.push(Look { pale: 0.85, rough: 0.02, wash: v3(0.46, 0.50, 0.54), pitch: 7.0, ink: 8, tinted: true, line: 0.9, most: 0.65 })
+    looks.push(Look { pale: 1.05, rough: 0.0, wash: v3(0.93, 0.91, 0.85), pitch: 7.0, ink: 8, tinted: true, line: 0.9, most: 0.45 })
+    looks.push(Look { lay: .Plank, w: 8.0, h: 0.07, bevel: 0.03, pale: 0.95, mixed: 0.05, motley: 0.2, rough: 0.0, wash: v3(0.62, 0.66, 0.66), pitch: 7.0, ink: 8, tinted: true, most: 0.55, upright: true })
+    looks.push(Look { lay: .Tiles, w: 0.9, h: 1.2, bevel: 0.0, rough: 0.0, pale: 1.0, glow: 1.0, clear: true, thin: 0.9, wash: v3(0.56, 0.72, 0.78), pair: 0, ink: 8, edge: 8, line: 0.8, span: 30.0 })
+    looks.push(Look { pale: 0.9, rough: 0.0, wash: v3(0.34, 0.46, 0.54), pitch: 7.0, ink: 8, edge: 0, line: 0.8, most: 0.5, tinted: true })
+    looks.push(Look { lay: .Soil, pale: 0.95, rough: 0.15, wash: v3(0.40, 0.55, 0.22), lined: false, ink: 6, edge: 6, line: 0.75, most: 0.6 })
+    looks.push(Look { lay: .Soil, pale: 0.9, rough: 0.2, wash: v3(0.44, 0.31, 0.21), pitch: 7.0, ink: 7, most: 0.6 })
+    looks.push(Look { lay: .Soil, pale: 1.0, rough: 0.10, wash: v3(0.80, 0.70, 0.54), lined: false, ink: 7, edge: 7, line: 0.6 })
+    looks.push(Look { pale: 0.95, rough: 0.0, wash: v3(0.30, 0.48, 0.22), lined: false, ink: 6, edge: 6, line: 0.42, most: 0.5 })
+    looks.push(Look { pale: 0.95, rough: 0.0, wash: v3(0.30, 0.48, 0.22), lined: false, ink: 6, edge: 6, line: 0.12, most: 0.45 })
+    looks.push(Look { pale: 1.0, rough: 0.0, wash: v3(0.40, 0.56, 0.24), lined: false, ink: 6, edge: 6, line: 0.5, most: 0.5 })
+    looks.push(Look { pale: 0.85, rough: 0.35, along: true, wash: v3(0.52, 0.42, 0.34), pitch: 7.0, ink: 7, edge: 0, most: 0.75, least: 0.16 })
+    looks.push(Look { pale: 1.0, rough: 0.0, along: true, wash: v3(0.62, 0.82, 0.84), pitch: 9.0, ink: 9, edge: 9, line: 0.6, most: 0.35 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.26, 0.52, 0.56), lined: false, ink: 9, edge: 9, line: 0.2 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 0.8, wash: v3(0.50, 0.74, 0.72), lined: false, ink: 9, edge: 9, line: 0.2 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 1.4, wash: v3(0.36, 0.80, 0.74), lined: false, ink: 9, edge: 0, line: 0.7 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 2.0, wash: v3(0.96, 0.62, 0.80), edge: 12, line: 0.6 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 1.8, wash: v3(0.48, 0.82, 0.30), edge: 6, line: 0.6 })
+    looks.push(Look { lay: .Flowered, w: 0.22, h: 0.22, bevel: 0.008, rough: 0.0, pale: 0.95, mixed: 0.08, motley: 0.2, wash: v3(0.90, 0.84, 0.70), pair: DENIM, net: TEAL, spot: MARIGOLD, pitch: 8.5, ink: 8, most: 0.45 })
+    looks.push(Look { lay: .Octagons, w: 0.20, h: 0.20, bevel: 0.010, rough: 0.0, pale: 0.95, mixed: 0.10, motley: 0.3, wash: v3(0.72, 0.38, 0.26), pair: OATMEAL, net: TEAL, spot: MARIGOLD, pitch: 8.5, ink: 7, most: 0.5 })
+    looks.push(Look { lay: .Hexes, w: 0.16, h: 0.16, bevel: 0.008, rough: 0.0, pale: 0.95, mixed: 0.10, motley: 0.3, wash: v3(0.30, 0.50, 0.44), pair: TEAL, net: VERDIGRIS, spot: TEAL, pitch: 8.5, ink: 9, most: 0.5 })
+    looks.push(Look { lay: .Herring, w: 0.09, h: 0.09, bevel: 0.008, rough: 0.02, pale: 0.95, mixed: 0.14, motley: 0.6, wash: v3(0.72, 0.52, 0.33), pitch: 7.5, ink: 7, tinted: true, most: 0.5 })
+    looks.push(Look { pale: 0.98, rough: 0.03, along: true, wash: v3(0.76, 0.66, 0.36), pitch: 6.5, ink: 7, line: 0.8, most: 0.5 })
+    looks.push(Look { pale: 1.0, rough: 0.0, wash: v3(0.90, 0.84, 0.70), pitch: 7.0, ink: 7, tinted: true, line: 0.85, crease: 0.5, thin: 0.6, most: 0.5 })
+    looks.push(Look { pale: 0.5, rough: 0.0, wash: v3(0.20, 0.20, 0.22), pitch: 6.0, ink: 0, line: 0.8, most: 0.6 })
+    looks.push(Look { pale: 0.8, rough: 0.05, wash: v3(0.40, 0.33, 0.28), pitch: 6.5, ink: 25, most: 0.5, least: 0.12 })
+    looks.push(Look { lay: .Herring, w: 0.16, h: 0.16, bevel: 0.014, rough: 0.03, pale: 1.0, mixed: 0.12, motley: 0.7, wash: v3(0.74, 0.60, 0.48), pitch: 8.0, ink: 7, most: 0.40 })
+    looks.push(Look { pale: 0.95, rough: 0.3, along: true, wash: v3(0.74, 0.58, 0.32), pitch: 6.0, ink: 7, most: 0.6, least: 0.2 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 1.0, wash: v3(0.62, 0.74, 0.78), lined: false, ink: 21, edge: 21, line: 0.35 })
+    looks.push(Look { pale: 1.0, rough: 0.0, glow: 1.5, wash: v3(1.0, 0.78, 0.42), edge: 7, line: 0.7 })
+    looks.push(Look { lay: .Strata, w: 1.0, h: 0.46, bevel: 0.010, pale: 0.92, rough: 0.12, motley: 0.3, wash: v3(0.62, 0.46, 0.32), pitch: 9.0, ink: 7, most: 0.40, level: true, span: 40.0 })
+    looks.push(Look { lay: .Subway, w: 0.24, h: 0.085, bevel: 0.010, rough: 0.05, pale: 0.92, mixed: 0.16, motley: 0.7, wash: v3(0.66, 0.34, 0.24), pitch: 8.0, ink: 7, tinted: true, most: 0.45 })
+    looks.push(Look { pale: 0.9, rough: 0.25, wash: v3(0.60, 0.32, 0.18), pitch: 7.5, ink: 7, most: 0.6 })
+    looks.push(Look { lay: .Plank, w: 8.0, h: 0.32, bevel: 0.012, pale: 0.95, mixed: 0.1, motley: 0.4, rough: 0.05, wash: v3(0.36, 0.60, 0.52), pitch: 8.0, ink: 9, most: 0.55, upright: true })
+}
+
+pub const SAFFRON: u32 = 103
+pub const MADDER: u32 = 104
+pub const PERSIMMON: u32 = 105
+pub const AUBERGINE: u32 = 106
+pub const MULBERRY: u32 = 107
+pub const CERULEAN: u32 = 108
+pub const PRUSSIAN: u32 = 109
+pub const TURQUOISE: u32 = 110
+pub const MALACHITE: u32 = 111
+pub const CHARTREUSE: u32 = 112
+pub const GINKGO: u32 = 113
+pub const MAPLE: u32 = 114
+pub const WISTERIA_DEEP: u32 = 115
+pub const HEATHER: u32 = 116
+pub const BLUSHSTONE: u32 = 117
+pub const CHALK: u32 = 118
+pub const BASALT: u32 = 119
+pub const SANDSTONE: u32 = 120
+pub const SIENNA: u32 = 121
+pub const VERMILION: u32 = 122
+pub const PEACOCK: u32 = 123
+pub const CELADON: u32 = 124
+pub const GLACIER: u32 = 125
+pub const BRASS: u32 = 126
+pub const CORALSTONE: u32 = 127
+pub const LAGOON: u32 = 128
+pub const ABYSSAL: u32 = 129
+pub const GLOAM: u32 = 130
+pub const ROSEQUARTZ: u32 = 131
+pub const PISTACHIO: u32 = 132
+
+pub fn more_paints(mut paints: Vec<V3>) {
+    for c in [0xe3a21au32, 0xa8323a, 0xd9622b, 0x4a2a4a, 0x7a2f55, 0x2a6f9e, 0x16365c, 0x1f9a9a, 0x1d7a55, 0xa8b83a, 0xe0b323, 0xc2401f, 0x6a55a8, 0x9a6a9a, 0xd8a898, 0xe8e2d4, 0x3a3c44, 0xc89a6a, 0x9a4e2a, 0xd8402a, 0x0f5f73, 0x9cc4ae, 0xa8d4e8, 0xc09a48, 0xe07a62, 0x2fb0b8, 0x123a5a, 0x3c3a6a, 0xd88aa0, 0xb4c878] { paints.push(hex(c)) }
+}

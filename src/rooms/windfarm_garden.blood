@@ -1,0 +1,140 @@
+namespace town
+
+const WF_PLOT_X0: f32 = -5.72
+const WF_PLOT_X1: f32 = -4.30
+
+fn Kit.wf_blade(mut k: Kit, p: V3, dir: V3, long: f32, wide: f32, droop: f32, tone: u32) {
+    let d = dir.norm()
+    let side = d.cross(v3(0.0, 1.0, 0.15)).norm()
+    let up = side.cross(d).norm()
+    k.use(BLADE, tone)
+    k.sheet(2, 5, { u, v =>
+        let w = wide * sin(PI * min(0.08 + v * 0.95, 1.0)) * (1.1 - 0.4 * v)
+        let s = u * 2.0 - 1.0
+        p.go(d, long * v).add(v3(0.0, -droop * long * v * v, 0.0)).go(side, s * w).go(up, abs(s) * w * 0.35)
+    })
+}
+
+fn Kit.wf_sunflower(mut k: Kit, p: V3, h: f32, r: f32) {
+    let face = v3(k.dice.span(-0.45, 0.05), k.dice.span(0.1, 0.4), 1.0).norm()
+    let top = p.add(v3(if abs(p.x) > 5.3 { -p.x * 0.015 } else { k.dice.sway(0.12) }, h, 0.05))
+    let stem = curve([p, p.add(v3(k.dice.sway(0.05), h * 0.45, 0.0)), top.add(v3(0.02, -0.12, -0.08)), top.go(face, -0.04)], 4)
+    k.use(BLADE, MOSS)
+    k.tube(stem, thick_along([0.026, 0.02, 0.014], stem.len()), 6)
+    for i in 0..6 {
+        let t = 0.18 + 0.12 * f(i)
+        let a = f(i) * 2.5 + k.dice.sway(0.4)
+        let o = v3(if p.x < -5.3 { abs(cos(a)) * 0.8 + 0.2 } else if p.x > 5.3 { -abs(cos(a)) * 0.8 - 0.2 } else { cos(a) }, 0.5, sin(a) * 0.6 + 0.2)
+        k.wf_blade(through3(stem, t), o, mix(0.36, 0.24, t), 0.13, 0.55, if i % 2 == 0 { CLOVER } else { FERN })
+    }
+    k.wf_sunhead(top, face, r)
+}
+
+fn Kit.wf_sunhead(mut k: Kit, c: V3, n: V3, r: f32) {
+    let s = any_square(n)
+    let t = n.cross(s)
+    k.look = PETAL
+    for ring in 0..2 { for i in 0..14 {
+        let a = (f(i) + 0.5 * f(ring) + k.dice.sway(0.15)) / 14.0 * TAU
+        let o = s.mul(cos(a)).go(t, sin(a))
+        k.dye = if ring == 0 { AMBER } else if i % 3 == 0 { LEMON } else { YELLOW }
+        k.leaf(c.go(o, r * 0.40).go(n, 0.012 * f(ring)), o.go(n, 0.10 + 0.15 * f(ring)).norm(), n, r * k.dice.span(0.58, 0.70), r * 0.32)
+    } }
+    let b = k.put(bone(c, c.add(n), v3(0.0, 1.0, 0.0), 1.0))
+    k.use(BLADE, FERN)
+    k.ball(v3(0.0, -0.03, 0.0), v3(r * 0.5, r * 0.2, r * 0.5), 10)
+    k.use(LEATHER, UMBER)
+    k.lathe([v2(r * 0.5, 0.0), v2(r * 0.48, 0.02), v2(r * 0.3, 0.04), v2(0.0, 0.035)], 18)
+    k.use(PAINTED, OCHRE)
+    k.lathe([v2(r * 0.47, 0.024), v2(r * 0.36, 0.04)], 18)
+    for i in 0..12 { let a = f(i) * 2.4; let q = r * 0.3 * sqrt((f(i) + 0.5) / 12.0); k.touch([v3(cos(a) * q, 0.045, sin(a) * q), v3(cos(a) * q + 0.006, 0.045, sin(a) * q)], 2.6, 19, 1, 0.8) }
+    k.at = b
+}
+
+fn Kit.wf_cabbage(mut k: Kit, p: V3, r: f32, red: bool) {
+    let outer = if red { PLUM } else { JADE }
+    let inner = if red { MAUVE } else { SAGE }
+    for i in 0..8 {
+        let a = f(i) * 2.4
+        let o = v3(cos(a), 0.55 + 0.1 * f(i % 3), sin(a))
+        k.wf_blade(p, o, r * 1.35, r * 0.62, 0.45, if i % 3 == 0 { if red { WINE } else { FERN } } else { outer })
+    }
+    k.use(PETAL, inner)
+    k.ball(p.add(v3(0.0, r * 0.55, 0.0)), v3(r * 0.62, r * 0.56, r * 0.62), 12)
+    for i in 0..3 {
+        let a = -0.6 + 0.6 * f(i)
+        k.touch([p.add(v3(sin(a + 0.5 * f(j) / 4.0) * cos(1.2 - 0.5 * f(j)) * r * 0.64, r * 0.55 + sin(1.2 - 0.5 * f(j)) * r * 0.58, cos(a + 0.5 * f(j) / 4.0) * cos(1.2 - 0.5 * f(j)) * r * 0.64)) for j in 0..5], 1.3, if red { 12 } else { 6 }, 1, 0.7)
+    }
+}
+
+fn Kit.wf_carrot_top(mut k: Kit, p: V3, h: f32) {
+    k.use(PETAL, ORANGE)
+    k.ball(p.add(v3(0.0, 0.01, 0.0)), v3(0.035, 0.03, 0.035), 8)
+    for i in 0..5 {
+        let a = (f(i) - 2.0) * 0.3 + k.dice.sway(0.1)
+        let tip = p.add(v3(sin(a) * h, cos(a) * h * k.dice.span(0.8, 1.1), k.dice.sway(0.05)))
+        k.mark([p, tip], 1.3, 6)
+        k.use(BLADE, if i % 2 == 0 { CLOVER } else { LICHEN })
+        for j in 0..3 { let q = p.lerp(tip, 0.5 + 0.22 * f(j)); for s in [-1.0f32, 1.0] { k.leaf(q, v3(s * 0.8 + sin(a), 0.6, 0.1).norm(), v3(0.0, 0.3, 1.0), h * 0.3, h * 0.12) } }
+    }
+}
+
+fn Kit.wf_leek(mut k: Kit, p: V3, h: f32) {
+    k.use(PETAL, IVORY)
+    k.rod(p, p.add(v3(0.0, h * 0.35, 0.0)), 0.022, 6)
+    for i in 0..5 { let s = (f(i) - 2.0) * 0.35; k.wf_blade(p.add(v3(0.0, h * 0.3, 0.0)), v3(s, 1.0, 0.1 * f(i % 2)), h * 0.75, 0.03, 0.35, if i % 2 == 0 { JADE } else { SAGE }) }
+}
+
+fn Kit.wf_furrow(mut k: Kit, x0: f32, x1: f32, z: f32, w: f32, h: f32) {
+    k.use(WF_SOILBED, 0)
+    let ph = k.dice.roll() * 9.0
+    k.sheet(16, 6, { u, v =>
+        let end = sin(PI * sat(min(u, 1.0 - u) * 6.0) * 0.5)
+        let x = mix(x0, x1, u)
+        v3(x, h * sin(v * PI) * end * (0.85 + 0.3 * noise2(x * 4.0, ph, 3)) - 0.005, z + (0.5 - v) * w)
+    })
+}
+
+fn Kit.wf_wattle(mut k: Kit, a: V3, b: V3, h: f32) {
+    let l = b.sub(a).len()
+    let n = umax((l / 0.3).to_u64(), 2)
+    let e = b.sub(a).norm()
+    let side = v3(-e.z, 0.0, e.x)
+    k.use(WF_GREYWOOD, 0)
+    for i in 0..n + 1 { let p = a.lerp(b, f(i) / f(n)); k.rod(p, p.add(v3(k.dice.sway(0.02), h + k.dice.span(0.03, 0.09), 0.0)), 0.02, 5) }
+    k.use(CASK, NUT)
+    let rows = umax((h / 0.05).to_u64(), 2)
+    for j in 0..rows {
+        let y = h * (f(j) + 0.5) / f(rows)
+        let m = n * 4
+        k.tube([a.lerp(b, f(i) / f(m)).add(v3(0.0, y, 0.0)).go(side, 0.022 * cos(f(i) / 4.0 * PI + f(j) * PI)) for i in 0..m + 1], [0.018], 4)
+    }
+}
+
+fn Kit.wf_garden(mut k: Kit) {
+    let x0 = WF_PLOT_X0
+    let x1 = WF_PLOT_X1
+    k.use(WF_SOILBED, 0)
+    k.wf_patch(v2((x0 + x1) * 0.5, -0.8), 0.78, 1.6, 11)
+    for i in 0..3 {
+        let t = f(i) / 2.0
+        let x = mix(x0 + 0.25, x1 - 0.2, t) + k.dice.sway(0.04)
+        k.wf_sunflower(v3(x, 0.0, -2.3 - 0.1 * f(i % 2)), mix(1.9, 1.45, t) + 0.15 * f(i % 2), k.dice.span(0.15, 0.18))
+    }
+    k.wf_wheat((x0 + x1) * 0.5 - 0.05, -1.75, 0.60, 0.42, 0.90, 150, 12, true)
+    k.wf_furrow(x0, x1, -1.0, 0.45, 0.08)
+    for i in 0..4 { k.wf_cabbage(v3(mix(x0 + 0.2, x1 - 0.2, f(i) / 3.0) + k.dice.sway(0.03), 0.05, -1.0 + 0.06 * f(i % 2)), k.dice.span(0.17, 0.20), i == 2) }
+    k.wf_furrow(x0, x1 - 0.7, -0.45, 0.36, 0.07)
+    for i in 0..4 { k.wf_carrot_top(v3(mix(x0 + 0.14, x1 - 0.8, f(i) / 3.0), 0.06, -0.45 + k.dice.sway(0.03)), k.dice.span(0.28, 0.36)) }
+    k.wf_furrow(x0, x1 - 0.05, 0.20, 0.36, 0.07)
+    for i in 0..3 { k.wf_leek(v3(x0 + 0.15 + 0.18 * f(i), 0.06, 0.20), k.dice.span(0.42, 0.52)) }
+    for i in 0..2 { k.crop(x0 + 0.80 + 0.32 * f(i), 0.06, 0.20, 1.4, if i == 1 { 1 } else { 0 }) }
+    for i in 0..9 { let a = f(i) * 2.4; k.wf_blade(v3(x0 + 0.5 + cos(a) * 0.2, 0.05, 0.62 + sin(a) * 0.1), v3(cos(a), 0.7, sin(a) * 0.5), 0.26, 0.13, 0.5, if i % 2 == 0 { FERN } else { CLOVER }) }
+    k.pumpkin(x0 + 0.30, 0.0, 0.70, 0.18, 0.2, ORANGE)
+    k.pumpkin(x0 + 0.70, 0.0, 0.74, 0.13, 1.1, MARIGOLD)
+    k.pumpkin(x0 + 1.0, 0.0, 0.66, 0.10, 2.0, CREAM)
+    k.wf_wattle(v3(x0 - 0.05, 0.0, -2.45), v3(x1 + 0.08, 0.0, -2.45), 0.32)
+    k.wf_wattle(v3(x1 + 0.08, 0.0, -2.45), v3(x1 + 0.08, 0.0, -1.25), 0.28)
+    k.wf_tool(v3(x0 + 0.45, 0.0, -0.72), v3(x0 + 0.55, 1.15, -0.80), 2)
+    k.wf_basket(x1 - 0.12, 0.0, 0.68, 0.14, [ORANGE, SCARLET, ORANGE], true)
+}

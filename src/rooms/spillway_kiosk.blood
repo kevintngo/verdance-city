@@ -1,0 +1,125 @@
+namespace town
+
+fn Kit.sw_cusp(mut k: Kit, x0: f32, x1: f32, spring: f32, top: f32, z: f32, thick: f32) {
+    let cx = (x0 + x1) * 0.5
+    let a = (x1 - x0) * 0.5
+    let rise = (top - spring) * 0.82
+    let out: Vec<V2> = [v2(x0, top), v2(x0, spring)]
+    let n: u64 = 30
+    for i in 1..n {
+        let t = f(i) / f(n)
+        let u = t * 2.0 - 1.0
+        let arch = power(1.0 - abs(u), 0.6) * 0.55 + 0.45 * sqrt(1.0 - u * u)
+        let cusp = 0.12 * abs(sin(t * PI * 5.0))
+        out.push(v2(cx + u * a, spring + rise * max(arch - cusp * (1.0 - abs(u) * 0.6), 0.0)))
+    }
+    out.push(v2(x1, spring))
+    out.push(v2(x1, top))
+    k.prism(out, z - thick, z)
+}
+
+fn Kit.sw_pillar(mut k: Kit, x: f32, y: f32, z: f32, h: f32, r: f32) {
+    k.use(SW_TRIM, 0)
+    k.block(x, y, z, r * 2.8, r * 2.2, r * 2.8)
+    k.turned(x, y, z, [v2(r * 1.2, r * 2.2), v2(r, r * 3.0), v2(r * 0.85, h * 0.5), v2(r * 1.15, h * 0.52), v2(r * 0.85, h * 0.55), v2(r * 0.8, h - r * 3.0), v2(r * 1.4, h - r * 1.2)], 10)
+    k.block(x, y + h - r * 1.3, z, r * 3.0, r * 1.3, r * 3.0)
+}
+
+fn Kit.sw_chhatri(mut k: Kit, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    let a = w * 0.5
+    k.use(SW_STONE, 0)
+    k.block(x, y, z, w + 0.26, 0.10, w + 0.26)
+    k.use(SW_TRIM, 0)
+    k.block(x, y + 0.10, z, w + 0.18, 0.05, w + 0.18)
+    let y0 = y + 0.15
+    for i in 0..4 { k.sw_pillar(x + if i % 2 == 0 { -a } else { a }, y0, z + if i < 2 { -a } else { a }, h, w * 0.065) }
+    k.use(SW_TRIM, 0)
+    for s in [-1.0f32, 1.0] { k.sw_cusp(x - a, x + a, y0 + h * 0.60, y0 + h, z + s * a + 0.04, 0.08) }
+    k.use(SW_BRICK, 0)
+    k.block(x, y0 + h, z, w + 0.14, 0.09, w + 0.14)
+    k.use(SW_TRIM, 0)
+    k.taper(x, y0 + h + 0.05, z, w + 0.45, w + 0.45, 0.12, w + 0.02, w + 0.02)
+    k.turned(x, y0 + h + 0.17, z, [v2(a * 0.85, 0.0), v2(a * 0.85, 0.10), v2(0.0, 0.10)], 20)
+    let dy = y0 + h + 0.27
+    let r = a * 0.95
+    let prof: [V2; 8] = [v2(0.92, 0.0), v2(1.06, 0.22), v2(1.05, 0.45), v2(0.88, 0.70), v2(0.6, 0.90), v2(0.3, 1.06), v2(0.1, 1.2), v2(0.0, 1.28)]
+    k.use(SW_PATINA, 0)
+    k.turned(x, dy, z, [v2(q.x * r, q.y * r) for q in prof], 24)
+    k.use(COPPER, 0)
+    for i in 0..8 { let t = f(i) / 8.0 * TAU + 0.2; k.tube([sw_round(x, z, prof[j].x * r + 0.01, t, dy + prof[j].y * r) for j in 0..7], [0.014], 4) }
+    k.turned(x, dy + r * 1.22, z, [v2(0.05, 0.0), v2(0.065, 0.05), v2(0.03, 0.10), v2(0.045, 0.14), v2(0.0, 0.28)], 10)
+}
+
+fn Kit.sw_parapet(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32) {
+    let l = min(x0, x1)
+    let r = max(x0, x1)
+    let n = umax(((r - l) / 0.16).to_u64(), 1)
+    k.use(SW_TRIM, 0)
+    k.box(l, y + 0.24, z - 0.06, r, y + 0.30, z + 0.06)
+    k.box(l, y, z - 0.05, r, y + 0.05, z + 0.05)
+    for i in 0..n + 1 { let x = mix(l, r, f(i) / f(n)); k.box(x - 0.025, y + 0.05, z - 0.03, x + 0.025, y + 0.24, z + 0.03) }
+}
+
+fn Kit.sw_pot(mut k: Kit, p: V3, s: f32, look_: u32, dye_: u32) {
+    k.use(look_, dye_)
+    k.turned(p.x, p.y, p.z, [v2(0.0, 0.0), v2(0.07 * s, 0.0), v2(0.14 * s, 0.07 * s), v2(0.16 * s, 0.15 * s), v2(0.12 * s, 0.24 * s), v2(0.07 * s, 0.28 * s), v2(0.10 * s, 0.32 * s), v2(0.08 * s, 0.33 * s), v2(0.0, 0.30 * s)], 14)
+}
+
+fn sw_kiosk_at(s: f32) -> V3 { v3(s * 2.72, SW_RIM, sw_tier_z(SW_TIERS - 1) - SW_FLIGHT - 0.45) }
+
+fn Kit.sw_well_crown(mut k: Kit) {
+    let i = SW_TIERS - 1
+    let z = sw_tier_z(i) - SW_FLIGHT
+    let y = SW_RIM
+    let hz = z - 0.55
+
+    let gz = hz - 0.75
+    let xs: [f32; 4] = [-1.35, -0.55, 0.55, 1.35]
+    let h: f32 = 1.15
+    k.use(SW_SHADE, 0)
+    k.box(-1.4, y, gz - 0.3, 1.4, y + h, gz - 0.2)
+    for j in 0..3 {
+        let m = (xs[j] + xs[j + 1]) * 0.5
+        k.use(if j == 1 { SW_TILE } else { SW_DARK }, 0)
+        k.sw_card(hole(m, y + 0.1, (xs[j + 1] - xs[j]) - 0.3, 0.88, .Pointed), gz - 0.19)
+        k.use(SW_TRIM, 0)
+        k.sw_cusp(xs[j], xs[j + 1], y + 0.74, y + h, gz + 0.05, 0.25)
+    }
+    for x in xs { k.sw_pillar(x, y, gz, h, 0.07) }
+    k.use(SW_BRICK, 0)
+    k.box(-1.5, y + h, gz - 0.35, 1.5, y + h + 0.1, gz + 0.1)
+    k.use(SW_TRIM, 0)
+    k.box(-1.6, y + h + 0.1, gz - 0.4, 1.6, y + h + 0.17, gz + 0.2)
+    for s in [-1.0f32, 1.0] {
+        k.use(SW_PATINA, 0)
+        k.turned(s * 0.95, y + h + 0.17, gz - 0.1, [v2(0.30, 0.0), v2(0.33, 0.08), v2(0.26, 0.2), v2(0.12, 0.3), v2(0.0, 0.36)], 18)
+        k.use(COPPER, 0)
+        k.turned(s * 0.95, y + h + 0.50, gz - 0.1, [v2(0.04, 0.0), v2(0.05, 0.05), v2(0.0, 0.16)], 8)
+    }
+
+    for s in [-1.0f32, 1.0] {
+        let c = sw_kiosk_at(s)
+        k.sw_chhatri(c.x, c.y, c.z, 0.76, 0.80)
+        k.sw_pot(c.add(v3(-0.14, 0.15, 0.0)), 1.0, COPPER, 0)
+        k.sw_pot(c.add(v3(0.15, 0.15, 0.08)), 0.8, ENAMEL, TERRACOTTA)
+        k.sw_pot(c.add(v3(0.05, 0.15, -0.18)), 0.9, ENAMEL, TURQUOISE)
+        k.sw_parapet(s * 0.6, s * 2.15, y, z - 0.1)
+        k.sw_parapet(s * 2.85, s * 3.28, y, sw_fore(i) - 0.1)
+        k.shrub(s * 1.85, y, z - 0.8, 0.32, SW_GREENS, LILAC)
+        k.sw_chhatri(s * 3.08, -7.62, -0.58, 0.56, 0.85)
+        k.sw_pot(v3(s * 3.14, -7.47, -0.60), 0.75, COPPER, 0)
+        k.sw_pot(v3(s * 2.98, -7.47, -0.52), 0.55, ENAMEL, if s < 0.0 { TURQUOISE } else { TERRACOTTA })
+    }
+
+    for q in [(1.55f32, 1u64), (-1.0, 1), (1.3, 2)] {
+        let t = q.1
+        k.sw_pot(v3(q.0, sw_tier_y(t), sw_tier_z(t) + 0.16), 0.75, if t % 2 == 0 { COPPER } else { ENAMEL }, if t % 2 == 0 { 0 } else { TURQUOISE })
+    }
+    k.sw_pot(v3(-1.25, sw_tier_y(1), sw_tier_z(1) + 0.22), 0.55, COPPER, 0)
+
+    k.sw_laundry()
+    for s in [-1.0f32, 1.0] {
+        k.sw_reeds(s * 2.5, SW_WELL, -1.95, 0.15, 0.75)
+        k.sw_iris(s * 2.5, SW_WELL, -0.35, if s > 0.0 { LILAC } else { IVORY })
+    }
+}

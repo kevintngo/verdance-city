@@ -1,0 +1,241 @@
+namespace town
+
+const CN_BZ: f32 = -7.4
+const CN_BW: f32 = 0.72
+const CN_BRISE: f32 = 2.2
+const CN_BRAIL: f32 = 0.62
+
+fn cn_b0() -> f32 { cn_left(CN_BZ) - 0.7 }
+fn cn_b1() -> f32 { cn_right(CN_BZ) + 0.7 }
+fn cn_arch(u: f32) -> f32 { CN_QUAY + 0.40 + CN_BRISE * power(sin(PI * sat(u)), 0.9) }
+fn cn_under(u: f32) -> f32 { 0.35 + (cn_arch(0.5) - 0.62) * power(sin(PI * sat(u)), 0.55) }
+fn cn_deck_at(u: f32, w: f32) -> V3 { v3(mix(cn_b0(), cn_b1(), u), cn_arch(u), CN_BZ + w * CN_BW) }
+fn cn_rib_u(u: f32) -> f32 { mix(0.07, 0.93, u) }
+fn cn_rib_at(u: f32, w: f32) -> V3 { v3(mix(cn_b0(), cn_b1(), cn_rib_u(u)), cn_under(u), CN_BZ + w * CN_BW) }
+
+fn Kit.cn_braid(mut k: Kit, path: [V3], r: f32, swell: f32, n: u64, twist: f32, seed: u32) {
+    let m = (path.len() - 1) * 4 + 1
+    k.cn_braid_r(path, [r * (1.0 + swell * power(abs(f(i) / f(m - 1) * 2.0 - 1.0), 3.0)) for i in 0..m], n, twist, seed)
+}
+
+fn Kit.cn_braid_r(mut k: Kit, path: [V3], rad: [f32], n: u64, twist: f32, seed: u32) {
+    let d = dice(seed)
+    let line = curve(path, 4)
+    let m = line.len()
+    k.use(CN_ROOT, 0)
+    k.tube(line, [q * 0.72 for q in rad], 8)
+    for s in 0..n {
+        let ph = f(s) / f(n) * TAU + d.sway(0.4)
+        let g = d.span(0.36, 0.52)
+        let strand: Vec<V3> = []
+        for i in 0..m {
+            let t = f(i) / f(m - 1)
+            let way = line[umin(i + 1, m - 1)].sub(line[if i > 0 { i - 1 } else { 0 }]).norm()
+            let a = way.cross(v3(0.0, 0.0, 1.0)).norm()
+            let b = way.cross(a)
+            let ang = ph + t * twist * TAU
+            strand.push(line[i].go(a, cos(ang) * rad[i] * 0.62).go(b, sin(ang) * rad[i] * 0.62))
+        }
+        k.tube(strand, [q * g for q in rad], 6)
+    }
+}
+
+fn Kit.cn_moss(mut k: Kit, p: V3, s: f32, n: u64) {
+    for i in 0..n {
+        let o = p.add(v3(k.dice.sway(s), k.dice.sway(s * 0.3), k.dice.sway(s * 0.3)))
+        k.clump(o, v3(k.dice.sway(0.5), 0.8, 0.6).norm(), s * k.dice.span(0.7, 1.2), CANOPY, k.dice.pick([LICHEN, CLOVER, CLOVER, FERN]), FERN)
+    }
+}
+
+fn Kit.cn_bridge(mut k: Kit) {
+    let d = dice(404)
+    k.cn_rootbank(0)
+    k.cn_rootbank(1)
+    for i in 0..12 {
+        let a = cn_rib_at(f(i) / 12.0, 1.0)
+        let b = cn_rib_at(f(i + 1) / 12.0, 1.0)
+        let h = (a.y + b.y) * 0.5 * 0.8
+        k.cn_mirror(a, b, max(h - 0.25, 0.0), h + 0.35, if i % 3 == 0 { 1 } else { 3 }, 1.3)
+    }
+    let planks: u64 = 46
+    for i in 0..planks {
+        let a = cn_deck_at((f(i) + 0.05) / f(planks), 0.0)
+        let b = cn_deck_at((f(i) + 0.95) / f(planks), 0.0)
+        let w = CN_BW + d.sway(0.04)
+        k.use(CN_WOOD, if i % 5 == 0 { NUT } else if i % 3 == 0 { ASHWOOD } else { 0 })
+        k.prism([v2(a.x, a.y - 0.07), v2(b.x, b.y - 0.07), v2(b.x, b.y), v2(a.x, a.y)], CN_BZ - w, CN_BZ + w)
+    }
+    for w in [-1.0f32, 1.0] {
+        let sd: u32 = if w > 0.0 { 20 } else { 10 }
+        k.cn_braid([cn_deck_at(f(i) / 12.0, w).add(v3(0.0, -0.11, 0.0)) for i in 0..13], 0.12, 0.6, 4, 3.5, sd)
+        k.cn_braid([cn_rib_at(f(i) / 12.0, w * 0.92) for i in 0..13], 0.15, 1.1, 5, 3.0, sd + 1)
+        k.cn_braid([cn_deck_at(f(i) / 12.0, w).add(v3(0.0, CN_BRAIL + 0.025 * sin(f(i) * 1.7), 0.0)) for i in 0..13], 0.05, 0.8, 3, 5.0, sd + 2)
+        k.use(CN_ROOT, 0)
+        let bays: u64 = 16
+        for i in 0..bays {
+            let u0 = f(i) / f(bays)
+            let u1 = f(i + 1) / f(bays)
+            let um = (u0 + u1) * 0.5
+            let p0 = cn_deck_at(u0, w)
+            let p1 = cn_deck_at(u1, w)
+            let pm = cn_deck_at(um, w).add(v3(0.0, CN_BRAIL, 0.0))
+            k.soft_limb([p0, p0.lerp(pm, 0.25).add(v3(-0.04, 0.12, 0.0)), p0.lerp(pm, 0.7).add(v3(-0.03, 0.06, 0.0)), pm], [0.034, 0.026, 0.022, 0.024], 3, 5)
+            k.soft_limb([p1, p1.lerp(pm, 0.25).add(v3(0.04, 0.12, 0.0)), p1.lerp(pm, 0.7).add(v3(0.03, 0.06, 0.0)), pm], [0.034, 0.026, 0.022, 0.024], 3, 5)
+        }
+        for i in [1u64, 2, 3, 4, 10, 11, 12, 13] {
+            let u = f(i) / 14.0
+            let lo = cn_rib_at(u, w * 0.92)
+            let t = cn_rib_u(u)
+            let lean: f32 = if u < 0.5 { 0.045 } else { -0.045 }
+            let hi = cn_deck_at(t + lean, w).add(v3(0.0, -0.1, 0.0))
+            let hi2 = cn_deck_at(t - lean * 0.5, w).add(v3(0.0, -0.1, 0.0))
+            let mid = lo.lerp(hi, 0.45).add(v3(-lean * 1.5, 0.0, 0.0))
+            k.soft_limb([lo, mid, hi], [0.085, 0.055, 0.05], 4, 6)
+            k.soft_limb([mid, mid.lerp(hi2, 0.5).add(v3(0.0, 0.05, 0.0)), hi2], [0.045, 0.035, 0.035], 4, 5)
+        }
+        for e in [0.0f32, 1.0] {
+            let m: f32 = if e < 0.5 { -1.0 } else { 1.0 }
+            let p = cn_deck_at(e, w)
+            k.use(CN_ROOT, 0)
+            k.soft_limb([p.add(v3(-m * 0.3, CN_BRAIL, 0.0)), p.add(v3(m * 0.15, CN_BRAIL + 0.05, w * 0.05)), p.add(v3(m * 0.5, CN_BRAIL * 0.5, w * 0.2)), p.add(v3(m * 0.8, -0.5, w * 0.4))], [0.06, 0.08, 0.11, 0.16], 4, 7)
+            k.cn_moss(p.add(v3(m * 0.1, CN_BRAIL + 0.1, w * 0.05)), 0.26, 4)
+        }
+    }
+    k.use(CN_ROOT, 0)
+    for i in 1..10 { let u = f(i) / 10.0; k.rod(cn_rib_at(u, -0.92), cn_rib_at(u, 0.92), 0.06, 6) }
+    for i in 0..26 {
+        let u = d.span(0.03, 0.97)
+        let p = if i % 2 == 0 { cn_deck_at(u, 1.08).add(v3(0.0, -0.06, 0.0)) } else { cn_rib_at(u, 1.05).add(v3(0.0, 0.08, 0.0)) }
+        if abs(u - 0.5) < 0.2 && i % 3 != 0 { continue }
+        k.cn_moss(p, d.span(0.16, 0.28), 3)
+        if i % 4 == 0 { k.bloom(p.add(v3(0.0, 0.1, 0.12)), v3(0.0, 0.5, 1.0).norm(), 0.16, if i % 8 == 0 { WHITE } else { SAFFRON }, OCHRE, 5) }
+    }
+    for u in [0.12f32, 0.22, 0.74, 0.86, 0.93] {
+        let p = cn_deck_at(u, 1.15)
+        k.spill(p.x - 0.3, p.x + 0.3, p.y - 0.1, p.z, d.span(0.6, 1.2), 0.9, if u > 0.8 { WHITE } else { 0 })
+    }
+    k.use(CN_ROOT, 0)
+    for i in 0..14 {
+        let u = d.span(0.55, 0.95)
+        let p = cn_rib_at(u, d.span(-0.8, 0.9))
+        let l = min(d.span(0.3, 1.1), p.y - 0.2)
+        k.soft_limb([p, p.add(v3(0.04, -l * 0.5, 0.0)), p.add(v3(d.sway(0.08), -l, 0.02))], [0.025, 0.016, 0.006], 3, 4)
+    }
+    k.cn_mother_tree()
+}
+
+fn cn_rootbank_reach(s: u64) -> f32 { if s == 0 { 3.3 } else { 3.5 } }
+fn cn_rootbank_front(s: u64) -> f32 { if s == 0 { 2.1 } else { 1.9 } }
+fn cn_rootbank_y(s: u64, out: f32, dz: f32) -> f32 {
+    let reach_ = cn_rootbank_reach(s)
+    let back: f32 = if s == 0 { 4.2 } else { 2.2 }
+    let qz = if dz < 0.0 { -dz / back } else { dz / cn_rootbank_front(s) }
+    let qx = max(out + 0.6, 0.0) / (reach_ + 0.6)
+    let r = power(power(qx, 2.5) + power(qz, 2.5), 0.4) + 0.04 * noise2(out * 1.3, dz * 1.3, 70 + s.to_u32())
+    let heap = if s == 0 { 0.25 + 0.6 * step(0.6, 1.8, -dz) * step(1.4, -0.2, out) } else { 0.35 }
+    let crown = 0.95 + heap * step(0.6, 1.2, abs(dz)) + 0.1 * step(1.0, 2.0, out)
+    let shoulder = mix(crown, crown - 0.2, step(0.2, 0.75, r))
+    mix(shoulder, -0.3, step(0.72, 1.0, r)) - 2.0 * step(0.6, 2.2, -out - 1.0)
+}
+
+fn Kit.cn_rootbank(mut k: Kit, s: u64) {
+    let x = if s == 0 { cn_b0() } else { cn_b1() }
+    let m: f32 = if s == 0 { 1.0 } else { -1.0 }
+    let back: f32 = if s == 0 { 4.4 } else { 2.4 }
+    let front = cn_rootbank_front(s) + 0.2
+    let far = cn_rootbank_reach(s) + 0.3
+    let d = dice(300 + s.to_u32())
+    k.skin(56, 48, { u, v =>
+        let out = mix(-3.2, far, u)
+        let dz = mix(-back, front, v)
+        let h = cn_rootbank_y(s, out, dz)
+        let lip = 0.78 + 0.08 * noise2(out * 2.5, dz * 2.5, 90)
+        (if h < lip && out > 0.2 { CN_LOAM } else { CN_TURF }, 0)
+    }, { u, v => v2(u * 7.0, v * 6.0) }, { u, v =>
+        let out = mix(-3.2, far, u)
+        let dz = mix(-back, front, v)
+        v3(x + m * out, cn_rootbank_y(s, out, dz), CN_BZ + dz)
+    })
+    k.use(CN_ROOT, 0)
+    for i in 0..5 {
+        let w = mix(-0.6, 1.0, f(i) / 4.0)
+        let u = 0.16 + 0.05 * f(i % 3)
+        let from = cn_rib_at(if s == 0 { u } else { 1.0 - u }, w * 0.8)
+        let o1 = 1.9 + d.sway(0.15)
+        let o2 = 2.4 + d.sway(0.15)
+        let o3 = 2.85 + d.sway(0.1)
+        let g = d.span(0.85, 1.15)
+        k.soft_limb([from, cn_on_rootbank(s, o1, w * 0.8 + 0.15, 0.12), cn_on_rootbank(s, o2, w * 0.9 + 0.25, 0.05), cn_on_rootbank(s, o3, w * 0.95 + 0.3, -0.25)], [0.12 * g, 0.10 * g, 0.07 * g, 0.03], 4, 7)
+    }
+    for i in 0..5 {
+        let a = mix(0.3, 1.3, f(i) / 4.0) + d.sway(0.08)
+        let line: Vec<V3> = []
+        for j in 0..4 {
+            let q = 0.79 + 0.035 * f(j)
+            let aa = a + 0.05 * sin(f(j * 2 + i))
+            let out = -0.6 + (far - 0.3 + 0.6) * q * power(cos(aa), 0.8)
+            let dz = (front - 0.2) * q * power(sin(aa), 0.8)
+            line.push(cn_on_rootbank(s, out, dz, 0.03))
+        }
+        k.soft_limb(line, [0.035, 0.028, 0.018, 0.006], 3, 5)
+    }
+    for i in 0..110 {
+        let out = d.span(-1.0, far - 0.3)
+        let dz = d.span(-back * 0.8, front * 0.95)
+        let h = cn_rootbank_y(s, out, dz)
+        if h < -0.05 || (abs(dz) < 0.8 && out < 0.8) { continue }
+        let p = v3(x + m * out, h, CN_BZ + dz)
+        if i % 9 == 0 && h > 0.85 && dz < 0.3 { k.shrub(p.x, p.y - 0.08, p.z, d.span(0.25, 0.38), GREENS, if i % 18 == 0 { WHITE } else { 0 }) }
+        else if h < 0.12 { k.use(ROCK, d.pick([CONCRETE, SANDSTONE, SLATEBLUE])); k.ball(p, v3(0.18, 0.11, 0.15), 10) }
+        else if h > 0.8 { k.tuft(p.x, p.y, p.z, d.span(0.22, 0.4), 7) }
+        else if i % 2 == 0 { k.use(ROCK, d.pick([SANDSTONE, KHAKI, CONCRETE])); k.ball(p, v3(0.08, 0.06, 0.07), 8) }
+    }
+    k.use(CN_WOOD, NUT)
+    for i in 0..3 { let o = x - m * (0.5 + 0.4 * f(i)); k.box(min(o, o - m * 0.36), CN_QUAY - 0.1, CN_BZ - 0.7, max(o, o - m * 0.36), max(cn_rootbank_y(s, -(0.7 + 0.4 * f(i)), 0.0), CN_QUAY) + 0.04, CN_BZ + 0.7) }
+    k.cn_mirror(v3(x + m * 0.8, 0.0, CN_BZ + front * 0.85), v3(x + m * (far - 0.5), 0.0, CN_BZ + 0.6), 0.0, 1.0, 3, 1.2)
+}
+fn cn_on_rootbank(s: u64, out: f32, dz: f32, lift: f32) -> V3 {
+    let x = if s == 0 { cn_b0() + out } else { cn_b1() - out }
+    v3(x, max(cn_rootbank_y(s, out, dz), -0.05) + lift, CN_BZ + dz)
+}
+
+fn cn_tree_foot() -> V3 { v3(cn_b0() - 0.55, CN_QUAY, CN_BZ - 1.6) }
+
+fn Kit.cn_mother_tree(mut k: Kit) {
+    let o = cn_tree_foot()
+    let m: f32 = 1.0
+    let d = dice(57)
+    let trunk = [o.add(v3(0.0, -0.3, 0.0)), o.add(v3(m * 0.2, 1.3, 0.0)), o.add(v3(m * 0.6, 3.0, 0.1)), o.add(v3(m * 0.8, 4.6, 0.2)), o.add(v3(m * 1.2, 6.4, 0.3))]
+    k.use(CN_ROOT, 0)
+    k.soft_limb(trunk, [0.62, 0.46, 0.40, 0.32, 0.20], 5, 12)
+    for i in 0..6 {
+        let a = f(i) * 1.05
+        let line = [trunk[j].add(v3(cos(a + f(j) * 0.8) * (0.46 - 0.07 * f(j)), 0.0, sin(a + f(j) * 0.8) * (0.46 - 0.07 * f(j)))) for j in 0..5]
+        k.soft_limb(line, [0.2, 0.15, 0.12, 0.09, 0.05], 4, 6)
+    }
+    let near: f32 = if m > 0.0 { 0.0 } else { 1.0 }
+    for w in [-0.9f32, 0.0, 0.9] {
+        let e = cn_rib_at(abs(near - 0.08), w)
+        k.soft_limb([o.add(v3(m * 0.2, 1.5, 0.2)), o.lerp(e, 0.5).add(v3(0.0, 0.6, 0.0)), cn_deck_at(abs(near - 0.03), w).add(v3(0.0, -0.15, 0.0)), e], [0.28, 0.22, 0.18, 0.12], 5, 8)
+    }
+    for i in 0..5 {
+        let z = o.z + d.span(-1.6, 0.5)
+        let x = cn_edge(-m, z) + 0.3
+        let mid = mix(o.x, x, 0.55)
+        let h = cn_rootbank_y(0, mid - cn_b0(), z - CN_BZ)
+        let h2 = cn_rootbank_y(0, x - cn_b0(), z - CN_BZ)
+        k.soft_limb([o.add(v3(0.0, 1.5, 0.0)), v3(mid, max(h, CN_QUAY) + 0.1, z), v3(x, max(h2, 0.0) + 0.05, z + 0.1), v3(x + m * 0.5, -0.1, z + 0.2)], [0.24, 0.15, 0.1, 0.05], 4, 6)
+    }
+    let limbs: [(V3, V3); 7] = [
+        (o.add(v3(m * 3.6, 6.9, 0.6)), v3(1.5, 0.95, 1.2)), (o.add(v3(m * 2.2, 8.3, 0.2)), v3(1.8, 1.15, 1.4)), (o.add(v3(m * 0.0, 8.0, -0.2)), v3(1.8, 1.2, 1.3)),
+        (o.add(v3(m * 1.0, 9.5, -0.4)), v3(1.5, 0.95, 1.2)), (o.add(v3(-m * 1.2, 6.6, 0.4)), v3(1.4, 1.0, 1.1)), (o.add(v3(m * 2.4, 6.3, -1.2)), v3(1.4, 0.9, 1.1)),
+        (o.add(v3(m * 3.3, 8.5, -0.6)), v3(1.1, 0.8, 1.0))
+    ]
+    for i in 0..limbs.len() {
+        let from = trunk[2 + i % 3]
+        let to = limbs[i].0
+        k.soft_limb([from, from.lerp(to, 0.45).add(v3(0.0, 0.6, 0.0)), to], [0.22, 0.14, 0.05], 5, 8)
+        k.soft_limb([from.lerp(to, 0.5).add(v3(0.0, 0.5, 0.0)), to.add(v3(d.sway(0.8), 0.3, 0.5))], [0.09, 0.03], 3, 5)
+    }
+    for l in limbs { k.foliage(l.0, l.1, GREENS, 0.5) }
+}

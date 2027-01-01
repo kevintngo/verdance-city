@@ -1,0 +1,5 @@
+.tools/
+.blood/
+.DS_Store
+film/*.mp4
+film/*.wav

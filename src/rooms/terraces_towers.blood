@@ -1,0 +1,160 @@
+namespace town
+
+fn Kit.tr_badgir(mut k: Kit, m: TrLooks, x: f32, y0: f32, y1: f32, z: f32, w: f32, vents: u64) {
+    let a = w * 0.5
+    let zf = z + a * 0.8
+    let vent = min(w * 1.15, 1.5)
+    let v0 = y1 - vent - 0.35
+    k.use(m.earth, 0)
+    k.taper(x, y0, z, w * 1.12, w * 0.9, v0 - y0, w, w * 0.8)
+    k.box(x - a, v0, z - a * 0.8, x + a, y1, zf)
+    for y in [v0 - 0.12, y1 - 0.22] { k.tr_box(m.blush, 0, x - a - 0.07, y, z - a * 0.8 - 0.07, x + a + 0.07, y + 0.12, zf + 0.07) }
+    k.tr_box(m.zellige, 0, x - a - 0.02, v0 - 0.34, zf - 0.05, x + a + 0.02, v0 - 0.18, zf + 0.03)
+    let bay = (w - 0.16) / f(vents)
+    for i in 0..vents {
+        let c = x - a + 0.08 + bay * (f(i) + 0.5)
+        let mouth = hole(c, v0 + 0.1, bay * 0.62, vent - 0.05, .Pointed)
+        k.use(m.dim, 0); k.prism(mouth, zf, zf + 0.01)
+        k.use(m.blush, 0)
+        k.sweep(lift(mouth, zf), [v2(-0.05, 0.0), v2(-0.04, 0.04), v2(0.0, 0.04), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), false)
+        k.use(m.wood, 0)
+        for q in 1..5 { let yy = v0 + 0.1 + vent * 0.17 * f(q); k.box(c - bay * 0.31, yy, zf, c + bay * 0.31, yy + 0.025, zf + 0.03) }
+    }
+    let ny = v0 - 1.3
+    while ny > y0 + 0.8 {
+        for s in [-1.0f32, 1.0] {
+            let zz = zf + 0.05 * w * (v0 - ny) / (v0 - y0)
+            k.use(m.adobe, TR_SIENNA); k.prism(hole(x + s * a * 0.42, ny, w * 0.2, 0.7, .Round), zz - 0.1, zz + 0.012)
+        }
+        ny -= 1.3
+    }
+    k.use(m.wood, 0)
+    for i in 0..2 {
+        let y = v0 - 0.5 - 0.9 * f(i)
+        if y < y0 + 1.0 { break }
+        for s in [-1.0f32, 1.0] { k.rod(v3(x + s * a * 0.8, y, z + 0.1), v3(x + s * (a + 0.28), y, z + 0.1), 0.035, 6) }
+    }
+    k.tr_box(m.blush, 0, x - a - 0.1, y1, z - a * 0.8 - 0.1, x + a + 0.1, y1 + 0.1, zf + 0.1)
+    let n = umax((w / 0.36 + 0.5).to_u64(), 2)
+    for i in 0..n {
+        let c = mix(x - a + 0.1, x + a - 0.1, f(i) / f(n - 1))
+        k.use(m.cob, 0)
+        k.prism([v2(c - 0.14, y1 + 0.1), v2(c + 0.14, y1 + 0.1), v2(c + 0.14, y1 + 0.2), v2(c + 0.08, y1 + 0.2), v2(c + 0.08, y1 + 0.3), v2(c, y1 + 0.4), v2(c - 0.08, y1 + 0.3), v2(c - 0.08, y1 + 0.2), v2(c - 0.14, y1 + 0.2)], zf - 0.1, zf + 0.08)
+    }
+}
+
+fn Kit.tr_petal(mut k: Kit, m: TrLooks, root: V3, way: V3, face_: V3, long: f32, wide: f32) {
+    let d = way.norm()
+    let n = face_.go(d, -face_.dot(d)).norm()
+    let s = d.cross(n)
+    let cell = m.cell
+    k.skin(4, 8, { _, _ => (cell, 0u32) }, { u, v => v2(u * wide * 2.0, v * long) }, { u, v => tr_petal_at(root, d, s, n, long, wide, u, v) })
+    k.use(STEEL, BRASS)
+    let rim: Vec<V3> = []
+    for i in 0..9 { rim.push(tr_petal_at(root, d, s, n, long, wide, 0.0, f(i) / 8.0)) }
+    for i in 1..9 { rim.push(tr_petal_at(root, d, s, n, long, wide, 1.0, 1.0 - f(i) / 8.0)) }
+    k.tube(rim, [0.016], 5)
+    k.tube([tr_petal_at(root, d, s, n, long, wide, 0.5, f(i) / 8.0).go(n, 0.01) for i in 0..9], [0.014, 0.006], 5)
+}
+fn tr_petal_at(root: V3, d: V3, s: V3, n: V3, long: f32, wide: f32, u: f32, v: f32) -> V3 {
+    let w = wide * power(sin(PI * (0.06 + 0.94 * power(v, 0.85))), 0.8)
+    let q = u * 2.0 - 1.0
+    root.go(d, long * v).go(s, q * w).go(n, wide * 0.35 * q * q * sin(PI * v) + long * 0.12 * sin(PI * v))
+}
+
+fn Kit.tr_lotus(mut k: Kit, m: TrLooks, foot: V3, tall: f32, r: f32) {
+    let hub = foot.add(v3(0.0, tall, 0.0))
+    k.use(m.cob, 0)
+    k.turned(foot.x, foot.y - 0.5, foot.z, [v2(0.4, 0.0), v2(0.32, 0.7), v2(0.0, 0.75)], 16)
+    k.use(STEEL, TR_SIENNA)
+    k.soft_limb([foot, foot.add(v3(-0.12, tall * 0.4, 0.0)), foot.add(v3(0.08, tall * 0.75, 0.0)), hub], [0.09, 0.065, 0.05, 0.06], 5, 10)
+    let axis = v3(-0.25, 0.75, 0.62).norm()
+    let e1 = axis.cross(v3(0.0, 0.0, 1.0)).norm()
+    let e2 = axis.cross(e1)
+    for ring in 0..2 {
+        let n: u64 = if ring == 0 { 9 } else { 6 }
+        for i in 0..n {
+            let a = (f(i) + 0.5 * f(ring)) / f(n) * TAU
+            let out = e1.mul(cos(a)).go(e2, sin(a))
+            let open: f32 = if ring == 0 { 0.25 } else { 0.85 }
+            let way = out.go(axis, open).norm()
+            let len = r * if ring == 0 { 1.0 } else { 0.68 }
+            k.tr_petal(m, hub.go(out, 0.08).go(axis, 0.05 * f(ring)), way, axis.go(out, -open), len, len * 0.3)
+        }
+    }
+    k.use(STEEL, BRASS); k.ball(hub.go(axis, 0.1), v3(0.16, 0.16, 0.16), 14)
+    k.use(STEEL, TR_SIENNA); k.ball(hub.go(axis, 0.2), v3(0.09, 0.09, 0.09), 10)
+}
+
+const TR_MILL: V3 = V3 { x: -2.55, y: 10.3, z: -6.9 }
+const TR_MILL_R: f32 = 0.72
+const TR_MILL_H: f32 = 2.1
+
+fn Kit.tr_mill(mut k: Kit, m: TrLooks) {
+    let c = TR_MILL
+    let a = TR_MILL_R + 0.22
+    k.tr_plinth(m, c.x - a - 0.15, c.x + a + 0.15, TR_F3 - 0.5, c.y, c.z + 0.75, c.z - 0.9, 0.1)
+    k.tr_window(m, c.x - 0.45, c.y - 1.0, 0.42, 0.7, c.z + 0.75, 1, 21)
+    k.tr_window(m, c.x + 0.4, c.y - 1.0, 0.42, 0.7, c.z + 0.75, 2, 22)
+    k.tr_vigas(m, c.x - a, c.x + a, c.y - 1.25, c.z + 0.75, 0.2, 0.5)
+    let top = c.y + TR_MILL_H + 0.3
+    for s in [-1.0f32, 1.0] {
+        k.use(m.earth, 0)
+        k.taper(c.x + s * a, c.y, c.z - 0.1, 0.34, 1.1, top - c.y, 0.24, 0.8)
+        k.tr_buttress(m, c.x + s * a, top - 0.05, top + 0.12, c.z - 0.1, 0.16)
+    }
+    k.use(m.adobe, 0)
+    k.prism([v2(c.x - a, c.y), v2(c.x - a + 0.45, c.y), v2(c.x - a + 0.2, top - 0.3), v2(c.x - a, top)], c.z + 0.55, c.z + 0.72)
+    k.tr_box(m.wood, 0, c.x - a - 0.2, top - 0.14, c.z - 0.07, c.x + a + 0.2, top, c.z + 0.07)
+    k.rod(v3(c.x, c.y, c.z), v3(c.x, top + 0.5, c.z), 0.05, 8)
+    k.use(STEEL, BRASS); k.ball(v3(c.x, top + 0.55, c.z), v3(0.08, 0.1, 0.08), 10)
+    k.pennant(v3(c.x, top + 0.4, c.z), v3(1.0, 0.0, 0.1).norm(), 0.7, 0.2, MADDER, SAFFRON)
+}
+
+fn Kit.tr_mill_vanes(mut k: Kit, t: f32) {
+    let c = TR_MILL.add(v3(0.0, 0.15, 0.0))
+    let n: u64 = 6
+    for i in 0..n {
+        let a = (f(i) + t * 2.0) / f(n) * TAU
+        let out = v3(cos(a), 0.0, sin(a))
+        let side = v3(-out.z, 0.0, out.x)
+        k.use(POSTS, WALNUT)
+        for y in [0.0f32, TR_MILL_H] { k.rod(c.add(v3(0.0, y, 0.0)), c.go(out, TR_MILL_R).add(v3(0.0, y, 0.0)), 0.025, 5) }
+        k.rod(c.go(out, TR_MILL_R), c.go(out, TR_MILL_R).add(v3(0.0, TR_MILL_H, 0.0)), 0.02, 5)
+        let one = if i % 2 == 0 { MADDER } else { CHALK }
+        let two = if i % 2 == 0 { CHALK } else { PEACOCK }
+        k.cloth(5, 10, 1.0, 0, { _, v => let b = (v * 10.0).to_u64(); (CANVAS, if b == 2 || b == 7 { two } else if b == 4 || b == 5 { if i % 2 == 0 { SAFFRON } else { CHALK } } else { one }) }, { u, v =>
+            c.go(out, mix(0.14, TR_MILL_R - 0.02, u)).go(side, 0.16 * sin(u * PI) * sin(v * PI * 0.9 + 0.15)).add(v3(0.0, mix(0.06, TR_MILL_H - 0.06, v), 0.0))
+        })
+    }
+}
+
+fn Kit.tr_dome(mut k: Kit, m: TrLooks, c: V3, r: f32, look_: u32, dye: u32) {
+    k.use(m.cob, 0)
+    k.turned(c.x, c.y - 2.0, c.z, [v2(r * 1.05, 0.0), v2(r * 1.05, 2.3), v2(r * 1.12, 2.32), v2(r * 1.12, 2.4), v2(0.0, 2.4)], 24)
+    k.use(m.dim, 0)
+    for i in 0..5 { let a = 0.6 + 0.48 * f(i); k.ball(v3(c.x + cos(a) * r * 1.04, c.y + 0.15, c.z + sin(a) * r * 1.04), v3(0.06, 0.1, 0.06), 8) }
+    k.use(look_, dye)
+    let prof: Vec<V2> = [v2(r * sqrt(1.0 - power(f(i) / 10.0, 2.0)) * (1.0 + 0.06 * sin(f(i) / 10.0 * PI)), r * 0.95 * f(i) / 10.0) for i in 0..11]
+    k.turned(c.x, c.y + 0.4, c.z, prof, 28)
+    k.use(STEEL, BRASS)
+    k.turned(c.x, c.y + 0.4 + r * 0.92, c.z, [v2(0.08, 0.0), v2(0.04, 0.1), v2(0.08, 0.18), v2(0.02, 0.28), v2(0.0, 0.5)], 10)
+}
+
+fn Kit.tr_power(mut k: Kit, m: TrLooks) {
+    k.tr_badgir(m, 3.55, 9.5, 14.3, TR_W3 - 1.6, 1.35, 4)
+    k.tr_badgir(m, -0.75, 9.5, 12.9, TR_W3 - 1.9, 1.0, 3)
+    k.tr_mill(m)
+    k.tr_lotus(m, v3(1.35, tr_crown_at(1.35) - 0.1, TR_W3 - 0.7), 1.25, 1.15)
+    k.tr_dome(m, v3(5.0, 10.5, TR_W3 - 1.2), 0.62, m.clay, TR_TILE)
+
+    let cx = 4.75
+    let cy = tr_cap_at(cx)
+    k.use(m.cob, 0)
+    k.turned(cx, cy - 0.5, -3.0, [v2(0.3, 0.0), v2(0.22, 1.0), v2(0.18, 1.45), v2(0.0, 1.45)], 16)
+    k.use(m.dim, 0); k.turned(cx, cy + 0.95, -3.0, [v2(0.13, 0.0), v2(0.13, 0.2)], 12)
+    k.use(m.adobe, 0); k.turned(cx, cy + 1.15, -3.0, [v2(0.26, 0.0), v2(0.2, 0.12), v2(0.0, 0.32)], 16)
+    k.smoke(cx, cy + 1.2, -2.8, 1.3, 11)
+
+    k.tr_drying_loft(m, 3.3, 9.12, -1.5)
+}

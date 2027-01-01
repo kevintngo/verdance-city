@@ -1,0 +1,90 @@
+namespace town.music
+
+priv const PIANO: u64 = 0
+priv const HARP: u64 = 1
+priv const PIZZ: u64 = 2
+priv const VIOLIN: u64 = 3
+priv const VIOLINS: u64 = 4
+priv const CELLOS: u64 = 5
+priv const CLARINET: u64 = 6
+priv const STEMS: [str; 7] = ["piano", "harp", "pizzicato", "violin", "violins", "cellos", "clarinet"]
+
+priv const PIANO_NOTES: [(u64, f32); 20] = [
+    (34, 0.00), (38, 0.00), (40, 0.00), (42, 0.00), (44, 0.00), (46, 0.00), (48, 0.00), (50, 0.00), (52, 0.00), (54, 0.00)
+    (56, 0.00), (58, 0.00), (60, 0.00), (62, 0.00), (64, 0.00), (66, 0.00), (70, 0.00), (72, 0.00), (74, 0.00), (76, 0.00)
+]
+priv const HARP_NOTES: [(u64, f32); 12] = [
+    (45, -0.06), (48, -0.03), (52, -0.06), (55, -0.10), (59, -0.13), (62, -0.13), (65, -0.01), (69, -0.09), (72, -0.11), (76, -0.11)
+    (79, -0.05), (83, -0.08)
+]
+priv const PIZZICATO_NOTES: [(u64, f32); 6] = [
+    (40, -0.09), (43, -0.01), (47, -0.09), (50, -0.07), (53, 0.01), (57, 0.00)
+]
+priv const VIOLIN_NOTES: [(u64, f32); 6] = [
+    (69, 0.11), (72, 0.07), (76, 0.12), (79, 0.05), (81, 0.07), (84, -0.09)
+]
+priv const VIOLINS_NOTES: [(u64, f32); 7] = [
+    (66, -0.01), (69, 0.00), (72, 0.00), (76, 0.02), (79, -0.01), (83, 0.02), (86, 0.01)
+]
+priv const CELLOS_NOTES: [(u64, f32); 9] = [
+    (40, -0.07), (43, 0.00), (47, 0.00), (50, 0.00), (53, -0.01), (57, -0.02), (60, -0.01), (64, 0.00), (67, 0.01)
+]
+priv const CLARINET_NOTES: [(u64, f32); 3] = [
+    (62, -0.01), (65, 0.01), (70, 0.00)
+]
+
+priv const LEVELS: [f64; 7] = [0.0, -6.5, -6.0, 4.0, 1.0, -2.0, 0.5]
+priv const SENDS: [f32; 7] = [0.26, 0.36, 0.20, 0.30, 0.38, 0.30, 0.22]
+
+priv fn notes_of(who: u64) -> Vec<(u64, f32)> {
+    match who {
+        0 => PIANO_NOTES.to_vec()
+        1 => HARP_NOTES.to_vec()
+        2 => PIZZICATO_NOTES.to_vec()
+        3 => VIOLIN_NOTES.to_vec()
+        4 => VIOLINS_NOTES.to_vec()
+        5 => CELLOS_NOTES.to_vec()
+        _ => CLARINET_NOTES.to_vec()
+    }
+}
+
+priv fn kind_of(who: u64) -> Kind {
+    match who {
+        0 => Kind { held: false, spread: 0.45, damp: 0.16, curve: 1.9, dark: 8.0 }
+        1 => Kind { held: false, side: -0.15, spread: 0.15, damp: 0.32, curve: 1.7, dark: 8.0 }
+        2 => Kind { held: false, side: 0.15, damp: 0.14, curve: 1.7, dark: 6.0 }
+        3 => Kind { held: true, mono: true, side: -0.05, lead: 1800.0, attack: 3200.0, join: 3600.0, release: 5200.0, bend: 0.35, dark: 3.0 }
+        4 => Kind { held: true, side: -0.08, lead: 4800.0, attack: 6000.0, join: 5600.0, release: 9000.0, dark: 3.2 }
+        5 => Kind { held: true, side: 0.18, lead: 2400.0, attack: 5200.0, join: 5200.0, release: 8000.0, dark: 5.0 }
+        _ => Kind { held: true, mono: true, side: 0.1, lead: 3600.0, attack: 3600.0, join: 3200.0, release: 6000.0, dark: 5.0 }
+    }
+}
+
+priv fn open_member(folder: str, who: u64) -> Player needs { std.sys.Fs } fails { std.sys.IoError } {
+    open_player(folder, STEMS[who], notes_of(who), kind_of(who))?
+}
+
+priv fn tones_of(who: u64) -> Vec<Tone> {
+    match who {
+        0 => [low_cut(45.0), bell_tone(320.0, -2.0, 1.2), air_tone(2500.0, 3.0)]
+        1 => [low_cut(100.0), bell_tone(280.0, -2.5, 1.1), air_tone(2000.0, 4.0)]
+        2 => [low_cut(55.0), bell_tone(220.0, -2.0, 1.0), bell_tone(1000.0, 3.0, 0.8)]
+        3 => [low_cut(250.0), bell_tone(700.0, -1.5, 1.0), bell_tone(3000.0, -3.0, 1.0), air_tone(6000.0, -2.5)]
+        4 => [low_cut(220.0), bell_tone(3000.0, -3.5, 1.1), air_tone(6000.0, -3.0)]
+        5 => [low_cut(60.0), bell_tone(300.0, -2.0, 1.1), high_cut(9000.0)]
+        _ => [low_cut(200.0), bell_tone(400.0, -1.5, 1.0), air_tone(1800.0, 3.0)]
+    }
+}
+
+priv fn compass(who: u64) -> (u64, u64) {
+    match who {
+        0 => (22, 104)
+        1 => (28, 101)
+        2 => (36, 77)
+        3 => (55, 96)
+        4 => (55, 86)
+        5 => (36, 77)
+        _ => (50, 90)
+    }
+}
+priv fn held_for(who: u64) -> f64 { if who == VIOLIN { 8.0 } else { 7.0 } }

@@ -1,0 +1,302 @@
+namespace town
+
+const RF_SLAB: f32 = 0.22
+const RF_WALL: f32 = 0.18
+const RF_DEEP: f32 = 3.2
+const RF_BACK: f32 = -4.2
+
+const RF_L0: f32 = -5.80
+const RF_L1: f32 = -1.50
+const RF_R0: f32 = 0.95
+const RF_R1: f32 = 5.70
+const RF_RM: f32 = 3.05
+const RF_RA: f32 = 0.95
+
+fn rf_lv(i: u64) -> f32 { 0.10 + 2.75 * f(i) }
+fn rf_up(i: u64) -> f32 { rf_lv(i + 1) - RF_SLAB }
+
+const RF_MUSTARD: u32 = SAFFRON
+const RF_CORAL: u32 = CORAL
+const RF_MINT: u32 = SURF
+const RF_JADE: u32 = SEA
+const RF_COBALT: u32 = COBALT
+const RF_CHALK: u32 = IVORY
+const RF_INK: u32 = PRUSSIAN
+const RF_FOUR: [u32; 4] = [SAFFRON, CORAL, SURF, COBALT]
+
+const RF_PATCH: [u32; 10] = [CORAL, SAFFRON, COBALT, SURF, IVORY, SEA, CORAL, SAFFRON, LAPIS, SURF]
+const RF_FLOWERS: [u32; 5] = [CORAL, GINKGO, IVORY, CORAL, SAFFRON]
+const RF_LEAFY: [u32; 5] = [PISTACHIO, LICHEN, CLOVER, MALACHITE, SPRUCE]
+const RF_GOLDEN: [u32; 5] = [LEMON, GINKGO, SAFFRON, OCHRE, SIENNA]
+
+@derive(Copy)
+struct RfLooks {
+    concrete: u32
+    board: u32
+    glass: u32
+    glass2: u32
+    asphalt: u32
+    paint: u32
+    ply: u32
+    peg: u32
+    dim: u32
+    screen: u32
+    chalk: u32
+    quilt: u32
+    rug: u32
+    inner: u32
+    calm: u32
+    chute: u32
+    smooth: u32
+    gloss: u32
+    skin: u32
+    cells: u32
+    tiles: u32
+    checks: u32
+    bright: u32
+}
+
+fn rf_looks(mut k: Kit) -> RfLooks {
+    RfLooks {
+        concrete: k.stuff(Look { rough: 0.14, pale: 0.97, wash: v3(0.66, 0.67, 0.68), pitch: 8.0, ink: 11, most: 0.45, tinted: true }),
+        board: k.stuff(Look { lay: .Plank, w: 3.0, h: 0.20, bevel: 0.006, rough: 0.12, pale: 0.97, mixed: 0.06, motley: 0.25, wash: v3(0.64, 0.65, 0.66), pitch: 8.5, ink: 11, most: 0.45, level: true }),
+        glass: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.92, wash: v3(0.52, 0.66, 0.74), lined: false, ink: 8, edge: 8, line: 0.5 }),
+        glass2: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.92, wash: v3(0.40, 0.54, 0.64), lined: false, ink: 8, edge: 8, line: 0.5 }),
+        asphalt: k.stuff(Look { rough: 0.12, pale: 1.0, wash: v3(0.40, 0.41, 0.44), pitch: 8.0, ink: 11, most: 0.2, tinted: true }),
+        paint: k.stuff(Look { rough: 0.02, pale: 1.05, wash: v3(0.95, 0.93, 0.88), lined: false, ink: 11, edge: 11, line: 0.2, most: 0.25 }),
+        ply: k.stuff(Look { lay: .Tiles, w: 0.9, h: 1.2, bevel: 0.008, rough: 0.03, pale: 0.95, mixed: 0.08, motley: 0.3, wash: v3(0.84, 0.70, 0.52), pair: ASHWOOD, pitch: 8.0, ink: 7, most: 0.4 }),
+        peg: k.stuff(Look { lay: .Tiles, w: 0.06, h: 0.06, bevel: 0.02, rough: 0.0, pale: 0.95, mixed: 0.0, wash: v3(0.86, 0.84, 0.80), pair: GRAPHITE, pitch: 8.0, ink: 11, most: 0.3, line: 0.6 }),
+        dim: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 0.9, wash: v3(0.26, 0.28, 0.32), lined: false, ink: 11, edge: 11, line: 0.4 }),
+        screen: k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.3, wash: v3(0.12, 0.22, 0.40), lined: false, ink: 9, edge: 0, line: 0.6 }),
+        chalk: k.stuff(Look { rough: 0.08, pale: 1.0, wash: v3(0.20, 0.23, 0.28), pitch: 8.0, ink: 11, most: 0.3 }),
+        quilt: k.print(.Harlequin, 0.22, 0.22, IVORY, CORAL, SAFFRON, COBALT),
+        rug: k.print(.Bands, 0.5, 0.5, SURF, IVORY, COBALT, CORAL),
+        inner: k.stuff(Look { rough: 0.05, pale: 1.0, wash: v3(0.78, 0.78, 0.77), pitch: 8.0, ink: 11, most: 0.14, tinted: true }),
+        calm: k.stuff(Look { rough: 0.06, pale: 1.05, wash: v3(0.78, 0.78, 0.77), pitch: 8.0, ink: 11, edge: 11, line: 0.6, lined: false, most: 0.4, tinted: true }),
+        chute: k.stuff(Look { rough: 0.0, pale: 1.08, wash: v3(0.98, 0.76, 0.16), pitch: 8.0, ink: 7, edge: 7, line: 0.9, lined: false, most: 0.45, tinted: true }),
+        smooth: k.stuff(Look { rough: 0.05, pale: 1.02, wash: v3(0.74, 0.75, 0.76), pitch: 8.0, ink: 11, most: 0.22, tinted: true }),
+        gloss: k.stuff(Look { rough: 0.0, pale: 1.05, wash: v3(0.95, 0.95, 0.93), pitch: 8.0, ink: 11, line: 0.8, lined: false, most: 0.45, tinted: true }),
+        skin: k.stuff(Look { rough: 0.0, pale: 1.08, wash: v3(0.97, 0.95, 0.90), pitch: 8.0, ink: 11, line: 0.7, lined: false, thin: 0.5, most: 0.4, tinted: true }),
+        cells: k.stuff(Look { lay: .Cells, w: 0.15, h: 0.15, bevel: 0.008, rough: 0.0, pale: 1.0, mixed: 0.10, motley: 0.25, wash: v3(0.07, 0.13, 0.40), pair: SOLARBLUE, net: LAPIS, spot: CONCRETE, pitch: 8.0, ink: 8, edge: 0, line: 0.8, most: 0.25, span: 6.0 }),
+        tiles: k.tiling(.Tiles, 0.16, 0.16, SURF, IVORY, SURF, IVORY),
+        bright: k.stuff(Look { rough: 0.0, pale: 1.5, wash: v3(0.95, 0.93, 0.88), lined: false, ink: 11, edge: 11, line: 0.2, most: 0.1 }),
+        checks: k.tiling(.Octagons, 0.22, 0.22, CORAL, IVORY, COBALT, SAFFRON),
+    }
+}
+
+fn Kit.rf_repaint(mut k: Kit, from: u64) {
+    for i in from..k.tris.len() {
+        let t = k.tris[i]
+        if t.dye == 0 || t.look == BLADE || t.look == CANOPY || t.look == CANOPY_SOFT || t.look == LEAF || t.look == FROND || t.look == FARAWAY || t.look == LEAF_STALK { continue }
+        let now = match t.dye {
+            TERRACOTTA | RUST | BRICKRED | CLAY => RF_CORAL
+            BARNRED | SCARLET | CRIMSON | WINE => if t.look == WALL { RF_CORAL } else { VERMILION }
+            OCHRE | MUSTARD | MARIGOLD | ORANGE => RF_MUSTARD
+            TEAL | DENIM | INDIGO | NAVY => RF_COBALT
+            SAGE | VERDIGRIS | OLIVE => RF_MINT
+            FOREST | PLUM | SPRUCE => RF_INK
+            SLATEBLUE => CERULEAN
+            OATMEAL => CHALK
+            _ => t.dye
+        }
+        k.tris[i].dye = now
+    }
+}
+
+fn Kit.rf_rect(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    k.flat([v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z)])
+}
+fn Kit.rf_floor(mut k: Kit, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
+    k.flat([v3(x0, y, z1), v3(x1, y, z1), v3(x1, y, z0), v3(x0, y, z0)])
+}
+fn Kit.rf_disc(mut k: Kit, x: f32, y: f32, z: f32, rx: f32, ry: f32) {
+    k.flat([v3(x + rx * cos(f(i) / 28.0 * TAU), y + ry * sin(f(i) / 28.0 * TAU), z) for i in 0..28])
+}
+fn Kit.rf_cyl(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r, 0.0), v2(r, h), v2(0.0, h)], 16)
+}
+fn Kit.rf_puck(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    let b = k.put(shift(x, y, z).then(turn_x(PI * 0.5)))
+    k.lathe([v2(0.0, 0.0), v2(r, 0.0), v2(r, h), v2(0.0, h)], 18)
+    k.at = b
+}
+fn Kit.rf_drum(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32) {
+    let b = k.put(shift(x, y, z).then(turn_z(-PI * 0.5)))
+    k.lathe([v2(0.0, 0.0), v2(r, 0.0), v2(r, h), v2(0.0, h)], 16)
+    k.at = b
+}
+fn Kit.rf_hoop(mut k: Kit, x: f32, y: f32, z: f32, r: f32, t: f32) {
+    k.tube([v3(x + cos(f(i) / 28.0 * TAU) * r, y + sin(f(i) / 28.0 * TAU) * r, z) for i in 0..29], [t], 6)
+}
+fn Kit.rf_line(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, w: f32, ink: u32, s: f32) {
+    k.touch([v3(x0, y0, z), v3(x1, y1, z)], w, ink, 2, s)
+}
+fn Kit.rf_stroke(mut k: Kit, path: [V2], w0: f32, w1: f32, z: f32) {
+    let n = path.len()
+    if n < 2 { return }
+    let _ = k.fresh()
+    let prev_a = V3 {}
+    let prev_b = V3 {}
+    for i in 0..n {
+        let a = path[if i > 0 { i - 1 } else { 0 }]
+        let b = path[umin(i + 1, n - 1)]
+        let e = b.sub(a).norm()
+        let w = mix(w0, w1, f(i) / f(n - 1)) * 0.5
+        let pa = v3(path[i].x - e.y * w, path[i].y + e.x * w, z)
+        let pb = v3(path[i].x + e.y * w, path[i].y - e.x * w, z)
+        if i > 0 { k.flat3(prev_b, pb, pa); k.flat3(prev_b, pa, prev_a) }
+        prev_a = pa
+        prev_b = pb
+    }
+}
+fn rf_smooth(p: [V2], fine: u64) -> Vec<V2> { [v2(q.x, q.y) for q in curve([v3(e.x, e.y, 0.0) for e in p], fine)] }
+
+fn Kit.rf_petal(mut k: Kit, a: V2, b: V2, w: f32, z: f32) {
+    let e = b.sub(a)
+    let n = v2(-e.y, e.x).norm()
+    let _ = k.fresh()
+    let m: u64 = 8
+    for i in 0..m {
+        let t0 = f(i) / f(m)
+        let t1 = f(i + 1) / f(m)
+        let c0 = a.lerp(b, t0)
+        let c1 = a.lerp(b, t1)
+        let w0 = w * 0.5 * sin(PI * t0)
+        let w1 = w * 0.5 * sin(PI * t1)
+        let p0 = v3(c0.x + n.x * w0, c0.y + n.y * w0, z)
+        let q0 = v3(c0.x - n.x * w0, c0.y - n.y * w0, z)
+        let p1 = v3(c1.x + n.x * w1, c1.y + n.y * w1, z)
+        let q1 = v3(c1.x - n.x * w1, c1.y - n.y * w1, z)
+        k.flat3(q0, q1, p1)
+        k.flat3(q0, p1, p0)
+    }
+}
+
+fn Kit.rf_shape(mut k: Kit, p: [V2], z: f32) {
+    let ring: Vec<V2> = []
+    if area2(p) > 0.0 { for q in p { ring.push(q) } } else { for i in 0..p.len() { ring.push(p[p.len() - 1 - i]) } }
+    let cut = ears(ring)
+    let _ = k.fresh()
+    let i: u64 = 0
+    while i + 2 < cut.len() {
+        let a = ring[cut[i].to_u64()]
+        let b = ring[cut[i + 1].to_u64()]
+        let c = ring[cut[i + 2].to_u64()]
+        k.flat3(v3(a.x, a.y, z), v3(b.x, b.y, z), v3(c.x, c.y, z))
+        i += 3
+    }
+}
+
+fn Kit.rf_wear(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, n: u64) {
+    for i in 0..n {
+        let x = k.dice.span(x0 + 0.05, x1 - 0.05)
+        let l = min(k.dice.span(0.15, 0.6), y1 - y0)
+        if i % 3 == 0 {
+            let y = k.dice.span(y0 + l, y1)
+            let p = v3(x, y, z)
+            let line: Vec<V3> = [p]
+            for q in 0..4 { p = v3(clamp_(p.x + k.dice.sway(0.07), x0, x1), p.y - l * 0.25, z); line.push(p) }
+            k.touch(line, 1.4, 11, 0, 0.7)
+        } else {
+            k.touch([v3(x, y1, z), v3(x + 0.01, y1 - l, z)], k.dice.span(2.0, 4.0), 11, 0, 0.35)
+        }
+    }
+}
+
+fn rf_glyph(c: u64) -> Vec<u64> {
+    match c {
+        65 => [26, 2640, 1232]
+        66 => [6, 636, 3645, 4544, 4433, 3303, 3342, 4241, 4130, 3000]
+        67 => [4536, 3616, 1605, 501, 110, 1030, 3041]
+        68 => [6, 626, 2644, 4442, 4220, 2000]
+        69 => [4606, 600, 40, 333]
+        70 => [4606, 600, 333]
+        71 => [4536, 3616, 1605, 501, 110, 1030, 3041, 4143, 4323]
+        72 => [6, 4046, 343]
+        73 => [2026, 1636, 1030]
+        75 => [6, 4603, 1340]
+        76 => [600, 40]
+        77 => [6, 623, 2346, 4640]
+        78 => [6, 640, 4046]
+        79 => [1001, 105, 516, 1636, 3645, 4541, 4130, 3010]
+        80 => [6, 636, 3645, 4544, 4433, 3303]
+        82 => [6, 636, 3645, 4544, 4433, 3303, 2340]
+        83 => [4536, 3616, 1605, 504, 413, 1333, 3342, 4241, 4130, 3010, 1001]
+        84 => [646, 2620]
+        85 => [601, 110, 1030, 3041, 4146]
+        87 => [610, 1023, 2330, 3046]
+        88 => [46, 640]
+        89 => [623, 2346, 2320]
+        49 => [1526, 2620, 1030]
+        50 => [516, 1636, 3645, 4544, 4400, 40]
+        51 => [646, 4623, 2333, 3342, 4241, 4130, 3010, 1001]
+        _ => [0]
+    }
+}
+
+fn Kit.rf_word(mut k: Kit, word: str, x: f32, y: f32, z: f32, h: f32, w: f32) {
+    let bytes = std.bytes.of_str(word)
+    let u = h / 6.0
+    let adv = u * 6.0
+    let x0 = x - (adv * f(bytes.len()) - u * 2.0) * 0.5
+    for i in 0..bytes.len() {
+        let ox = x0 + adv * f(i)
+        let oy = y - h * 0.5
+        for g in rf_glyph(bytes[i].to_u64()) {
+            if g == 0 { continue }
+            let a = v2(ox + u * f(g / 1000), oy + u * f(g / 100 % 10))
+            let b = v2(ox + u * f(g / 10 % 10), oy + u * f(g % 10))
+            let e = b.sub(a).norm().mul(w * 0.4)
+            k.rf_stroke([a.sub(e), b.add(e)], w, w, z)
+        }
+    }
+}
+
+@derive(Copy)
+struct RfRoom { x: f32, y: f32, w: f32, h: f32 }
+fn rf_room(x0: f32, x1: f32, i: u64, j: u64) -> RfRoom { RfRoom { x: x0 + RF_WALL, y: rf_lv(i), w: x1 - x0 - 2.0 * RF_WALL, h: rf_up(j) - rf_lv(i) } }
+fn rf_tools() -> RfRoom { rf_room(RF_L0, RF_L1, 0, 0) }
+fn rf_makers() -> RfRoom { rf_room(RF_L0, RF_L1, 1, 1) }
+fn rf_gym() -> RfRoom { rf_room(RF_RM, RF_R1, 2, 3) }
+fn rf_flat() -> RfRoom { rf_room(RF_RA, RF_R1, 4, 4) }
+fn RfRoom.at(r: RfRoom, x: f32, y: f32, z: f32) -> V3 { v3(r.x + x, r.y + y, z) }
+fn RfRoom.front(r: RfRoom, mood: V3) -> Front { room_front(r.x, r.y, r.x + r.w, r.y + r.h, mood) }
+
+fn Kit.rf_inside(mut k: Kit, m: RfLooks, r: RfRoom, s: Shell, wins: [Win]) {
+    let moved: Vec<Win> = [Win { x: q.x + r.x, y: q.y + r.y, ..q } for q in wins]
+    k.interior(r.x, r.x + r.w, r.y, r.y + r.h, Shell { deep: RF_DEEP, ..s }, moved)
+    k.rf_casing(m, r.x, r.x + r.w, r.y, r.y + r.h)
+}
+fn Kit.rf_enter(mut k: Kit, r: RfRoom) -> Xf { k.put(shift(r.x, r.y, 0.0)) }
+
+fn Kit.rf_duct(mut k: Kit, w: f32, h: f32, z: f32) {
+    k.use(STEEL, SILVER)
+    k.rf_drum(0.0, h - 0.12, z, 0.09, w)
+    k.use(STEEL, 0)
+    let n = (w / 0.7).to_u64()
+    for i in 0..n { k.rf_drum(0.3 + 0.7 * f(i), h - 0.12, z, 0.10, 0.03) }
+    k.use(STEEL, BARNRED); k.rod(v3(0.0, h - 0.06, z + 0.5), v3(w, h - 0.06, z + 0.5), 0.018, 6)
+}
+
+fn Kit.rf_fill(mut k: Kit, p: V3, power_: f32, reach_: f32) { k.lamp(p, power_, 0.5, reach_, v3(1.0, 0.92, 0.82)) }
+
+fn Kit.rf_bench(mut k: Kit, x: f32, z: f32, w: f32, d: f32, h: f32, leg: u32) {
+    k.use(OAK, ASHWOOD); k.box(x - w * 0.5, h - 0.06, z - d * 0.5, x + w * 0.5, h, z + d * 0.5)
+    k.use(STEEL, leg)
+    for i in 0..4 { let sx: f32 = if i % 2 == 0 { -1.0 } else { 1.0 }; let sz: f32 = if i < 2 { -1.0 } else { 1.0 }; k.block(x + sx * (w * 0.5 - 0.05), 0.0, z + sz * (d * 0.5 - 0.05), 0.045, h - 0.06, 0.045) }
+    k.use(ENAMEL, leg); k.box(x - w * 0.5 + 0.04, 0.12, z - d * 0.5 + 0.04, x + w * 0.5 - 0.04, 0.15, z + d * 0.5 - 0.04)
+}
+
+fn Kit.rf_sign(mut k: Kit, word: str, x: f32, y: f32, z: f32, h: f32, board: u32, ink: u32) {
+    let n = f(std.bytes.of_str(word).len())
+    let w = h * n + h * 0.9
+    k.use(ENAMEL, board); k.box(x - w * 0.5, y - h * 0.95, z, x + w * 0.5, y + h * 0.95, z + 0.03)
+    k.use(ENAMEL, ink); k.rf_word(word, x, y, z + 0.034, h, h * 0.21)
+}
+
+fn Kit.rf_hung_sign(mut k: Kit, word: str, x: f32, top: f32, z: f32, h: f32, board: u32, ink: u32) {
+    let half = (f(std.bytes.of_str(word).len()) * h) * 0.4
+    let y = top - 0.07 - h
+    for s in [-1.0f32, 1.0] { k.mark([v3(x + s * half, top, z + 0.015), v3(x + s * half, y, z + 0.015)], 1.3, 0) }
+    k.rf_sign(word, x, y, z, h, board, ink)
+}

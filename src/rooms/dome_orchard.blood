@@ -1,0 +1,227 @@
+namespace town
+
+const DM_FORK: f32 = 4.7
+
+fn dm_trunk(y: f32) -> V3 {
+    let t = sat((y - DM_FLOOR) / (DM_FORK - DM_FLOOR))
+    v3(DM_TREE.x - 0.15 * t + 0.06 * sin(y * 1.4), y, DM_TREE.z + 0.6 * t * t * t)
+}
+
+fn dm_lobes() -> Vec<(f32, f32, f32, f32)> {
+    [(-4.05, 6.75, -1.55, 0.74), (-3.40, 7.65, -1.80, 0.84), (-2.55, 8.40, -1.85, 0.90), (-1.50, 8.95, -1.65, 0.92), (-0.45, 8.85, -1.75, 0.86),
+     (0.50, 8.25, -1.85, 0.76), (1.25, 7.50, -1.70, 0.62), (-2.85, 7.25, -1.20, 0.72), (-1.80, 7.55, -1.15, 0.80), (-0.75, 7.45, -1.30, 0.68),
+     (-2.0, 7.8, -2.9, 0.95), (-0.8, 8.0, -2.8, 0.85), (-3.1, 7.2, -2.5, 0.8), (-3.55, 7.25, -1.05, 0.52), (-2.30, 6.95, -1.90, 0.58),
+     (-1.25, 6.95, -2.10, 0.62), (-0.20, 7.85, -1.20, 0.55), (0.25, 7.25, -1.90, 0.52), (-3.3, 6.75, -2.3, 0.5), (-4.3, 6.3, -1.2, 0.5), (1.6, 7.0, -1.5, 0.48), (-1.0, 8.3, -1.1, 0.6), (-2.3, 8.0, -1.1, 0.55)]
+}
+fn dm_lobe(i: u64) -> V3 {
+    let q = dm_lobes()[i]
+    dm_main().keep(v3(q.0, q.1, q.2), q.3 * 0.8)
+}
+
+fn Kit.dm_lance(mut k: Kit, c: V3, out: V3, s: f32, n: u64, tones: [u32], seed: u32) {
+    let d = dice(seed)
+    for i in 0..n {
+        let a = mix(-2.6, -0.5, (f(i) + d.roll() * 0.8) / f(n))
+        let way = v3(cos(a) + out.x * 0.6, sin(a) * 0.8 + out.y * 0.5 + 0.25, 0.25 + d.sway(0.3)).norm()
+        k.dm_lf(c, way, s * d.span(0.8, 1.15), s * 0.27, tones[(d.roll() * (f(tones.len()) - 0.01)).to_u64()])
+    }
+}
+
+fn Kit.dm_mango_mass(mut k: Kit, c: V3, r: f32, deep: bool, seed: u32) {
+    let d = dice(seed)
+    for i in 0..3 {
+        let o = v3((f(i) - 1.0) * r * 0.55 + d.sway(0.08), (if i == 1 { 0.25 } else { -0.10 }) * r + d.sway(0.08), d.sway(0.2) * r)
+        let s = r * (if i == 1 { 0.80 } else { 0.66 }) * d.span(0.92, 1.08)
+        k.foliage(c.add(o), v3(s * 1.15, s * 0.85, s * 0.85), if deep || i == 2 { DM_SHADE } else { DM_MANGOES }, 0.22)
+    }
+    if deep { return }
+    for i in 0..9 {
+        let a = mix(-0.4, PI + 0.4, f(i) / 8.0) + d.sway(0.15)
+        let o = v3(cos(a), sin(a) * 0.75 - 0.1, 0.55)
+        let p = c.add(v3(o.x * r * 1.05, o.y * r * 0.85, o.z * r * 0.75))
+        let lit = o.y - o.x * 0.5
+        if (i == 3 || i == 6) && seed % 2 == 0 { k.dm_lance(p, o, 0.30, 6, [DM_FLUSH, DM_MANGO2, DM_FLUSH], d.seed()) }
+        else if lit > 0.2 { k.dm_lance(p, o, 0.32, 6, [DM_LEAF1, DM_LEAF1, DM_LEAF2, DM_LIME], d.seed()) }
+        else { k.dm_lance(p, o, 0.32, 6, [DM_LEAF2, DM_LEAF3, DM_LEAF3, DM_LEAF4], d.seed()) }
+    }
+}
+
+fn Kit.dm_great_mango(mut k: Kit, m: DmLooks) {
+    let d = dice(31)
+    k.use(m.bark, 0)
+    let ys: [f32; 6] = [0.7, 1.3, 2.2, 3.2, 4.0, DM_FORK + 0.2]
+    k.soft_limb([dm_trunk(y) for y in ys], [0.36, 0.30, 0.28, 0.27, 0.26, 0.24], 4, 14)
+    let base = dm_trunk(DM_FLOOR)
+    for i in 0..6 {
+        let o = dm_out(f(i) / 6.0 * TAU + 0.3)
+        k.soft_limb([base.add(v3(0.0, 0.7, 0.0)).go(o, 0.15), base.go(o, 0.32).add(v3(0.0, 0.15, 0.0)), base.go(o, 0.55).add(v3(0.0, -0.08, 0.0))], [0.14, 0.12, 0.04], 4, 8)
+    }
+    let top = dm_trunk(DM_FORK)
+    let knees: [V3; 4] = [top.add(v3(-1.4, 1.2, 0.6)), top.add(v3(-0.5, 1.5, 0.6)), top.add(v3(0.6, 1.6, 0.6)), top.add(v3(1.6, 1.6, 0.7))]
+    for i in 0..4 {
+        let o = top.add(v3(0.0, -0.5 + 0.15 * f(i), 0.0))
+        k.soft_limb([o, o.lerp(knees[i], 0.5).add(v3(0.0, 0.15, 0.0)), knees[i]], [0.22, 0.17, 0.13], 5, 10)
+    }
+    let lobes = dm_lobes()
+    for i in 0..lobes.len() {
+        let e = dm_lobe(i)
+        let best: u64 = 0
+        for j in 1..4 { if abs(knees[j].x - e.x) < abs(knees[best].x - e.x) { best = j } }
+        let from = knees[best]
+        k.use(m.bark, 0)
+        k.soft_limb([from, from.lerp(e, 0.5).add(v3(d.sway(0.15), 0.2, 0.0)), e], [0.12, 0.08, 0.03], 4, 8)
+    }
+    let low = dm_low_bough()
+    let far = dm_pole_bough()
+    for b in [low, far] {
+        let o = dm_lobe(0)
+        for i in 1..lobes.len() { if dm_lobe(i).sub(b).len() < o.sub(b).len() { o = dm_lobe(i) } }
+        k.soft_limb([o, o.lerp(b, 0.5).add(v3(0.0, 0.15, 0.0)), b], [0.07, 0.05, 0.025], 4, 7)
+    }
+
+    for i in 0..lobes.len() { k.dm_mango_mass(dm_lobe(i), lobes[i].3, i >= 10 && i <= 12, 70 + i.to_u32()) }
+    for b in [low, far] {
+        k.foliage(b.add(v3(0.0, 0.18, -0.1)), v3(0.42, 0.26, 0.3), DM_MANGOES, 0.16)
+        k.dm_lance(b.add(v3(-0.15, 0.12, 0.2)), v3(-0.5, 0.0, 0.0), 0.28, 6, [DM_LEAF1, DM_LEAF2, DM_LEAF3], 5)
+        k.dm_lance(b.add(v3(0.2, 0.15, 0.2)), v3(0.5, 0.0, 0.0), 0.28, 6, [DM_LEAF2, DM_LEAF3], 6)
+    }
+    for i in 0..lobes.len() {
+        if i >= 10 && i <= 12 { continue }
+        let c = dm_lobe(i)
+        let r = lobes[i].3
+        let n: u64 = if r > 0.7 { 4 } else { 2 }
+        for j in 0..n {
+            let u = (f(j) + d.span(0.2, 0.8)) / f(n) * 2.0 - 1.0
+            let drop = if j % 2 == 0 { -0.62 } else { -0.05 + d.sway(0.2) }
+            let p = c.add(v3(u * r * 1.0, drop * r, r * (if j % 2 == 0 { 0.55 } else { 1.0 })))
+            if dm_near_walk(p.add(v3(0.0, -0.5, 0.0)), 0.0) { continue }
+            k.dm_mangoes(p, 2 + (i + j) % 2, 0.23, d.span(0.12, 0.34), d.seed())
+        }
+    }
+    k.dm_mangoes(low.add(v3(0.0, 0.0, 0.05)), 2, 0.19, 0.16, 91)
+    k.dm_mangoes(low.add(v3(-0.3, 0.08, 0.1)), 2, 0.19, 0.22, 94)
+    k.dm_mangoes(far.add(v3(-0.25, 0.05, 0.15)), 3, 0.19, 0.2, 92)
+    k.dm_mangoes(far.add(v3(0.12, 0.0, 0.2)), 2, 0.19, 0.25, 93)
+}
+
+fn Kit.dm_guava_tree(mut k: Kit, foot: V3, tall: f32, wide: f32, lean: f32, m: DmLooks, seed: u32) {
+    let d = dice(seed)
+    let r = 0.035 + tall * 0.018
+    let fork = foot.add(v3(lean * 0.3, tall * 0.28, 0.0))
+    k.use(m.guava, 0)
+    k.soft_limb([foot.add(v3(0.0, -0.1, 0.0)), foot.lerp(fork, 0.5).add(v3(0.05, 0.0, 0.0)), fork], [r * 1.5, r * 1.15, r], 4, 9)
+    let tips: Vec<V3> = []
+    let n: u64 = 5
+    for i in 0..n {
+        let q = f(i) / f(n - 1) * 2.0 - 1.0
+        let tip = foot.add(v3(lean + q * wide * 0.42 + d.sway(0.08), tall * (0.98 - 0.30 * abs(q)) + d.sway(0.1), d.sway(0.25)))
+        let mid = fork.lerp(tip, 0.5).add(v3(q * 0.12 + d.sway(0.1), -0.05, d.sway(0.08)))
+        k.use(m.guava, 0)
+        k.soft_limb([fork.add(v3(0.0, -0.08, 0.0)), mid, mid.lerp(tip, 0.55).add(v3(-q * 0.06, 0.06, 0.0)), tip], [r * 0.75, r * 0.55, r * 0.38, r * 0.15], 4, 7)
+        k.use(PAINTED, if i % 2 == 0 { DM_SACK } else { DM_OLIVE })
+        k.ball(fork.lerp(mid, 0.6).add(v3(0.0, 0.0, r * 0.5)), v3(r * 0.35, r * 0.9, r * 0.3), 6)
+        tips.push(tip)
+        tips.push(mid.lerp(tip, 0.6).add(v3(q * 0.15, 0.0, 0.1)))
+    }
+    let s = wide * 0.2
+    for i in 0..tips.len() {
+        let c = tips[i]
+        let rr = s * (if i % 2 == 0 { 1.15 } else { 0.85 })
+        k.foliage(c, v3(rr * 1.15, rr * 0.7, rr * 0.7), DM_GUAVAS, clamp_(rr * 0.5, 0.11, 0.18))
+        for j in 0..10 {
+            let a = d.roll() * TAU
+            let o = v3(cos(a), sin(a) * 0.7, 0.6)
+            k.dm_lf(c.add(v3(o.x * rr * 1.1, o.y * rr * 0.75, rr * 0.6)), v3(o.x, o.y - 0.3, 0.3), 0.17, 0.10, d.pick([DM_GRASS2, DM_GRASS, DM_RICE2, DM_LEAF2]))
+        }
+    }
+    for i in 0..tips.len() {
+        let c = tips[i]
+        for j in 0..2 {
+            let p = c.add(v3((f(j) - 0.5) * s * 1.1 + d.sway(0.05), -s * d.span(0.55, 0.95), s * 0.85))
+            k.mark([p.add(v3(0.0, 0.2, -0.05)), p], 1.6, 7)
+            k.dm_guava(p, d.span(0.085, 0.10), d.span(0.5, 1.0))
+        }
+    }
+}
+
+fn Kit.dm_papaya_leaf(mut k: Kit, hub: V3, way: V3, r: f32, dye: u32, seed: u32) {
+    let d = dice(seed)
+    let y = way.norm()
+    let z = dm_sq(v3(y.x * 0.3, 0.8, 0.9), y)
+    let x = y.cross(z)
+    k.use(FROND, dye)
+    for i in 0..7 {
+        let a = (f(i) - 3.0) * 0.72
+        let l = r * (1.0 - 0.13 * abs(f(i) - 3.0)) * d.span(0.92, 1.05)
+        let dir = y.mul(cos(a)).go(x, sin(a)).norm()
+        let side = dir.cross(z).norm()
+        k.sheet(2, 8, { u, v =>
+            let tooth = 0.65 + 0.35 * cos(v * PI * 6.0)
+            let w = l * 0.24 * sin(PI * (0.08 + 0.92 * v)) * tooth + 0.01
+            hub.go(dir, l * v).go(side, (u * 2.0 - 1.0) * w).go(DM_UP, -0.35 * r * v * v).go(z, -abs(u * 2.0 - 1.0) * w * 0.3)
+        })
+        k.faint_mark([hub.go(z, 0.01), hub.go(dir, l * 0.5).go(DM_UP, -0.09 * r).go(z, 0.01), hub.go(dir, l * 0.85).go(DM_UP, -0.25 * r).go(z, 0.01)], 1.2, 18, 0.6)
+    }
+}
+
+fn Kit.dm_papaya_tree(mut k: Kit, foot: V3, tall: f32, lean: f32, s: f32, seed: u32) {
+    let d = dice(seed)
+    let top = foot.add(v3(lean, tall, 0.0))
+    let line = curve([foot.add(v3(0.0, -0.1, 0.0)), foot.lerp(top, 0.5).add(v3(-lean * 0.15, 0.0, 0.0)), top], 8)
+    let rad: Vec<f32> = [mix(0.10, 0.06, f(i) / 16.0) * s * (if i < 2 { 1.25 } else { 1.0 }) for i in 0..17]
+    k.use(PAINTED, DM_SACK)
+    k.tube(line, rad, 10)
+    k.leaf_scars(line, rad, 1, 1.5, 7)
+    for i in 0..11 {
+        let t = f(i) / 10.0
+        let a = f(i) * 2.4 + 0.5
+        let up = mix(1.15, 0.05, t)
+        let o = dm_out(a)
+        let way = v3(o.x * cos(up), sin(up), o.z * cos(up) * 0.7).norm()
+        let l = 0.62 * s * d.span(0.85, 1.1)
+        let hub = top.go(way, l).add(v3(0.0, -0.12 * t * s, 0.0))
+        k.use(LEAF_STALK, DM_RICE2)
+        k.tube(curve([top.add(v3(0.0, -0.1 * t, 0.0)), top.go(way, l * 0.5).add(v3(0.0, 0.08, 0.0)), hub], 3), [0.018 * s, 0.012 * s], 5)
+        k.dm_papaya_leaf(hub, way.add(v3(0.0, -0.35, 0.2)), 0.46 * s, [DM_LEAF1, DM_LEAF2, DM_GRASS, DM_LEAF2, DM_LEAF3][i % 5], d.seed())
+    }
+    for i in 0..11 {
+        let t = f(i) / 10.0
+        let a = mix(-0.3, PI + 0.3, dm_frac(f(i) * 0.382))
+        let o = dm_out(a)
+        let p = line[15].lerp(line[12], t).go(o, 0.05 * s)
+        k.dm_papaya(p, 0.30 * s * mix(0.75, 1.1, t), o.mul(0.55).add(v3(0.0, -1.0, 0.0)), sat(t * 1.3 - 0.1 + d.sway(0.1)))
+    }
+}
+
+fn Kit.dm_banana(mut k: Kit, foot: V3, tall: f32, long: f32, lean: f32, side: f32, ripe: bool, seed: u32) {
+    let d = dice(seed)
+    let top = foot.add(v3(lean, tall, 0.0))
+    let s = long / 1.3
+    let r = 0.11 * max(s, 0.7)
+    let from = k.tris.len()
+    k.banana_stem(foot.x, foot.y, foot.z, top, r)
+    k.redye(from, OLIVE, DM_OLIVE)
+    for i in 0..5 { k.dm_lf(foot.lerp(top, d.span(0.25, 0.8)).add(v3(d.sway(r * 0.6), 0.0, r * 0.85)), v3(d.sway(0.5), -1.0, 0.2), 0.38 * s, 0.1 * s, DM_HUSK) }
+    let n: u64 = 8
+    for i in 0..n {
+        let q = (f(i) + 0.5) / f(n) * 2.0 - 1.0
+        let a = q * 1.45 + d.sway(0.12)
+        let depth = (if i % 2 == 0 { -0.35 } else { 0.30 }) + d.sway(0.1)
+        let way = v3(sin(a), cos(a) + 0.25, depth).norm()
+        let root = top.go(way, 0.28 * s).add(v3(0.0, -0.12 * abs(q) * s, 0.0))
+        k.use(LEAF_STALK, DM_RICE2)
+        k.tube([top.add(v3(0.0, -0.15 * s, 0.0)), root], [0.04 * s, 0.028 * s], 6)
+        let face = dm_sq(v3(0.0, 0.55, 1.0), way)
+        let dye = if depth < 0.0 { d.pick([DM_LEAF2, DM_LEAF3, DM_GRASS]) } else { d.pick([DM_GRASS2, DM_RICE2, DM_LEAF1, DM_GRASS]) }
+        k.paddle_leaf(root, way, face, PaddleLeaf { long: long * d.span(0.85, 1.08), wide: long * 0.19, sink: mix(0.15, 0.55, abs(q)), fold: 0.25, torn: if abs(q) < 0.3 { 1 } else { 3 }, dye, seed: d.seed() })
+    }
+    if side == 0.0 { return }
+    let q = max(s, 0.8) * 1.2
+    let hold = top.add(v3(side * 0.40 * q, -0.28 * q, 0.45 * q))
+    k.use(LEAF_STALK, DM_OLIVE)
+    k.tube(curve([top.add(v3(0.0, -0.1, 0.0)), top.add(v3(side * 0.22 * q, 0.08, 0.3 * q)), hold.add(v3(0.0, 0.12, 0.0)), hold], 4), [0.035 * q], 6)
+    k.dm_bunch(hold, 0.55 * q, q, 5, ripe, true)
+    let prop = top.lerp(hold, 0.45).add(v3(0.0, 0.02, 0.0))
+    k.use(BAMBOO, DM_CANE)
+    k.rod(v3(prop.x + side * 0.45, foot.y - 0.05, prop.z), prop, 0.022, 6)
+}

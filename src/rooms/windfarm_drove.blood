@@ -1,0 +1,151 @@
+namespace town
+
+const WF_P_LIFT: u32 = 100
+const WF_P_DROVER: u32 = 110
+const WF_P_EWE: u32 = 120
+
+const WF_DROVE_X0: f32 = -4.45
+const WF_DROVE_X1: f32 = -0.55
+const WF_DROVE_R: f32 = 0.40
+const WF_DROVE_STRIDES: u64 = 16
+const WF_DROVE_CELS: u64 = 8
+const WF_HEADINGS: u64 = 8
+
+fn wf_drove_len() -> f32 { 2.0 * (WF_DROVE_X1 - WF_DROVE_X0) + TAU * WF_DROVE_R }
+
+fn wf_drove_at(s0: f32) -> (V3, f32) {
+    let l = wf_drove_len()
+    let s = s0 - std.f32.floor(s0 / l) * l
+    let run = WF_DROVE_X1 - WF_DROVE_X0
+    let r = WF_DROVE_R
+    let arc = PI * r
+    let zc = WF_LANE_Z
+    if s < run { return (v3(WF_DROVE_X0 + s, WF_LANE_Y, zc + r), PI * 0.5) }
+    if s < run + arc { let a = (s - run) / r; return (v3(WF_DROVE_X1 + sin(a) * r, WF_LANE_Y, zc + cos(a) * r), PI * 0.5 + a) }
+    if s < 2.0 * run + arc { return (v3(WF_DROVE_X1 - (s - run - arc), WF_LANE_Y, zc - r), PI * 1.5) }
+    let a = (s - 2.0 * run - arc) / r
+    (v3(WF_DROVE_X0 - sin(a) * r, WF_LANE_Y, zc - cos(a) * r), PI * 1.5 + a)
+}
+
+fn wf_heading(i: u64) -> f32 { f(i % WF_HEADINGS) / f(WF_HEADINGS) * TAU }
+
+fn wf_drive(mut s: Stage, part: u32, what: Doing, start: f32, aside: f32, strides: u64, weave: f32) {
+    let l = wf_drove_len()
+    let beats = WF_DROVE_STRIDES * 14
+    let shots: Vec<Shot> = []
+    let track: Vec<Beat> = []
+    for b in 0..beats {
+        let u = f(b) / f(beats)
+        let (p, turn) = wf_drove_at(start + u * l)
+        let off = aside + weave * sin(u * TAU * 5.0)
+        let at = p.add(v3(cos(turn) * off, 0.0, -sin(turn) * off))
+        let ph = u * f(strides)
+        let h = (turn / TAU * f(WF_HEADINGS) + 0.5).to_u64() % WF_HEADINGS
+        let n: u64 = if h == 2 || h == 6 { WF_DROVE_CELS } else { 3 }
+        let c = ((ph - std.f32.floor(ph)) * f(n)).to_u64() % n
+        let t = f(c) / f(n)
+        let shot = if part > 0 { Shot { who: part + h.to_u32(), part: 1, t } } else { Shot { who: 0, doing: what, t, turn: wf_heading(h) } }
+        track.push(Beat { cel: plan(mut shots, shot), at })
+    }
+    s.actors.push(Actor { shots, track, fixed: false, ppm: 150.0 })
+}
+
+fn wf_drove(mut s: Stage) {
+    wf_drive(mut s, WF_P_EWE, Doing {}, 3.85, -0.05, 20, 0.0)
+    wf_drive(mut s, WF_P_EWE + 10, Doing {}, 3.05, 0.22, 20, 0.0)
+    wf_drive(mut s, WF_P_EWE + 20, Doing {}, 2.35, -0.18, 26, 0.0)
+    wf_drive(mut s, 0, Doing { act: .Dog, gait: 1.3, high: 1.2, dye: CHARCOAL, side: -1.0 }, 1.80, 0.30, 17, 0.10)
+    wf_drive(mut s, WF_P_DROVER, Doing {}, 1.10, 0.0, WF_DROVE_STRIDES, 0.0)
+}
+
+fn Kit.wf_drover(mut k: Kit, h: u64, t: f32, stage: Stage) {
+    let who = stage.folk[WF_WHO_DROVER]
+    let big = who.body.tall / TALL
+    let turn = wf_heading(h)
+    let place = turn_y(turn)
+    let gait = wf_drove_len() / f(WF_DROVE_STRIDES) / (STRIDE * big)
+    let w = sin(t * TAU)
+    let q = k.wf_posed(who, Pose {
+        head: v3(-0.35 * sin(turn), 0.02, 0.0), face: .Glad,
+        right: arm_so(-0.21, 0.78 + 0.015 * w, 0.16 + 0.05 * w, v3(0.1, 0.1, 1.0), v3(1.0, 0.0, 0.0), 1), ..stroll(t, gait)
+    }, place)
+    let b = k.put(place.then(scale(big, big, big)))
+    k.wf_crook(grip_at(q, 1), 0.10 * w, 0.03 * max(cos(t * TAU), 0.0))
+    k.at = b
+}
+
+fn Kit.wf_crook(mut k: Kit, g: V3, swing: f32, lift_: f32) {
+    k.use(OAK, NUT)
+    let top = v3(g.x, 1.42 + lift_, g.z - swing * 0.3)
+    k.tube(curve([v3(g.x, lift_ - 0.03, g.z + swing), g, top, top.add(v3(0.0, 0.12, 0.06)), top.add(v3(0.0, 0.13, 0.17)), top.add(v3(0.0, 0.03, 0.21))], 5), [0.017], 6)
+    k.dye = 0
+}
+
+fn wf_hoist(mut s: Stage) {
+    let n: u64 = 480
+    let path: Vec<V3> = []
+    for i in 0..n {
+        let u = f((i + 110) % n) / f(n)
+        let e = step(0.05, 0.45, u) - step(0.55, 0.95, u)
+        path.push(v3(WF_LIFT_X, mix(WF_LIFT_LO, WF_LIFT_HI, e), WF_GANTRY_Z))
+    }
+    s.travel(WF_P_LIFT, path, 1, 1, 150.0)
+}
+
+fn Kit.wf_traveller(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let n = i.to_u32()
+    if n == WF_P_LIFT { k.wf_lifted() }
+    else if n == WF_P_TREAD { k.wf_treading(t, stage) }
+    else if n == WF_P_LOAD { k.wf_load() }
+    else if n == WF_P_FALL { k.wf_fall_rope(t) }
+    else if n >= WF_P_EWE {
+        let j = ((n - WF_P_EWE) / 10).to_u64()
+        let h = ((n - WF_P_EWE) % 10).to_u64()
+        let s = [1.05f32, 1.0, 0.74][j]
+        let kind: u64 = [0u64, 1, 0][j]
+        k.wf_sheep(V3 {}, wf_heading(h), s, 0.08, 0.6 * sin(t * TAU * 2.0), kind, t + 0.3 * f(j))
+    } else { k.wf_drover((n - WF_P_DROVER).to_u64(), t, stage) }
+}
+
+fn wf_haymaker() -> V3 { wf_low(WF_HAYMAKER.x, WF_HAYMAKER.z) }
+
+fn Kit.wf_toss_hay(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[WF_WHO_HAYMAKER]
+    let big = who.body.tall / TALL
+    let place = wf_frame(wf_haymaker(), WF_HAYMAKER_TURN)
+    let ph = t + 0.45 - std.f32.floor(t + 0.45)
+    let up = between_(ph, 0.15, 0.85, 0.25)
+    let lo = v3(-0.10, mix(0.62, 0.70, up), mix(0.06, 0.02, up))
+    let hi = v3(0.02, mix(0.54, 0.86, up), mix(0.26, 0.24, up))
+    let q = k.wf_posed(who, Pose {
+        hips: v3(0.0, -0.05 * (1.0 - up), 0.0), chest: v3(0.1 * up, mix(0.28, 0.02, up), 0.0), head: v3(-0.3, mix(0.05, -0.15, up), 0.0),
+        foot_l: v3(0.08, ANKLE, 0.12), foot_r: v3(-0.08, ANKLE, -0.12), face: .Calm,
+        ..stand(t, 1.0).arms(
+            arm_so(hi.x, hi.y, hi.z, v3(-0.6, 0.0, 0.8), v3(-0.5, -0.8, 0.0), 1),
+            arm_so(lo.x, lo.y, lo.z, v3(0.6, 0.0, 0.8), v3(0.5, -0.8, 0.0), 1))
+    }, place)
+    let b = k.put(place.then(scale(big, big, big)))
+    let a = grip_at(q, 1)
+    let c = grip_at(q, 0)
+    let e = v3(0.0, mix(-0.55, 0.55, up), 1.0).norm()
+    let head = c.go(e, 0.55)
+    k.use(OAK, OCHRE)
+    k.rod(a.go(e, -0.15), head, 0.016, 6)
+    let side = e.cross(v3(0.0, 1.0, 0.0)).norm()
+    k.use(STEEL, CHARCOAL)
+    k.rod(head.go(side, -0.09), head.go(side, 0.09), 0.012, 5)
+    for i in 0..3 { let o = head.go(side, -0.09 + 0.09 * f(i)); k.tube([o, o.go(e, 0.14).add(v3(0.0, 0.02, 0.0)), o.go(e, 0.26).add(v3(0.0, 0.08, 0.0))], [0.009, 0.008, 0.003], 4) }
+    let load = step(0.05, 0.2, ph) * step(0.68, 0.58, ph)
+    if load > 0.05 {
+        let m = head.go(e, 0.14).add(v3(0.0, 0.08, 0.0))
+        k.use(STRAW, OCHRE)
+        k.ball(m, v3(0.13, 0.10, 0.13).mul(load), 10)
+        for i in 0..16 {
+            let an = f(i) * 2.4
+            k.dye = if i % 2 == 0 { GINKGO } else { MUSTARD }
+            k.leaf(m, v3(cos(an), -0.9 + 0.35 * f(i % 5), sin(an)).norm(), v3(cos(an + 1.0), 0.6, 0.8).norm(), 0.24 * load, 0.03)
+        }
+    }
+    k.at = b
+    k.dye = 0
+}

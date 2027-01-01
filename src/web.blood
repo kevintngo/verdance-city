@@ -1,0 +1,54 @@
+namespace town.web
+
+@export("ink_paper")
+pub fn paper_tile(mut shade: [u8], size: u32, x: f32, y: f32, zoom: f32) { town.paper_tile(mut shade, size, x, y, zoom) }
+
+@export("ink_ground")
+pub fn ground_tile(mut px: [town.V3], mut grain: [f32], shade: [u8]) { town.ground_tile(mut px, mut grain, shade) }
+
+@export("ink_copy")
+pub fn copy_tile(a: [town.V3], mut b: [town.V3]) { for i in 0..a.len() { b[i] = a[i] } }
+
+@export("ink_wash")
+pub fn wash_tile(mut px: [town.V3], grain: [f32], size: u32, wash: [u8], ww: u32, wh: u32, wx: f32, wy: f32, each: f32, right: f32, x: f32, y: f32, from: f32, to: f32, zoom: f32) { town.wash_tile(mut px, grain, size, wash, ww, wh, wx, wy, each, right, x, y, from, to, zoom) }
+
+@export("ink_lines")
+pub fn lines_tile(mut px: [town.V3], mut wet: [f32], size: u32, lines: [u8], x: f32, y: f32, zoom: f32, from: u32, to: u32, beat: u32) -> u32 { town.lines_tile(mut px, mut wet, size, lines, x, y, zoom, from, to, beat) }
+
+@export("ink_show")
+pub fn show_tile(px: [town.V3], mut out: [u8]) { town.show_tile(px, mut out) }
+
+@export("ink_unfold")
+pub fn unfold(small: [u8], mut out: [u8], cast: u32) -> u32 {
+    let kept = std.compress.deflate.inflate_raw(small, out.len() + 1048576) catch { _ => return 0 }
+    let got = if cast == 1 { town.unsort(kept) } else { town.unfold_lines(kept) }
+    if got.len() > out.len() { return 0 }
+    for i in 0..got.len() { out[i] = got[i] }
+    got.len().to_u32()
+}
+
+@export("ink_unwash")
+pub fn unwash(jpeg: [u8], mut out: [u8]) -> u32 {
+    let got = image.jpeg_decode_with(jpeg, image.Caps { max_pixels: 40000000 }, image.JpegOptions {}) catch { _ => return 0 }
+    let n = got.pixels.len() / 4
+    if n * 3 > out.len() { return 0 }
+    for i in 0..n {
+        out[i * 3] = got.pixels[i * 4]
+        out[i * 3 + 1] = got.pixels[i * 4 + 1]
+        out[i * 3 + 2] = got.pixels[i * 4 + 2]
+    }
+    (n * 3).to_u32()
+}
+
+@export("ink_halve")
+pub fn halve_wash(a: [u8], w: u32, h: u32, mut out: [u8]) { town.halve_wash(a, w, h, mut out) }
+
+@export("ink_cel")
+pub fn cel_picture(mut out: [u8], row: u32, x: u32, y: u32, w: u32, h: u32, fx: f32, fy: f32, zoom: f32, paints: [u8], cover: [u8], cw: u32, ch: u32, cell: u32, kind: u32, lines: [u8]) {
+    town.paint_cel(mut out, town.Spread { row: row.to_u64(), x: x.to_u64(), y: y.to_u64(), w: w.to_u64(), h: h.to_u64(), fx, fy }, zoom, paints, cover, town.Coat { cw: cw.to_u64(), ch: ch.to_u64(), cell: cell.to_u64(), kind }, lines)
+}
+
+@export("ink_hide")
+pub fn hide_picture(mut out: [u8], w: u32, h: u32, each: f32, x: f32, y: f32, foot: f32, deep: f32, shade: u32, index: [u16], cloth: [u16], across: u32) {
+    town.hide_figure(mut out, w.to_u64(), h.to_u64(), each, x, y, foot, deep, shade == 1, index, cloth, across.to_u64())
+}

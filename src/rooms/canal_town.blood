@@ -1,0 +1,153 @@
+namespace town
+
+fn cn_seat(q: CnHouse, side: f32, z: f32, back: f32) -> CnHouse {
+    let corner = v3(cn_edge(side, z) + side * back, q.y, z)
+    let off = turn_y(q.turn).dir(v3(side * q.w * 0.5, 0.0, 0.0))
+    CnHouse { x: corner.x + off.x, z: corner.z + off.z, ..q }
+}
+
+fn cn_row() -> Vec<CnHouse> {
+    [
+        cn_seat(CnHouse { turn: -0.50, w: 2.3, deep: 1.9, floors: 2, storey: 2.6, gable: 1, rise: 2.5, dye: WHITE, shutter: LAPIS, flower: SAFFRON, balcony: 1, tiled: true, lean: 0.012, seed: 2 }, 1.0, -5.0, 0.35),
+        cn_seat(CnHouse { turn: -0.50, w: 3.0, deep: 4.0, floors: 3, storey: 2.7, gable: 0, rise: 3.0, dye: MUSTARD, shutter: FOREST, flower: WHITE, balcony: 2, lean: -0.01, seed: 5 }, 1.0, -10.6, 1.2),
+        cn_seat(CnHouse { turn: -0.50, w: 3.5, deep: 4.5, floors: 3, storey: 2.7, gable: 3, rise: 3.2, wall: CN_CLAP, dye: 0, shutter: WHITE, flower: SAFFRON, roof: CN_TILE, fine: false, seed: 11 }, 1.0, -20.5, 1.3),
+        cn_seat(CnHouse { turn: -0.40, w: 3.9, deep: 4.5, floors: 4, storey: 2.7, gable: 1, rise: 3.6, dye: CHALK, shutter: LAPIS, fine: false, cross: true, tiled: true, seed: 12 }, 1.0, -26.0, 1.6),
+        cn_seat(CnHouse { turn: -0.50, w: 3.9, deep: 4.5, floors: 3, storey: 2.8, gable: 0, rise: 3.4, wall: CN_BRICK, dye: 0, shutter: FOREST, fine: false, seed: 15 }, 1.0, -32.0, 1.8),
+        cn_seat(CnHouse { turn: 0.40, w: 3.2, deep: 4.0, floors: 4, storey: 2.6, gable: 2, rise: 3.0, wall: CN_CLAP, dye: 0, shutter: WHITE, flower: SAFFRON, roof: CN_TILE, lean: 0.012, seed: 4 }, -1.0, -13.0, 1.0),
+        cn_seat(CnHouse { turn: 0.36, w: 3.4, deep: 4.0, floors: 5, storey: 2.7, gable: 0, rise: 3.3, dye: CHALK, shutter: LAPIS, flower: VERMILION, tiled: true, seed: 6 }, -1.0, -17.5, 0.7),
+        cn_seat(CnHouse { turn: 0.30, w: 3.9, deep: 4.0, floors: 4, storey: 2.9, gable: 1, rise: 3.8, dye: OCHRE, shutter: FOREST, flower: WHITE, fine: false, cross: true, seed: 10 }, -1.0, -23.0, 0.8),
+        cn_seat(CnHouse { turn: 0.35, w: 3.7, deep: 4.0, floors: 5, storey: 2.7, gable: 3, rise: 3.6, wall: CN_BRICK, dye: 0, shutter: LAPIS, fine: false, seed: 12 }, -1.0, -28.5, 1.0),
+        cn_seat(CnHouse { turn: 0.40, w: 3.8, deep: 4.5, floors: 3, storey: 2.8, gable: 0, rise: 3.4, dye: DUSK, shutter: WHITE, fine: false, seed: 14 }, -1.0, -34.0, 1.4)
+    ]
+}
+
+fn cn_home() -> CnHouse { CnHouse { x: -4.62, z: -1.05, y: CN_SY1 + 0.2, w: 2.6, deep: 3.0, floors: 2, storey: 2.65, gable: 0, rise: 2.7, wall: CN_BRICK, dye: 0, shutter: FOREST, flower: SAFFRON, balcony: 1, door: false, tiled: true, seed: 3 } }
+
+fn cn_dab_for(q: CnHouse) -> u64 {
+    if q.wall == CN_CLAP { return 5 }
+    match q.dye { 0 => 2, OCHRE | MUSTARD => 3, DUSK => 6, _ => 4 }
+}
+
+fn Kit.cn_houses(mut k: Kit) {
+    k.use(CN_BRICK, 0)
+    k.box(CN_SX1 + 0.06, -0.1, -4.1, CN_SX1 + 0.22, CN_SY1 + 0.2, -0.02)
+    k.box(CN_SX0 - 0.22, -0.1, -4.1, CN_SX0 - 0.06, CN_SY1 + 0.2, -0.02)
+    k.box(CN_SX0 - 0.22, CN_SY1 + 0.06, -4.1, CN_SX1 + 0.22, CN_SY1 + 0.2, -0.05)
+    k.box(CN_SX0 - 0.22, -0.1, -4.1, CN_SX1 + 0.22, CN_SY1 + 0.2, -4.0)
+    k.cn_house(cn_home())
+    k.cn_home_dress()
+    for q in cn_row() {
+        k.cn_house(q)
+        let m = q.place()
+        k.cn_mirror(m.point(v3(-q.w * 0.5, 0.0, 0.0)), m.point(v3(q.w * 0.5, 0.0, 0.0)), 1.0, q.eave() * 0.8, cn_dab_for(q), 0.8)
+    }
+    k.cn_mirror(v3(-2.4, 0.0, -0.2), v3(-2.4, 0.0, -4.0), 0.3, 3.0, 2, 1.0)
+    k.cn_crane_house()
+}
+
+fn Kit.cn_sign(mut k: Kit, p: V3, out: f32) {
+    k.use(STEEL, CHARCOAL)
+    k.rod(p, p.add(v3(out, 0.0, 0.0)), 0.025, 6)
+    k.rod(p.add(v3(0.0, -0.4, 0.0)), p.add(v3(out * 0.45, 0.0, 0.0)), 0.018, 5)
+    let c = p.add(v3(out * 0.62, -0.5, 0.0))
+    for s in [-0.22f32, 0.22] { k.rod(c.add(v3(s, 0.5, 0.0)), c.add(v3(s, 0.3, 0.0)), 0.012, 4) }
+    k.use(CN_WOOD, WALNUT)
+    k.box(c.x - 0.36, c.y - 0.36, c.z - 0.035, c.x + 0.36, c.y + 0.36, c.z + 0.035)
+    let b = k.put(shift(c.x, c.y, c.z + 0.035))
+    k.cn_tile(0.62, 0, 1.0)
+    k.at = b
+}
+
+const CN_DECKY: f32 = 3.56
+fn Kit.cn_home_dress(mut k: Kit) {
+    let q = cn_home()
+    let x1 = CN_SX1 + 0.22
+    let hx = q.x + q.w * 0.5
+    let y = CN_DECKY
+    k.use(CN_DECK, 0)
+    k.box(CN_SX0 - 0.2, CN_SY1 + 0.2, -4.1, x1, y, -0.06)
+    k.use(CN_TRIM, 0)
+    k.box(x1 - 0.24, CN_SY1 + 0.12, -4.12, x1 + 0.05, CN_SY1 + 0.26, -0.02)
+    k.railing(v3(x1 - 0.08, y, -0.15), v3(x1 - 0.08, y, -4.0), 0.62, 1, FOREST)
+    k.use(SLATS, FOREST)
+    k.box(CN_SX0 - 0.15, CN_SY1 + 0.2, -0.55, x1 - 0.05, y + 0.16, 0.06)
+    k.use(CN_WOOD, WALNUT)
+    k.box(CN_SX0 - 0.18, y + 0.14, -0.58, x1 - 0.02, y + 0.19, 0.09)
+    let d = dice(77)
+    for i in 0..14 {
+        let x = mix(CN_SX0 - 0.05, x1 - 0.2, f(i) / 13.0)
+        let tall = i < 2 || i == 6 || i > 11
+        k.shrub(x, y + 0.08, -0.28 + d.sway(0.06), if tall { d.span(0.28, 0.36) } else { d.span(0.18, 0.24) }, GREENS, [SAFFRON, 0, WHITE, VERMILION, 0][i % 5])
+        if i % 4 == 1 { k.cn_tulips(v3(x, y + 0.3, -0.3), 0.15, 5, VERMILION, SAFFRON) }
+    }
+    k.spill(CN_SX0 - 0.15, CN_SX0 + 1.0, y + 0.22, 0.13, 0.6, 1.6, 0)
+    k.spill(CN_SX0 + 1.6, CN_SX0 + 2.0, y + 0.22, 0.13, 0.35, 1.4, 0)
+    k.spill(hx - 0.2, x1, y + 0.22, 0.13, 0.65, 1.6, SAFFRON)
+    k.crop(CN_SX0 + 0.1, y + 0.18, -0.75, 1.0, 5)
+    k.crop(CN_SX0 + 0.4, y + 0.18, -0.8, 0.8, 5)
+    k.cn_tub_crop(v3(CN_SX0 + 1.25, y, -0.8), 0.3, 2)
+    let b = k.put(stand_at(x1 + 0.02, 0.0, -0.1, PI * 0.5))
+    k.spill(0.2, 3.6, y + 0.05, 0.08, 1.1, 0.7, WHITE)
+    k.cn_door(2.6, CN_QUAY, 1.2, 2.2, CnHouse { shutter: LAPIS, ..q })
+    k.cn_window(1.0, 1.5, 0.8, 1.1, q, true, true)
+    k.ivy(0.0, 1.9, CN_QUAY, 3.3, 0.0, 0.8)
+    k.use(CN_DELFT_BIG, 0)
+    k.box(1.9, 2.85, 0.0, 3.3, 3.11, 0.03)
+    k.at = b
+    k.use(CN_WOOD, FOREST)
+    k.box(hx + 0.02, y, -3.9, x1 - 0.15, y + 0.3, -3.0)
+    k.box(hx + 0.02, y, -3.0, hx + 0.36, y + 0.3, -1.5)
+    k.use(TURF_CUT, 0)
+    k.box(hx + 0.06, y + 0.28, -3.86, x1 - 0.19, y + 0.32, -3.04)
+    k.box(hx + 0.06, y + 0.28, -3.0, hx + 0.32, y + 0.32, -1.54)
+    k.crop(hx + 0.3, y + 0.3, -3.6, 1.0, 5)
+    k.crop(hx + 0.55, y + 0.3, -3.4, 1.0, 2)
+    k.crop(hx + 0.6, y + 0.3, -3.15, 1.3, 1)
+    for i in 0..5 { k.crop(hx + 0.19, y + 0.3, -2.85 + 0.29 * f(i), 1.3, i % 2) }
+    k.potted(x1 - 0.3, y, -1.0, 0.24, 0, TERRACOTTA, SAFFRON)
+    k.use(CN_WOOD, FOREST)
+    for z in [-3.05f32, -3.95] { let h = if z > -3.5 { 2.1 } else { 2.6 }; k.box(x1 - 0.16, y, z - 0.05, x1 - 0.06, y + h, z + 0.05) }
+    k.skin(4, 8, { _, _ => (CN_SUNSCALE, 0) }, { u, v => v2(u * 1.1, v * 1.4) }, { u, v => v3(mix(hx + 0.02, x1 + 0.12, u), y + 2.05 + 0.7 * sin(v * PI * 0.5), mix(-2.85, -4.05, v)) })
+    k.use(CN_PAINT, WHITE)
+    k.tube([v3(x1 + 0.12, y + 2.05 + 0.7 * sin(f(i) / 8.0 * PI * 0.5), mix(-2.85, -4.05, f(i) / 8.0)) for i in 0..9], [0.035], 6)
+    let sb = k.put(shift(x1, 3.3, -0.3).then(scale(0.62, 0.62, 0.62)))
+    k.cn_sign(V3 {}, 0.95)
+    k.at = sb
+
+    b = k.put(q.place().then(shift(q.w * 0.5, 0.0, -0.2)).then(turn_y(PI * 0.5)))
+    k.ivy(1.6, 3.0, 0.0, 4.5, 0.0, 0.9)
+    k.at = b
+    let hp = q.place().point(v3(0.0, q.eave() + q.rise * 0.78 - 0.1, 0.65))
+    k.mark([hp, hp.add(v3(0.0, -1.5, 0.0))], 1.8, 7)
+    k.mark([hp.add(v3(0.05, 0.0, -0.02)), hp.add(v3(0.08, -3.2, -0.1))], 1.4, 7)
+    let c = hp.add(v3(0.0, -1.95, 0.0))
+    for s in [-0.2f32, 0.2] { k.mark([hp.add(v3(0.0, -1.5, 0.0)), c.add(v3(s, 0.25, 0.0))], 1.4, 7) }
+    k.use(CN_WOOD, CEDAR)
+    k.block(c.x, c.y - 0.04, c.z, 0.52, 0.05, 0.34)
+    k.cn_stack(c.add(v3(-0.12, 0.01, 0.0)), 0.22, 7)
+    k.cn_stack(c.add(v3(0.12, 0.01, 0.0)), 0.22, 6)
+
+    let top = q.place().point(v3(0.0, q.eave() + q.rise * 1.12 + 0.05, -0.12))
+    k.cn_vane(top, 1.0)
+}
+
+fn Kit.cn_vane(mut k: Kit, top: V3, s: f32) {
+    let b = k.put(shift(top.x, top.y, top.z).then(scale(s, s, s)))
+    k.use(CN_PAINT, BRASS)
+    k.rod(V3 {}, v3(0.0, 1.3, 0.0), 0.03, 6)
+    k.ball(v3(0.0, 0.35, 0.0), v3(0.1, 0.1, 0.1), 10)
+    k.rod(v3(-0.3, 0.7, 0.0), v3(0.3, 0.7, 0.0), 0.018, 5)
+    k.rod(v3(0.0, 0.7, -0.3), v3(0.0, 0.7, 0.3), 0.018, 5)
+    let y: f32 = 1.08
+    k.box(-0.45, y - 0.025, -0.015, 0.4, y + 0.025, 0.015)
+    k.prism([v2(-0.62, y), v2(-0.38, y - 0.13), v2(-0.38, y + 0.13)], -0.015, 0.015)
+    k.prism([v2(0.12, y), v2(0.36, y - 0.22), v2(0.6, y), v2(0.36, y + 0.22)], -0.015, 0.015)
+    k.use(CN_PAINT, LAPIS)
+    k.prism([v2(0.22, y), v2(0.36, y - 0.13), v2(0.5, y), v2(0.36, y + 0.13)], 0.015, 0.025)
+    k.at = b
+}
+
+fn Kit.cn_tub_crop(mut k: Kit, p: V3, s: f32, kind: u64) {
+    k.clay_pot(p.x, p.y, p.z, s * 3.4)
+    k.crop(p.x, p.y + s * 0.82, p.z, s * 2.6, kind)
+}

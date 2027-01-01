@@ -1,0 +1,236 @@
+namespace town
+
+fn qy_grip(g: V3, along: V3, palm: V3) -> Arm2 {
+    let a = along.norm()
+    reach(g.go(a, -0.058).go(palm.norm(), -0.02), v3(0.8, -0.75, -0.25), a, palm, 1)
+}
+
+fn Kit.qy_body(mut k: Kit, who: Who, p: Pose, place: Xf) -> Bones {
+    k.folk = true
+    let q = k.person(who, p, place)
+    k.folk = false
+    let big = who.body.tall / TALL
+    let _ = k.put(place.then(scale(big, big, big)))
+    q
+}
+
+fn qy_stance(t: f32, lean: f32, drop: f32, push: f32) -> Pose {
+    Pose {
+        hips: v3(0.0, -drop, push), hip_turn: v3(0.18, lean * 0.5, 0.0), chest: v3(0.12, lean, 0.0), head: v3(-0.25, -lean * 0.6 + 0.12, 0.0),
+        foot_l: v3(0.09, ANKLE, 0.13), foot_r: v3(-0.09, ANKLE, -0.13), out_: v2(0.2, 0.5), knees: v3(0.2, 0.1, 1.0), beat: t * TAU, face: .Calm,
+    }
+}
+
+fn Kit.qy_raking(mut k: Kit, who: Who, place: Xf, t: f32, far: f32, low: f32) {
+    let g = qy_ease(t)
+    let lift_ = max(-sin(t * TAU), 0.0) * 0.06
+    let rear = v3(-0.13, mix(0.80, 0.74, g), mix(-0.16, 0.06, g))
+    let foot = v3(0.02, low + lift_, far - 0.55 + 0.55 * g)
+    let e = foot.sub(rear).norm()
+    let front = rear.go(e, 0.36)
+    let base = qy_stance(t, mix(0.10, 0.34, g), mix(0.07, 0.05, g), mix(-0.06, 0.05, g))
+    let p = base.arms(qy_grip(front, v3(-0.5, -0.5, 0.7), v3(-0.3, -0.8, -0.4)), qy_grip(rear, v3(0.3, -0.6, 0.7), v3(0.6, -0.5, -0.5)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let r = grip_at(q, 1)
+    let l = grip_at(q, 0)
+    let way = l.sub(r).norm().lerp(foot.sub(r).norm(), 0.6).norm()
+    let len_ = (r.y - (low + lift_ + 0.05)) / max(-way.y, 0.15)
+    let tip = r.go(way, min(len_, 2.6)).add(v3(0.0, -0.05, 0.0))
+    k.qy_rake(r.go(way, -0.35), tip, if far > 1.5 { 0.66 } else { 0.6 })
+    let pull = sat(sin(t * TAU + PI) * 2.0)
+    if pull > 0.05 {
+        k.use(PAINTED, WHITE)
+        k.ball(v3(tip.x, low + 0.01, tip.z - 0.08), v3(0.3, 0.07 * pull + 0.01, 0.09), 10)
+    }
+    k.at = back
+}
+
+fn Kit.qy_shovelling(mut k: Kit, who: Who, place: Xf, t: f32, high: f32, swing: f32) {
+    let g = step(0.1, 0.5, t) * step(0.95, 0.6, t)
+    let yaw = mix(-swing, swing, g)
+    let turn_ = turn_y(yaw)
+    let rear = turn_.point(v3(-0.12, mix(0.62, 0.80, g), mix(0.02, 0.10, g)))
+    let tip = turn_.point(v3(0.10, mix(0.10, high, g), mix(0.85, 0.75, g)))
+    let e = tip.sub(rear).norm()
+    let front = rear.go(e, 0.32)
+    let base = Pose { hips: v3(0.0, mix(-0.14, -0.03, g), 0.0), hip_turn: v3(yaw * 0.5, mix(0.3, 0.05, g), 0.0), chest: v3(yaw * 0.5, mix(0.4, 0.12, g), 0.0), head: v3(0.0, mix(-0.2, 0.05, g), 0.0),
+        foot_l: v3(0.12, ANKLE, 0.08), foot_r: v3(-0.12, ANKLE, -0.08), out_: v2(0.4, 0.4), knees: v3(0.3, 0.1, 1.0), beat: t * TAU }
+    let p = base.arms(qy_grip(front, turn_.dir(v3(-0.4, -0.6, 0.6)), v3(0.0, -1.0, 0.0)), qy_grip(rear, turn_.dir(v3(0.3, -0.7, 0.6)), turn_.dir(v3(1.0, 0.0, 0.0))))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let r = grip_at(q, 1)
+    let l = grip_at(q, 0)
+    let way = l.sub(r).norm()
+    let end = r.go(way, 0.95)
+    let load = if t < 0.1 { t * 10.0 } else if t < 0.5 { 1.0 } else { 1.0 - step(0.5, 0.62, t) }
+    k.qy_shovel(r.go(way, -0.06), end, load)
+    if t > 0.5 && t < 0.75 {
+        let u = (t - 0.5) / 0.25
+        for i in 0..8 { let o = end.add(v3(0.06 * sin(f(i) * 2.4), -0.5 * u - 0.04 * f(i), 0.06 * cos(f(i) * 2.4))); k.faint_mark([o, o.add(v3(0.0, -0.05, 0.0))], 3.0, 1, 1.0) }
+    }
+    k.at = back
+}
+
+fn Kit.qy_bagging(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let g = step(0.1, 0.3, t) * step(0.8, 0.6, t)
+    let lever = v3(-0.16, mix(1.02, 0.86, g), 0.30)
+    let hold_ = v3(0.12, 0.60, 0.30)
+    let base = Pose { hips: v3(0.0, -0.04, -0.03), hip_turn: v3(0.0, 0.12, 0.0), chest: v3(0.05, 0.18 + 0.05 * g, 0.0), head: v3(0.0, 0.1, 0.0), foot_l: v3(0.09, ANKLE, 0.06), foot_r: v3(-0.09, ANKLE, -0.06), beat: t * TAU, face: .Down }
+    let p = base.arms(qy_grip(hold_, v3(-0.3, -0.5, 0.8), v3(-0.5, -0.8, 0.0)), qy_grip(lever, v3(0.2, 0.1, 1.0), v3(0.3, -1.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let r = grip_at(q, 1)
+    k.use(STEEL, BASALT)
+    k.rod(v3(0.0, 0.95, 0.48), r, 0.014, 5)
+    k.use(ENAMEL, PERSIMMON)
+    k.ball(r, v3(0.03, 0.03, 0.03), 8)
+    if g > 0.3 {
+        k.use(PAINTED, WHITE)
+        k.tube([v3(0.0, 0.88, 0.48), v3(0.0, 0.6, 0.48)], [0.035 * g, 0.05 * g], 8)
+        for i in 0..5 { let u = qy_frac(t * 4.0 + f(i) / 5.0); let o = v3(0.06 * sin(f(i) * 2.0), mix(0.86, 0.64, u), 0.48 + 0.06 * cos(f(i) * 2.0)); k.faint_mark([o, o.add(v3(0.0, -0.04, 0.0))], 2.0, 28, 0.7) }
+    }
+    k.at = back
+}
+
+fn Kit.qy_stacking(mut k: Kit, who: Who, place: Xf, t: f32, high: f32) {
+    let g = step(0.05, 0.45, t) * step(0.98, 0.7, t)
+    let c = v3(0.0, mix(0.62, high + 0.1, g) + 0.08 * sin(PI * g), mix(0.26, 0.40, g))
+    let base = Pose { hips: v3(0.0, mix(-0.08, 0.0, g), mix(-0.03, 0.03, g)), hip_turn: v3(0.0, mix(0.05, 0.1, g), 0.0), chest: v3(0.0, mix(-0.05, 0.22, g), 0.0), head: v3(0.0, -0.05, 0.0),
+        foot_l: v3(0.1, ANKLE, 0.1), foot_r: v3(-0.1, ANKLE, -0.1), knees: v3(0.3, 0.1, 1.0), beat: t * TAU }
+    let p = base.arms(qy_grip(c.add(v3(0.2, -0.03, -0.04)), v3(-0.2, 0.1, 1.0), v3(-0.6, 0.8, 0.0)), qy_grip(c.add(v3(-0.2, -0.03, -0.04)), v3(0.2, 0.1, 1.0), v3(0.6, 0.8, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let mid = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    k.qy_bag_at(mid.x, mid.y - 0.07, mid.z + 0.06, 0.0, 0.85, CHALK, INDIGO)
+    k.at = back
+}
+
+fn Kit.qy_sifting(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let w = sin(t * TAU * 3.0)
+    let c = v3(0.05 * w, QY_TABLE + 0.24, 0.30)
+    let base = Pose { chest: v3(0.08 * w, 0.12, 0.0), head: v3(0.0, 0.12, 0.0), face: .Down, ..planted(t) }
+    let p = base.arms(qy_grip(c.add(v3(0.17, 0.04, -0.04)), v3(-0.2, 0.0, 1.0), v3(-1.0, 0.0, 0.0)), qy_grip(c.add(v3(-0.17, 0.04, -0.04)), v3(0.2, 0.0, 1.0), v3(1.0, 0.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let mid = grip_at(q, 0).lerp(grip_at(q, 1), 0.5).add(v3(0.0, -0.04, 0.05))
+    k.qy_sieve(mid, 0.16, WHITE)
+    for i in 0..10 {
+        let u = qy_frac(t * 3.0 + f(i) * 0.37)
+        let o = v3(mid.x + 0.11 * sin(f(i) * 2.4), mix(mid.y, QY_TABLE + 0.1, u), mid.z + 0.1 * cos(f(i) * 1.7))
+        k.faint_mark([o, o.add(v3(0.0, -0.025, 0.0))], 2.4, 1, 1.0)
+    }
+    k.at = back
+}
+
+fn Kit.qy_sorting(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let w = sin(t * TAU * 2.0)
+    let up = step(0.55, 0.68, t) * step(0.95, 0.82, t)
+    let y = QY_TABLE + 0.13
+    let l = v3(0.10 + 0.04 * w, y, 0.30)
+    let r = v3(-0.10 + 0.05 * w, y + 0.01, 0.30 + 0.03 * w).lerp(v3(-0.12, 1.02, 0.30), up)
+    let base = Pose { chest: v3(0.05 * w, mix(0.2, 0.05, up), 0.0), head: v3(-0.15 * up, mix(0.15, -0.05, up), 0.0), face: if up > 0.5 { Face.Glad } else { Face.Down }, ..planted(t) }
+    let p = base.arms(qy_grip(l, v3(-0.3, -0.5, 0.8), v3(0.0, -1.0, 0.0)), qy_grip(r, v3(0.3, mix(-0.5, 0.8, up), 0.7), v3(0.3, -0.5, -0.5)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let h = grip_at(q, 1)
+    let b = k.put(shift(h.x, h.y + 0.03, h.z + 0.02).then(turn_y(0.6)).then(turn_x(0.6)))
+    k.use(PAINTED, WHITE)
+    k.block(0.0, -0.025, 0.0, 0.05, 0.05, 0.05)
+    k.at = b
+    k.at = back
+}
+
+fn Kit.qy_wheeling(mut k: Kit, who: Who, place: Xf, t: f32, paint: u32) {
+    let g = qy_ease(t)
+    let go = 0.12 * g
+    let hy = mix(0.56, 0.62, g)
+    let base = Pose { hips: v3(0.0, -0.05, go - 0.04), hip_turn: v3(0.0, 0.15 + 0.08 * g, 0.0), chest: v3(0.0, 0.18 + 0.1 * g, 0.0), head: v3(0.0, -0.3, 0.0),
+        foot_l: v3(0.08, ANKLE, 0.12), foot_r: v3(-0.08, ANKLE + 0.02 * g, -0.2), tip: v2(0.0, -0.4 * g), beat: t * TAU }
+    let p = base.arms(qy_grip(v3(0.2, hy, 0.24 + go), v3(0.0, -0.4, 1.0), v3(-0.5, -0.8, 0.0)), qy_grip(v3(-0.2, hy, 0.24 + go), v3(0.0, -0.4, 1.0), v3(0.5, -0.8, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let mid = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    let lift_ = std.f32.atan2(mid.y - 0.17, 1.2) - std.f32.atan2(0.33, 1.2)
+    let b = k.put(shift(0.0, 0.0, mid.z + 0.74))
+    k.qy_barrow(paint, 1.0, go / 0.17, lift_)
+    k.at = b
+    k.at = back
+}
+
+fn Kit.qy_tending(mut k: Kit, who: Who, place: Xf, t: f32, pivot: V3, stem: V3) {
+    let g = qy_ease(t)
+    let y = mix(1.08, 0.96, g)
+    let base = Pose { hips: v3(0.0, -0.01 - 0.04 * g, -0.02), chest: v3(0.0, 0.02 + 0.1 * g, 0.0), head: v3(0.0, -0.05, 0.0), foot_l: v3(0.1, ANKLE, 0.1), foot_r: v3(-0.1, ANKLE, -0.1), beat: t * TAU }
+    let p = base.arms(qy_grip(v3(0.07, y, 0.32), v3(-0.3, 0.2, 1.0), v3(0.0, -1.0, 0.0)), qy_grip(v3(-0.07, y, 0.32), v3(0.3, 0.2, 1.0), v3(0.0, -1.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let mid = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    k.use(CASK, NUT)
+    k.rod(mid.add(v3(-0.16, 0.0, 0.0)), mid.add(v3(0.16, 0.0, 0.0)), 0.025, 6)
+    let hand = k.at.point(mid)
+    k.at = back
+    let p0 = k.at.point(pivot)
+    let s0 = k.at.point(stem)
+    k.at = Xf {}
+    let end = p0.go(p0.sub(hand), (s0.x - p0.x) / (p0.x - hand.x))
+    k.use(CASK, NUT)
+    k.rod(hand, end.go(end.sub(p0), 0.12), 0.034, 6)
+    k.use(STEEL, BASALT)
+    k.rod(end, s0, 0.018, 5)
+    k.use(STEEL, BASALT)
+    k.ball(p0, v3(0.05, 0.05, 0.05), 8)
+    k.at = back
+}
+
+fn Kit.qy_packing(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let g = qy_ease(t)
+    let c = v3(0.0, 0.86, mix(0.26, 0.40, g))
+    let base = Pose { hips: v3(0.0, -0.03, 0.04 * g), chest: v3(0.0, 0.08 + 0.14 * g, 0.0), head: v3(0.0, -0.1, 0.0), foot_l: v3(0.09, ANKLE, 0.12), foot_r: v3(-0.09, ANKLE, -0.12), beat: t * TAU }
+    let p = base.arms(qy_grip(c.add(v3(0.13, 0.0, 0.0)), v3(-0.2, 0.2, 1.0), v3(-1.0, 0.0, 0.0)), qy_grip(c.add(v3(-0.13, 0.0, -0.04)), v3(0.2, 0.2, 1.0), v3(1.0, 0.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let mid = grip_at(q, 0).lerp(grip_at(q, 1), 0.5)
+    let b = k.put(shift(mid.x, mid.y, mid.z + 0.22).then(turn_y(PI * 0.5)))
+    k.qy_faggot(0.6, 0.11, 12)
+    k.at = b
+    k.at = back
+}
+
+fn Kit.qy_binding(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let g = qy_ease(t * 1.0)
+    let l = v3(0.08 + 0.14 * g, 0.74 + 0.06 * g, 0.30)
+    let r = v3(-0.08 - 0.14 * g, 0.74 + 0.06 * g, 0.30)
+    let base = Pose { chest: v3(0.0, mix(0.25, 0.1, g), 0.0), head: v3(0.0, 0.1, 0.0), face: .Down, ..planted(t) }
+    let p = base.arms(qy_grip(l, v3(-0.5, -0.3, 0.8), v3(0.0, -1.0, 0.0)), qy_grip(r, v3(0.5, -0.3, 0.8), v3(0.0, -1.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let knot = v3(0.0, 0.74, 0.42)
+    k.qy_line(grip_at(q, 0), knot, 1.8, 7)
+    k.qy_line(grip_at(q, 1), knot, 1.8, 7)
+    k.at = back
+}
+
+fn Kit.qy_scooping(mut k: Kit, who: Who, place: Xf, t: f32) {
+    let g = step(0.15, 0.45, t) * step(0.9, 0.65, t)
+    let tip = step(0.42, 0.52, t) * step(0.68, 0.6, t)
+    let y = QY_TABLE
+    let src = v3(-0.14, y + 0.14, 0.36)
+    let dst = v3(0.12, y + 0.30, 0.36)
+    let c = src.lerp(dst, g).add(v3(0.0, 0.05 * sin(PI * g), 0.0))
+    let base = Pose { chest: v3(mix(-0.12, 0.14, g), 0.18, 0.0), head: v3(mix(-0.2, 0.25, g), 0.15, 0.0), face: .Down, ..planted(t) }
+    let p = base.arms(qy_grip(v3(0.2, y + 0.12, 0.36), v3(-0.3, -0.3, 1.0), v3(-1.0, 0.0, 0.0)), qy_grip(c.add(v3(-0.06, 0.05, -0.06)), v3(0.6, -0.3, 0.7), v3(0.3, -1.0, 0.0)))
+    let back = k.at
+    let q = k.qy_body(who, p, place)
+    let h = grip_at(q, 1)
+    let bowl_ = h.add(v3(0.07, -0.04 - 0.03 * tip, 0.06))
+    k.use(CASK, NUT)
+    k.rod(h.go(bowl_.sub(h), -0.4), bowl_, 0.012, 5)
+    k.use(OAK, ASHWOOD)
+    k.ball(bowl_, v3(0.045, 0.025, 0.04), 10)
+    if t > 0.12 && t < 0.52 { k.use(PAINTED, WHITE); k.ball(bowl_.add(v3(0.0, 0.02, 0.0)), v3(0.038, 0.025, 0.034), 8) }
+    if tip > 0.3 {
+        for i in 0..6 { let u = qy_frac(t * 8.0 + f(i) / 6.0); let o = v3(bowl_.x + 0.02 * sin(f(i) * 2.4), mix(bowl_.y, y + 0.17, u), bowl_.z + 0.03); k.faint_mark([o, o.add(v3(0.0, -0.03, 0.0))], 2.6, 1, 1.0) }
+    }
+    k.at = back
+}

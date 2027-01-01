@@ -1,0 +1,53 @@
+namespace town
+
+pub fn Kit.waterweed(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, n: u64, color: u32) {
+    let look = k.look
+    let dye = k.dye
+    for i in 0..n {
+        let o = v3(x + k.dice.sway(0.2), y, z + k.dice.sway(0.1))
+        let h = tall * k.dice.span(0.5, 1.0)
+        let ph = k.dice.roll() * TAU
+        k.use(BLADE, if i % 3 == 0 { OLIVE } else { color })
+        k.sheet(1, 12, { u, v => o.add(v3(0.12 * h * 0.5 * sin(v * 5.0 + ph) * v + (u - 0.5) * 0.09 * sin(PI * (0.1 + 0.88 * v)), v * h, 0.0)) })
+    }
+    k.use(look, dye)
+}
+
+pub fn Kit.pool(mut k: Kit, x0: f32, x1: f32, y: f32, z0: f32, z1: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(WATER, 0)
+    k.flat([v3(x0, y, z1), v3(x1, y, z1), v3(x1, y, z0), v3(x0, y, z0)])
+    for i in 0..((x1 - x0) * (z1 - z0) * 0.8).to_u64() + 2 { k.glint(v3(k.dice.span(x0 + 0.3, x1 - 0.3), y + 0.01, k.dice.span(z0, z1)), k.dice.span(0.15, 0.4), 2.0, 1) }
+    k.use(look, dye)
+}
+
+pub fn Kit.waterfall(mut k: Kit, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, out: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(CASCADE, 0)
+    k.sheet(12, 12, { u, v => v3(mix(x0, x1, u) + (u - 0.5) * 0.2 * v, mix(y1, y0, v * v * 0.6 + v * 0.4), z + out * sqrt(v) + 0.03 * sin(u * 30.0)) })
+    let n = umax(((x1 - x0) * 7.0).to_u64(), 3)
+    for i in 0..n {
+        let x = mix(x0, x1, (f(i) + 0.5) / f(n))
+        let line = [v3(x, mix(y1, y0, v * v * 0.6 + v * 0.4), z + out * sqrt(v) + 0.05) for v in [f(j) / 8.0 for j in 0..9]]
+        k.strand(line, 3.0, if i % 3 == 0 { 9 } else { 1 })
+    }
+    k.foam((x0 + x1) * 0.5, y0, z + out, (x1 - x0) * 0.6, 0.3, 14)
+    k.splash(v3((x0 + x1) * 0.5, y0 + 0.05, z + out + 0.1), 1.0)
+    k.use(look, dye)
+}
+
+pub fn Kit.lawn(mut k: Kit, x0: f32, x1: f32, y: f32, deep: f32, look_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.use(look_, 0)
+    k.box(x0, y - 0.3, -deep, x1, y, 0.0)
+    k.use(look, dye)
+}
+
+pub fn Stage.travel(mut s: Stage, i: u32, path: [V3], cels: u64, hold: u64, ppm: f32) {
+    let shots = [Shot { who: i, part: 1, t: f(q) / f(cels) } for q in 0..cels]
+    let track = [Beat { cel: ((b / hold) % cels).to_u32(), at: path[b] } for b in 0..path.len()]
+    s.actors.push(Actor { shots, track, fixed: false, ppm, airy: true })
+}

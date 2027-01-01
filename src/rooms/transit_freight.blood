@@ -1,0 +1,91 @@
+namespace town
+
+const TN_BAY_Z: f32 = -1.75
+const TN_BAY_X0: f32 = -4.45
+const TN_BAY_X1: f32 = -2.25
+const TN_BAY_H: f32 = 0.62
+const TN_SORT: V3 = V3 { x: -2.80, y: 0.0, z: -0.30 }
+const TN_SORT_H: f32 = 0.60
+
+fn Kit.tn_freight_bay(mut k: Kit, m: TnLooks) {
+    k.use(ENAMEL, CELADON)
+    k.fill_plan([v2(-4.6, -2.3), v2(-2.1, -2.3), v2(-2.1, 0.15), v2(-4.6, 0.15)], 0.008)
+    k.use(ENAMEL, SAFFRON)
+    for i in 0..10 {
+        let x = -4.6 + 0.25 * f(i)
+        k.fill_plan([v2(x, 0.15), v2(x + 0.12, 0.15), v2(x + 0.22, 0.0), v2(x + 0.10, 0.0)], 0.012)
+    }
+
+    let rz: f32 = -2.75
+    let r0: f32 = -4.5
+    let r1: f32 = -2.75
+    k.use(STEEL, TN_TEAL)
+    for x in [r0, (r0 + r1) * 0.5, r1] { for z in [rz - 0.22, rz + 0.22] { k.box(x - 0.025, 0.0, z - 0.025, x + 0.025, 2.05, z + 0.025) } }
+    for j in 0..4 {
+        let y = 0.10 + 0.50 * f(j)
+        k.use(ENAMEL, TN_RED)
+        k.box(r0, y - 0.05, rz + 0.20, r1, y, rz + 0.25)
+        k.use(OAK, ASHWOOD)
+        k.box(r0, y - 0.03, rz - 0.22, r1, y, rz + 0.2)
+        for i in 0..3 {
+            if (i + j * 2) % 5 == 4 { continue }
+            let b = k.put(shift(r0 + 0.30 + 0.575 * f(i), y, rz).then(turn_y(0.05 * sin(f(i * 3 + j)))))
+            let paint: u32 = [0u32, TN_TEAL, 0, SAFFRON, 0][(i + j) % 5]
+            k.tn_crate(0.48, 0.27, 0.36, paint, i + j * 2, true)
+            k.at = b
+        }
+    }
+
+    let z = TN_BAY_Z
+    let h = TN_BAY_H
+    k.use(ENAMEL, TN_TEAL)
+    for o in [-0.24f32, 0.24] { k.box(TN_BAY_X0, h - 0.10, z + o - 0.02, TN_BAY_X1, h + 0.01, z + o + 0.02) }
+    k.use(STEEL, CHARCOAL)
+    for i in 0..4 {
+        let x = mix(TN_BAY_X0 + 0.1, TN_BAY_X1 - 0.1, f(i) / 3.0)
+        for o in [-0.22f32, 0.22] { k.box(x - 0.02, 0.0, z + o - 0.02, x + 0.02, h - 0.1, z + o + 0.02) }
+        if i < 3 { k.rod(v3(x, 0.1, z + 0.22), v3(x + 0.66, h - 0.12, z + 0.22), 0.01, 4) }
+    }
+    k.use(STEEL, SILVER)
+    let n: u64 = 18
+    for i in 0..n { let x = mix(TN_BAY_X0 + 0.06, TN_BAY_X1 - 0.06, f(i) / f(n - 1)); k.rod(v3(x, h - 0.03, z - 0.22), v3(x, h - 0.03, z + 0.22), 0.03, 8) }
+    k.use(ENAMEL, SAFFRON)
+    k.block(TN_BAY_X1 - 0.35, 0.22, z + 0.30, 0.30, 0.20, 0.14)
+    k.use(m.green_led, 0)
+    k.tn_rect(TN_BAY_X1 - 0.45, 0.33, TN_BAY_X1 - 0.30, 0.36, z + 0.375)
+    for i in 0..3 {
+        let b = k.put(shift(TN_BAY_X0 + 0.40 + 0.72 * f(i), h, z).then(turn_y(0.06 * sin(f(i) * 2.0))))
+        k.tn_crate(0.50, 0.26, 0.36, if i == 1 { TN_RED } else { 0 }, i * 2 + 1, true)
+        k.at = b
+    }
+
+    k.use(m.teal, 0)
+    k.prism(rounded2(r0, 2.05, r1, 2.33, 0.06), rz + 0.18, rz + 0.24)
+    k.use(ENAMEL, SAFFRON)
+    k.tn_arrow(r0 + 0.20, 2.19, rz + 0.245, 0.18, PI * 0.5)
+    k.use(ENAMEL, IVORY)
+    k.tn_words(r0 + 0.38, r1 - 0.1, 2.14, 0.10, rz + 0.245, 91)
+
+    let t = TN_SORT
+    let th = TN_SORT_H
+    k.use(OAK, ASHWOOD)
+    k.box(t.x - 0.55, th - 0.05, t.z - 0.28, t.x + 0.55, th, t.z + 0.28)
+    k.use(STEEL, TN_TEAL)
+    for s in [-0.5f32, 0.5] { for q in [-0.23f32, 0.23] { k.box(t.x + s - 0.025, 0.0, t.z + q - 0.025, t.x + s + 0.025, th - 0.05, t.z + q + 0.025) } }
+    k.use(OAK, CEDAR)
+    k.box(t.x - 0.5, 0.14, t.z - 0.23, t.x + 0.5, 0.17, t.z + 0.23)
+    let b = k.put(shift(t.x - 0.22, 0.17, t.z))
+    k.tn_crate(0.44, 0.24, 0.34, 0, 5, true)
+    k.at = b
+    k.sack(t.x + 0.25, 0.17, t.z, 0.48, 0.3, SAND)
+    k.fruit_tray(t.x - 0.27, th, t.z + 0.04, 0.46, 0.36, 0.0, 0.045, [VERMILION, CRIMSON, CORALSTONE], 4)
+    k.fruit_tray(t.x + 0.27, th, t.z + 0.04, 0.46, 0.36, 0.0, 0.045, [MARIGOLD, ORANGE, GINKGO], 8)
+
+    k.tn_freight(-4.20, 0.0, -0.12, 0.15, 1)
+    let e = k.put(stand_at(-4.40, 0.0, -1.05, 0.2))
+    k.tn_hamper(0.22, 2, false)
+    k.at = e
+    k.pumpkin(-2.28, 0.0, 0.02, 0.14, 0.4, ORANGE)
+    k.pumpkin(-3.50, 0.0, 0.22, 0.10, 1.3, OCHRE)
+    k.tn_fill(v3(-3.4, 1.7, 0.6), 1.8, 3.8)
+}

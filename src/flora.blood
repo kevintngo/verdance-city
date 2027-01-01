@@ -1,0 +1,171 @@
+namespace town
+
+pub fn Kit.leaf(mut k: Kit, p: V3, d: V3, n: V3, long: f32, wide: f32) {
+    let side = d.cross(n).norm()
+    let dip = n.mul(-0.10 * long)
+    let a = p.go(d, long * 0.32)
+    let b = p.go(d, long * 0.68).add(dip.mul(0.4))
+    let tip = p.go(d, long).add(dip)
+    let al = a.go(side, wide * 0.46)
+    let ar = a.go(side, -wide * 0.46)
+    let bl = b.go(side, wide * 0.38)
+    let br = b.go(side, -wide * 0.38)
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    k.tri(p, ar, al, n, n, n, o, o, o)
+    k.tri(al, ar, br, n, n, n, o, o, o)
+    k.tri(al, br, bl, n, n, n, o, o, o)
+    k.tri(bl, br, tip, n, n, n, o, o, o)
+}
+
+fn Dice.ball(mut d: Dice) -> V3 {
+    let z = d.sway(1.0)
+    let a = d.roll() * TAU
+    let r = sqrt(1.0 - z * z)
+    v3(r * cos(a), z, r * sin(a))
+}
+
+fn Dice.pick(mut d: Dice, from: [u32]) -> u32 {
+    let r = d.roll()
+    from[umin((r * r * 0.35 * f(from.len()) + r * 0.65 * f(from.len())).to_u64(), from.len() - 1)]
+}
+
+pub fn Kit.puff(mut k: Kit, c: V3, r: V3, count: u64, size: f32, colors: [u32]) {
+    let look = k.look
+    let dye = k.dye
+    k.look = LEAF
+    for i in 0..count {
+        let o = k.dice.ball()
+        if o.y < -0.62 || o.dot(EYE) > 0.62 { continue }
+        let out = v3(o.x / r.x, o.y / r.y, o.z / r.z).norm()
+        let deep = if i % 3 == 0 { k.dice.span(0.35, 0.8) } else { k.dice.span(0.8, 1.06) }
+        let p = c.add(o.per(r).mul(deep))
+        let t = k.dice.ball()
+        let d = t.go(out, -t.dot(out)).norm().go(out, 0.45).add(v3(0.0, -0.30, 0.0)).norm()
+        let n = out.go(t, 0.30).add(v3(0.0, 0.25, 0.0)).norm()
+        let low = 0.42 - 0.40 * o.y - 0.22 * (o.z - o.x) + k.dice.sway(0.30) + (1.0 - min(deep, 1.0)) * 0.5
+        k.dye = colors[umin((sat(low) * f(colors.len())).to_u64(), colors.len() - 1)]
+        let s = size * k.dice.span(0.7, 1.25)
+        k.leaf(p, d, n.go(d, -n.dot(d)).norm(), s, s * 0.52)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.bloom(mut k: Kit, p: V3, up: V3, size: f32, petals: u32, heart: u32, n: u64) {
+    let look = k.look
+    let dye = k.dye
+    let s = any_square(up)
+    let t = up.cross(s)
+    let spin = k.dice.roll() * TAU
+    k.look = PETAL
+    k.dye = petals
+    let rings: u64 = if n > 5 { 2 } else { 1 }
+    let each = n / rings
+    for r in 0..rings {
+        let lift_ = 0.25 + 0.55 * f(r)
+        let long = size * 0.5 * (1.0 - 0.34 * f(r))
+        for i in 0..each {
+            let a = (f(i) + 0.5 * f(r)) / f(each) * TAU + spin
+            let out = s.mul(cos(a)).go(t, sin(a))
+            let d = out.go(up, lift_).norm()
+            let face = up.go(out, -lift_ * 0.7).norm()
+            k.leaf(p.go(up, size * 0.05 * f(r)), d, face, long, long * 1.05)
+        }
+    }
+    k.dye = heart
+    let _ = k.fresh()
+    let c = p.go(up, size * 0.10)
+    let q = size * 0.10
+    let o = v2(0.0, 0.0)
+    for i in 0..6 {
+        let a = f(i) / 6.0 * TAU
+        let b = f(i + 1) / 6.0 * TAU
+        k.tri(c.go(up, q * 0.6), c.go(s, cos(a) * q).go(t, sin(a) * q), c.go(s, cos(b) * q).go(t, sin(b) * q), up, up, up, o, o, o)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.posy(mut k: Kit, x: f32, y: f32, z: f32, r: f32, flower: u32, heart: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = HEART
+    k.ball(v3(x, y + r * 0.34, z), v3(r * 0.62, r * 0.50, r * 0.62), 10)
+    k.look = LEAF
+    for row in 0..3 {
+        let n: u64 = 11 - 2 * row
+        for i in 0..n {
+            let a = (f(i) + 0.5 * f(row % 2) + k.dice.sway(0.22)) / f(n) * TAU
+            let out = v3(cos(a), 0.0, sin(a))
+            let rise = 0.10 + 0.55 * f(row)
+            let d = out.add(v3(0.0, rise - 0.25, 0.0)).norm()
+            let p = v3(x, y + r * (0.24 + 0.24 * f(row)), z).go(out, r * (0.52 - 0.14 * f(row)))
+            k.dye = if row == 0 { DEEP_GREEN } else if (i + row) % 3 == 0 { SAGE } else { GREEN }
+            let n2 = v3(0.0, 1.0, 0.0).go(out, -rise + 0.25)
+            k.leaf(p, d, n2.go(d, -n2.dot(d)).norm(), r * k.dice.span(0.62, 0.84), r * 0.34)
+        }
+    }
+    let n: u64 = 8
+    for i in 0..n {
+        let a = f(i) * 2.4 + 0.7
+        let far = sqrt((f(i) + 0.3) / f(n))
+        let o = v3(cos(a) * far, sqrt(1.0 - far * far * 0.86), sin(a) * far)
+        k.bloom(v3(x, y + r * 0.30, z).add(o.per(v3(r * 0.92, r * 0.80, r * 0.92))), o.go(EYE, -0.35).norm(), r * k.dice.span(0.66, 0.86), flower, heart, 5)
+    }
+    k.look = look
+    k.dye = dye
+}
+
+pub fn Kit.pad(mut k: Kit, x: f32, y: f32, z: f32, r: f32, bloom_: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = LEAF
+    k.dye = k.dice.pick([GREEN, SAGE, EMERALD])
+    let _ = k.fresh()
+    let from = k.dice.roll() * TAU
+    let up = v3(0.0, 1.0, 0.0)
+    let o = v2(0.0, 0.0)
+    let n: u64 = 12
+    for i in 0..n {
+        let a = from + 0.28 + f(i) / f(n) * (TAU - 0.56)
+        let b = from + 0.28 + f(i + 1) / f(n) * (TAU - 0.56)
+        k.tri(v3(x, y, z), v3(x + cos(a) * r, y + 0.012, z + sin(a) * r), v3(x + cos(b) * r, y + 0.012, z + sin(b) * r), up, up, up, o, o, o)
+    }
+    for i in 0..5 {
+        let a = from + 0.8 + f(i) * 1.15
+        k.mark([v3(x + cos(a) * r * 0.12, y + 0.02, z + sin(a) * r * 0.12), v3(x + cos(a) * r * 0.85, y + 0.02, z + sin(a) * r * 0.85)], 1.5, 6)
+    }
+    if bloom_ > 0 { k.bloom(v3(x, y + 0.03, z), v3(k.dice.sway(0.2), 1.0, k.dice.sway(0.2)).norm(), k.dice.span(0.42, 0.56), bloom_, YELLOW, 14) }
+    k.look = look
+    k.dye = dye
+}
+
+fn flame(t: f32) -> f32 { std.f32.pow(sin(min(t * 1.25 + 0.10, 1.0) * PI * 0.5), 0.7) * std.f32.pow(max(1.0 - t, 0.0), 0.62) * 1.25 }
+
+pub fn Kit.cypress(mut k: Kit, x: f32, y: f32, z: f32, tall: f32, r: f32) {
+    let look = k.look
+    let dye = k.dye
+    k.look = BARK
+    k.rod(v3(x, y - 0.05, z), v3(x, y + tall * 0.2, z), r * 0.16, 7)
+    k.look = HEART
+    let ring: Vec<V2> = []
+    for i in 0..11 { ring.push(v2(flame(f(i) / 10.0) * r * 0.82 + 0.005, tall * (0.06 + 0.93 * f(i) / 10.0))) }
+    k.turned(x, y, z, ring, 14)
+    for i in 0..(tall * r * 620.0).to_u64() {
+        let t = std.f32.pow(k.dice.roll(), 1.15)
+        let a = k.dice.roll() * TAU
+        let o = v3(cos(a), 0.0, sin(a))
+        if o.dot(EYE) > 0.45 { continue }
+        let w = flame(t) * r * k.dice.span(0.84, 1.05)
+        let p = v3(x + o.x * w, y + tall * (0.06 + 0.90 * t), z + o.z * w)
+        let d = v3(o.x * 0.35 + k.dice.sway(0.25), 1.0, o.z * 0.35 + k.dice.sway(0.25)).norm()
+        let n = o.add(v3(k.dice.sway(0.25), 0.25, k.dice.sway(0.25))).norm()
+        k.look = LEAF
+        k.dye = k.dice.pick([DEEP_GREEN, EMERALD, DEEP_GREEN, GREEN])
+        let s = k.dice.span(0.18, 0.32)
+        k.leaf(p, d, n.go(d, -n.dot(d)).norm(), s, s * 0.42)
+    }
+    k.look = look
+    k.dye = dye
+}

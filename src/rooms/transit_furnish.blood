@@ -1,0 +1,104 @@
+namespace town
+
+const TN_BENCH: V3 = V3 { x: 3.3, y: 3.4, z: -1.15 }
+const TN_CREST_R: f32 = 0.46
+const TN_CREST: V3 = V3 { x: 5.5, y: 6.92, z: -0.10 }
+
+fn Kit.tn_deck_rail(mut k: Kit, x0: f32, x1: f32) {
+    let n = umax(((x1 - x0) * 8.0).to_u64(), 2)
+    let line: Vec<V3> = [v3(mix(x0, x1, f(i) / f(n)), TN_DECK, tn_front(mix(x0, x1, f(i) / f(n))) - 0.06) for i in 0..n + 1]
+    k.use(ENAMEL, TN_RED)
+    k.tube([p.add(v3(0.0, 0.72, 0.0)) for p in line], [0.03], 8)
+    for h in [0.18f32, 0.36, 0.54] { k.mark([p.add(v3(0.0, h, 0.0)) for p in line], 1.2, 8) }
+    k.use(STEEL, TN_TEAL)
+    let posts = umax(((x1 - x0) / 1.1 + 0.5).to_u64(), 1)
+    for i in 0..posts + 1 { let x = mix(x0, x1, f(i) / f(posts)); let z = tn_front(x) - 0.06; k.rod(v3(x, TN_DECK, z), v3(x, TN_DECK + 0.72, z), 0.022, 6) }
+}
+
+fn Kit.tn_hanging_pot(mut k: Kit, p: V3, drop: f32, flower: u32) {
+    let c = p.add(v3(0.0, -drop, 0.0))
+    for i in 0..3 { let a = f(i) * TAU / 3.0; k.mark([p, c.add(v3(cos(a) * 0.18, 0.0, sin(a) * 0.18))], 1.1, 7) }
+    k.use(WICKER, 0)
+    k.turned(c.x, c.y - 0.16, c.z, [v2(0.0, 0.0), v2(0.12, 0.04), v2(0.19, 0.16), v2(0.0, 0.15)], 14)
+    k.shrub(c.x, c.y - 0.08, c.z, 0.2, GREENS, flower)
+    k.spill(c.x - 0.15, c.x + 0.15, c.y - 0.02, c.z + 0.17, 0.35, 1.6, flower)
+}
+
+fn Kit.tn_platform_life(mut k: Kit, m: TnLooks) {
+    let y = TN_DECK
+    k.tn_deck_rail(TN_ST_X3 + 0.95, TN_PLAT1 - 0.1)
+    k.railing(v3(TN_PLAT0 + 0.04, y, TN_ST_Z0), v3(TN_PLAT0 + 0.04, y, TN_EDGE + 0.1), 0.72, 1, TN_TEAL)
+    let b = k.put(stand_at(TN_BENCH.x, y, TN_BENCH.z, -0.25))
+    k.park_bench(1.4)
+    k.at = b
+    k.planter(4.15, 4.68, y, -1.5, 0.34, 0.36, ENAMEL, TN_TEAL, TN_RED)
+    k.tn_freight(4.05, y, -0.62, -0.2, 2)
+    k.tn_freight(-1.75, y, -0.55, 0.25, 3)
+
+    let c = TN_CREST
+    k.use(m.lam, 0)
+    k.prism([v2(c.x - 0.62, TN_LIFT_TOP + 0.15), v2(c.x + 0.62, TN_LIFT_TOP + 0.15), v2(c.x + 0.46, c.y), v2(c.x - 0.46, c.y)], c.z - 0.30, c.z - 0.12)
+    k.tn_coin(c.x, c.y, c.z - 0.30, TN_CREST_R * 1.22, 0.18, 40)
+    k.use(STEEL, CHARCOAL)
+    for s in [-0.25f32, 0.25] { k.rod(v3(c.x + s, c.y, c.z - 0.3), v3(c.x + s * 1.8, c.y, TN_CAGE_Z + 0.4), 0.03, 6) }
+    k.tn_medallion(m, c.x, c.y, c.z, TN_CREST_R, 1.30)
+
+    let sx: f32 = 3.45
+    let sz = tn_front(sx) + 0.05
+    k.use(ENAMEL, TN_TEAL)
+    k.prism(rounded2(sx - 0.85, y - 0.30, sx + 0.85, y - 0.04, 0.06), sz - 0.08, sz + 0.03)
+    k.use(ENAMEL, TN_RED)
+    k.tn_disc(sx - 0.66, y - 0.17, sz + 0.035, 0.10, 18)
+    k.use(ENAMEL, TN_TEAL)
+    k.tn_leafmark(sx - 0.66, y - 0.17, sz + 0.04, 0.15, 0.8)
+    k.use(ENAMEL, IVORY)
+    k.tn_words(sx - 0.48, sx + 0.8, y - 0.22, 0.10, sz + 0.035, 5)
+
+    for q in [v2(1.0, 0.62), v2(1.0, 0.92), v2(0.75, 0.86)] {
+        let p = tn_wing(q.x, q.y)
+        k.tn_fill(v3(p.x, p.y - min(max(p.y - 6.4, 0.15), 0.7) - 0.4, p.z), 1.4, 4.0)
+    }
+    for q in [v2(1.0, 0.77), v2(0.875, 0.93)] {
+        let p = tn_wing(q.x, q.y)
+        k.tn_hanging_pot(p, min(max(p.y - 6.6, 0.2), 0.6), if q.x > 0.9 { TN_RED } else { IVORY })
+    }
+}
+
+fn Kit.tn_greenery(mut k: Kit, m: TnLooks) {
+    k.broadleaf(-5.2, 0.55, -5.3, 5.6, 2.8, GREENS, 0, 3)
+    k.broadleaf(-1.6, 0.75, -5.5, 5.4, 3.4, COOL_GREENS, 0, 12)
+    k.broadleaf(1.8, 0.85, -5.6, 6.0, 3.2, GREENS, TN_RED, 21)
+    k.conifer(6.0, 0.55, -5.3, 7.5, 0.8, 5)
+    k.broadleaf(5.2, 1.05, -5.8, 7.6, 2.8, TN_MAPLES, 0, 30)
+
+    k.spill(-5.5, -3.7, TN_RAIL + 0.05, TN_TRACK + 1.1, 1.1, 1.3, 0)
+    for seg in [v2(-0.55, 0.35), v2(2.05, 2.5)] {
+        let z = tn_front((seg.x + seg.y) * 0.5) + 0.06
+        k.use(m.teal, 0)
+        k.box(seg.x, TN_DECK - 0.26, z - 0.04, seg.y, TN_DECK - 0.02, z + 0.16)
+        let n = ((seg.y - seg.x) / 0.3).to_u64()
+        for i in 0..n { k.shrub(seg.x + 0.15 + 0.3 * f(i), TN_DECK - 0.12, z + 0.06, 0.17, GREENS, if i % 2 == 0 { TN_RED } else { IVORY }) }
+        k.spill(seg.x, seg.y, TN_DECK - 0.1, z + 0.2, if seg.x > 0.0 { 0.7 } else { 0.45 }, 1.5, if seg.x > 0.0 { IVORY } else { 0 })
+    }
+    let x: f32 = TN_VIA0 + 0.5
+    while x < TN_VIA1 - 0.3 {
+        k.shrub(x, TN_RAIL + 0.05, TN_TRACK - 1.05, k.dice.span(0.22, 0.36), GREENS, if k.dice.roll() < 0.3 { IVORY } else { 0 })
+        x += k.dice.span(0.5, 0.9)
+    }
+    for i in 0..140 {
+        let h = k.dice.span(0.4, 4.6) * k.dice.span(0.5, 1.0)
+        let a = h * 2.2 + k.dice.sway(1.2)
+        let p = tn_trunk_at(h).add(v3(cos(a) * 0.36, 0.0, 0.28 + abs(sin(a)) * 0.12))
+        k.use(BLADE, tone_of(GREENS, k.dice.span(0.2, 0.95)))
+        let s = k.dice.span(0.12, 0.2)
+        k.leaf(p, v3(k.dice.sway(1.0), -0.6, 0.4).norm(), v3(0.0, 0.4, 1.0).norm(), s, s * 0.7)
+    }
+    for i in 0..9 {
+        let a = f(i) / 9.0 * TAU
+        if sin(a) > 0.85 { continue }
+        k.shrub(TN_MAST_X + cos(a) * 0.78, TN_LIFT_TOP + 0.2, TN_MAST_Z + sin(a) * 0.78, 0.2, GREENS, if i % 3 == 0 { TN_RED } else { 0 })
+    }
+    k.spill(TN_MAST_X + 0.35, TN_MAST_X + 0.9, TN_LIFT_TOP + 0.2, TN_MAST_Z + 0.75, 1.3, 1.4, 0)
+    k.planter(6.45, 6.92, 0.0, -0.1, 0.5, 0.4, ENAMEL, TN_TEAL, IVORY)
+    k.bamboo_stand(6.6, 0.0, -1.3, 3.0, 6)
+}

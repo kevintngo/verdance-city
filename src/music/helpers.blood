@@ -1,0 +1,40 @@
+namespace town.music
+
+@inline(always) priv fn f(n: u64) -> f32 { n.to_f32() }
+@inline(always) priv fn min(a: f32, b: f32) -> f32 { std.f32.min(a, b) }
+@inline(always) priv fn max(a: f32, b: f32) -> f32 { std.f32.max(a, b) }
+@inline(always) priv fn sat(x: f32) -> f32 { std.f32.min(std.f32.max(x, 0.0), 1.0) }
+@inline(always) priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+@inline(always) priv fn abs(x: f32) -> f32 { std.f32.max(x, -x) }
+@inline(always) priv fn sin(x: f32) -> f32 { std.f32.sin(x) }
+@inline(always) priv fn cos(x: f32) -> f32 { std.f32.cos(x) }
+@inline(always) priv fn umin(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+@inline(always) priv fn umax(a: u64, b: u64) -> u64 { if a > b { a } else { b } }
+@inline(always) priv fn max64(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+@inline(always) priv fn min64(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+
+@inline(always) priv fn step(a: f32, b: f32, x: f32) -> f32 {
+    let t = sat((x - a) / (b - a))
+    t * t * (3.0 - 2.0 * t)
+}
+
+@overflow(wrap) @inline
+priv fn hash(n: u32) -> u32 {
+    let h = n * 0x9E3779B1
+    h = (h ^ (h >> 15)) * 0x85EBCA77
+    h = (h ^ (h >> 13)) * 0xC2B2AE3D
+    h ^ (h >> 16)
+}
+@overflow(wrap) @inline
+priv fn hash2(a: u32, b: u32) -> u32 { hash(a * 0x27D4EB2F ^ hash(b)) }
+
+@derive(Copy)
+priv struct Dice { s: u32 }
+priv fn dice(seed: u32) -> Dice { Dice { s: hash(seed ^ 0x5bd1e995) } }
+
+@overflow(wrap)
+priv fn roll(mut d: Dice) -> f32 {
+    d.s = d.s * 1664525 + 1013904223
+    hash(d.s).to_f32() * 0.00000000023283064
+}
+priv fn miss(mut d: Dice, amount: f32) -> f32 { (roll(mut d) + roll(mut d) + roll(mut d) - 1.5) * amount * 1.2 }

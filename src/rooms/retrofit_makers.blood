@@ -1,0 +1,135 @@
+namespace town
+
+fn Kit.rf_printer(mut k: Kit, c: u32, job: u32, live: bool, kind: u64) {
+    k.use(STEEL, CHARCOAL); k.block(0.0, 0.0, 0.0, 0.48, 0.08, 0.40)
+    k.use(SCREEN, 0); k.rf_rect(0.08, 0.018, 0.20, 0.062, 0.203)
+    k.use(ENAMEL, c); k.rf_puck(0.03, 0.04, 0.2, 0.016, 0.012)
+    for s in [-0.215f32, 0.215] {
+        k.use(ENAMEL, c); k.block(s, 0.08, -0.02, 0.045, 0.46, 0.05)
+        k.use(STEEL, SILVER); k.rod(v3(s * 0.86, 0.08, -0.02), v3(s * 0.86, 0.53, -0.02), 0.007, 4)
+    }
+    k.use(ENAMEL, c); k.block(0.0, 0.53, -0.02, 0.48, 0.04, 0.05)
+    k.use(STEEL, SILVER); k.block(0.0, 0.11, 0.0, 0.34, 0.016, 0.30)
+    k.rod(v3(-0.21, 0.37, 0.0), v3(0.21, 0.37, 0.0), 0.011, 5)
+    k.rod(v3(-0.21, 0.345, 0.0), v3(0.21, 0.345, 0.0), 0.008, 5)
+    k.use(ENAMEL, job)
+    match kind % 3 {
+        0 => {
+            k.turned(0.0, 0.126, 0.0, [v2(0.0, 0.0), v2(0.10, 0.0), v2(0.10, 0.03), v2(0.055, 0.03), v2(0.055, 0.12), v2(0.10, 0.12), v2(0.10, 0.15), v2(0.0, 0.15)], 16)
+        }
+        1 => { k.turned(0.0, 0.126, 0.0, [v2(0.0, 0.0), v2(0.11, 0.0), v2(0.11, 0.04), v2(0.06, 0.04), v2(0.06, 0.12), v2(0.0, 0.12)], 10); k.block(0.12, 0.126, 0.08, 0.05, 0.06, 0.05) }
+        _ => { for i in 0..3 { let x = (f(i) - 1.0) * 0.10; k.block(x, 0.126, 0.0, 0.07, 0.03, 0.16); k.block(x, 0.126, -0.065, 0.07, 0.10 + 0.03 * f(i), 0.03) } }
+    }
+    k.faint_mark(curve([v3(0.30, 0.50, -0.05), v3(0.22, 0.62, 0.0), v3(0.10, 0.58, 0.02), v3(0.03, 0.41, 0.02)], 5), 2.0, 19, 1.0)
+    if !live { k.rf_printhead(v3(0.04, 0.36, 0.0), c) }
+}
+fn Kit.rf_spool(mut k: Kit, x: f32, y: f32, z: f32, r: f32, c: u32) {
+    k.use(RUBBER, 0); k.rf_puck(x, y, z - 0.04, r, 0.012)
+    k.use(ENAMEL, c); k.rf_puck(x, y, z - 0.028, r * 0.86, 0.06)
+    k.use(RUBBER, 0); k.rf_hoop(x, y, z + 0.034, r * 0.95, 0.01); k.rf_puck(x, y, z + 0.03, r * 0.3, 0.01)
+}
+fn Kit.rf_printhead(mut k: Kit, p: V3, c: u32) {
+    k.use(ENAMEL, c); k.block(p.x, p.y - 0.05, p.z + 0.02, 0.10, 0.095, 0.08)
+    k.use(RUBBER, 0); k.rf_puck(p.x, p.y - 0.003, p.z + 0.06, 0.03, 0.006)
+    k.use(GOLD, 0); k.taper(p.x, p.y - 0.075, p.z + 0.01, 0.005, 0.005, 0.025, 0.03, 0.03)
+}
+
+const RF_PRINT: V3 = V3 { x: 0.47, y: 0.55, z: -1.30 }
+const RF_PRINT_S: f32 = 1.25
+const RF_ELEC: V3 = V3 { x: 3.32, y: 0.0, z: -0.95 }
+const RF_WRENCH: V3 = V3 { x: 1.47, y: 0.0, z: -1.55 }
+
+fn Kit.rf_makerspace(mut k: Kit, m: RfLooks) {
+    let r = rf_makers()
+    let w = r.w
+    let h = r.h
+    let zb = -RF_DEEP
+    k.rf_inside(m, r, Shell { wall: WALL, wall_dye: CHALK, floor: m.inner, floor_dye: CONCRETE, ceil: WALL, ceil_dye: OATMEAL, fill: 1.25, frame: CHARCOAL }, [Win { x: 2.05, y: 1.25, w: 1.25, h: 0.85, cols: 3, rows: 2 }])
+    let back = k.rf_enter(r)
+    k.rf_duct(w, h, -2.75)
+    k.use(m.board, 0); k.box(0.0, 0.0, zb, 1.25, h, zb + 0.012)
+    k.use(WALL, SAGE); k.box(1.25, 0.0, zb, w, 1.05, zb + 0.01)
+    k.box(w - 0.01, 0.0, zb, w, 1.05, -0.01)
+
+    k.rf_print_bay(m)
+    k.rf_cart_bay()
+    k.rf_pump_rig(m)
+    k.rf_module_rack()
+    k.rf_elec_bay(m, w)
+
+    let lw = k.put(stand_at(0.0, 0.0, -0.52, PI * 0.5))
+    k.use(OAK, CEDAR); k.box(-0.42, 1.05, 0.0, 0.42, 1.95, 0.02)
+    k.use(m.chalk, 0); k.rf_rect(-0.38, 1.09, 0.38, 1.91, 0.025)
+    k.use(PAINTED, CREAM); k.rf_word("FIX IT", 0.0, 1.74, 0.03, 0.09, 0.016); k.rf_word("PUMPS", 0.0, 1.54, 0.03, 0.09, 0.016)
+    for i in 0..3 { k.rf_line(-0.28, 1.38 - 0.09 * f(i), 0.28 - 0.12 * f(i), 1.38 - 0.09 * f(i), 0.03, 1.6, 1, 0.8) }
+    k.at = lw
+    k.crate(0.45, 0.0, -0.55, 0.38, 0.22, 0.15)
+    let ob = k.put(shift(0.45, 0.22, -0.55).then(turn_y(0.15))); k.rf_oven(CHALK); k.at = ob
+    let pb = k.put(shift(1.05, 0.0, -0.62).then(turn_y(-0.3))); k.rf_pump(0.9, RF_JADE, true); k.at = pb
+
+    k.rf_hung_sign("REPAIR SHOP", 2.0, h, -0.22, 0.13, RF_CORAL, RF_CHALK)
+    k.rf_fill(v3(1.30, h - 0.61, -1.6), 1.9, 3.8)
+    k.rf_fill(v3(3.0, h - 0.76, -1.2), 1.9, 3.8)
+    k.rf_fill(v3(2.2, h - 0.5, -2.3), 1.5, 3.6)
+    k.at = back
+}
+
+fn Kit.rf_print_bay(mut k: Kit, m: RfLooks) {
+    let x = RF_PRINT.x
+    let z = RF_PRINT.z
+    let s = RF_PRINT_S
+    let up = 1.40
+    k.use(STEEL, CHARCOAL)
+    for sx in [-0.38f32, 0.38] { k.block(x + sx, 0.0, z - 0.30, 0.04, up + 0.8, 0.04); k.block(x + sx, 0.0, z + 0.30, 0.04, RF_PRINT.y, 0.04) }
+    k.use(OAK, ASHWOOD)
+    for y in [0.14f32, RF_PRINT.y, up] { k.box(x - 0.40, y - 0.04, z - 0.32, x + 0.40, y, z + 0.32) }
+    k.use(m.calm, INDIGO); k.box(x - 0.38, RF_PRINT.y, z - 0.32, x + 0.38, up - 0.04, z - 0.30)
+    k.box(x - 0.38, up, z - 0.32, x + 0.38, up + 0.80, z - 0.30)
+    k.stock(x - 0.36, x + 0.36, 0.14, z, 0.32, 3)
+    let a = k.put(shift(x, RF_PRINT.y, z).then(scale(s, s, s))); k.rf_printer(MARIGOLD, VERDIGRIS, true, 0); k.at = a
+    let b = k.put(shift(x, up, z).then(scale(s, s, s))); k.rf_printer(ORANGE, IVORY, false, 2); k.at = b
+    k.rf_spool(x + 0.40, RF_PRINT.y + 0.62, z - 0.08, 0.10, VERDIGRIS)
+    k.rf_spool(x + 0.40, up + 0.62, z - 0.08, 0.10, IVORY)
+    k.rf_fill(v3(x + 0.2, 1.3, z + 0.9), 1.2, 2.6)
+    let zb = -RF_DEEP
+    for j in 0..3 {
+        let y = 0.95 + 0.42 * f(j)
+        k.use(OAK, CEDAR); k.box(0.08, y - 0.03, zb, 1.22, y, zb + 0.24)
+        for i in 0..4 { k.rf_spool(0.24 + 0.27 * f(i), y + 0.12, zb + 0.14, 0.12, RF_PATCH[(i * 3 + j * 4) % 10]) }
+    }
+}
+
+fn Kit.rf_elec_bay(mut k: Kit, m: RfLooks, w: f32) {
+    let ex = RF_ELEC.x
+    let ez = RF_ELEC.z
+    let zb = -RF_DEEP
+    k.use(ENAMEL, RF_CORAL); k.box(2.85, 0.06, zb + 0.05, 3.85, 0.85, zb + 0.5)
+    k.use(RUBBER, 0); k.box(2.83, 0.85, zb + 0.03, 3.87, 0.89, zb + 0.52)
+    for i in 0..4 { k.use(STEEL, SILVER); k.box(2.98, 0.2 + 0.17 * f(i), zb + 0.5, 3.72, 0.225 + 0.17 * f(i), zb + 0.515) }
+    k.use(STEEL, SLATEBLUE); k.box(2.85, 1.05, zb, 3.85, 1.72, zb + 0.2)
+    for i in 0..6 { for j in 0..4 { k.use(ENAMEL, [MUSTARD, OATMEAL, TERRACOTTA, OATMEAL, TEAL][(i + j * 2) % 5]); k.box(2.88 + 0.16 * f(i), 1.08 + 0.158 * f(j), zb + 0.2, 3.02 + 0.16 * f(i), 1.215 + 0.158 * f(j), zb + 0.215) } }
+    let pw = k.put(stand_at(w - 0.012, 0.0, -1.6, -PI * 0.5))
+    k.use(m.peg, 0); k.box(-0.7, 1.15, 0.0, 0.7, 2.0, 0.03)
+    for i in 0..7 { k.rf_tool(-0.57 + 0.19 * f(i), 1.93, 0.03, [5u64, 3, 2, 7, 3, 0, 5][i], [MUSTARD, TEAL, BARNRED][i % 3]) }
+    for i in 0..3 { k.rf_tool(-0.45 + 0.45 * f(i), 1.52, 0.03, 7, [MARIGOLD, DENIM, BARNRED][i]) }
+    k.at = pw
+
+    k.rf_bench(ex, ez, 1.15, 0.60, DESK, TEAL)
+    k.use(PAINTED, RF_JADE); k.box(ex - 0.42, DESK, ez - 0.27, ex + 0.12, DESK + 0.006, ez + 0.2)
+    let ox = ex + 0.36
+    k.use(ENAMEL, OATMEAL); k.block(ox, DESK, ez + 0.04, 0.38, 0.30, 0.30)
+    k.use(m.screen, 0); k.rf_rect(ox - 0.16, DESK + 0.05, ox + 0.06, DESK + 0.26, ez + 0.195)
+    k.touch([v3(ox - 0.15 + 0.02 * f(i), DESK + 0.155 + 0.06 * sin(f(i) * 1.3), ez + 0.20) for i in 0..11], 2.4, 14, 2, 1.0)
+    for i in 0..3 { k.use(ENAMEL, [BARNRED, CHARCOAL, DENIM][i]); k.rf_puck(ox + 0.125, DESK + 0.08 + 0.075 * f(i), ez + 0.19, 0.022, 0.02) }
+    k.use(ENAMEL, SLATEBLUE); k.block(ox + 0.02, DESK + 0.30, ez + 0.02, 0.28, 0.13, 0.24)
+    k.use(SCREEN, 0); k.rf_rect(ox - 0.09, DESK + 0.35, ox + 0.02, DESK + 0.40, ez + 0.143)
+    k.faint_mark(curve([v3(ox + 0.08, DESK + 0.34, ez + 0.15), v3(ox + 0.05, DESK + 0.1, ez + 0.26), v3(ex + 0.05, DESK + 0.01, ez + 0.22), v3(ex - 0.08, DESK + 0.02, ez + 0.02)], 5), 1.8, 10, 1.0)
+    k.faint_mark(curve([v3(ox + 0.12, DESK + 0.34, ez + 0.15), v3(ox + 0.15, DESK + 0.05, ez + 0.28), v3(ex + 0.15, DESK + 0.01, ez + 0.27), v3(ex - 0.04, DESK + 0.02, ez + 0.08)], 5), 1.8, 0, 1.0)
+    k.use(PAINTED, EMERALD); k.block(ex - 0.15, DESK + 0.006, ez - 0.12, 0.24, 0.012, 0.16)
+    for i in 0..6 { k.use(if i % 2 == 0 { RUBBER } else { ENAMEL }, if i % 2 == 0 { 0 } else { [DENIM, MUSTARD, BARNRED][i / 2] }); k.block(ex - 0.24 + 0.036 * f(i), DESK + 0.018, ez - 0.12 + 0.04 * sin(f(i) * 2.0), 0.026, 0.02 + 0.014 * f(i % 3), 0.026) }
+    k.use(STEEL, SILVER); k.rf_cyl(ex + 0.08, DESK, ez + 0.18, 0.04, 0.05)
+    let bb = k.put(shift(ex - 0.40, DESK, ez + 0.17).then(turn_y(0.15))); k.rf_blender(RF_COBALT); k.at = bb
+    k.use(ENAMEL, DENIM); k.block(ex + 0.07, DESK, ez - 0.16, 0.12, 0.09, 0.12)
+    k.stock(ex - 0.5, ex + 0.5, 0.15, ez, 0.3, 3)
+    let sb = k.put(shift(ex - 0.15, 0.0, ez - 0.45)); k.stool(SEAT, RUST); k.at = sb
+}

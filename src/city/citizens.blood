@@ -1,0 +1,112 @@
+namespace town
+
+const TOPS: [u32; 14] = [TERRACOTTA, MUSTARD, TEAL, DENIM, FOREST, OATMEAL, BARNRED, SAGE, INDIGO, OCHRE, PLUM, SLATEBLUE, RUST, OLIVE]
+const LEGS: [u32; 8] = [DENIM, CHARCOAL, KHAKI, UMBER, INDIGO, OLIVE, LOAM, SLATEBLUE]
+const TRIMS: [u32; 8] = [OATMEAL, MARIGOLD, IVORY, RUST, TEAL, KHAKI, BARNRED, CREAM]
+
+fn her_hair(n: u32) -> Hair { let l: [Hair; 8] = [.Tail, .Bob, .Bun, .Curls, .Long, .Braid, .Wavy, .Short]; l[(n % 8).to_u64()] }
+fn his_hair(n: u32) -> Hair { let l: [Hair; 6] = [.Short, .Tousled, .Curls, .Swept, .Bun, .Short]; l[(n % 6).to_u64()] }
+fn some_beard(n: u32) -> Beard { let l: [Beard; 6] = [.No, .Chin, .No, .Full, .No, .Lip]; l[(n % 6).to_u64()] }
+
+fn adult(n: u32, mut d: Dice) -> (Body, Wear) {
+    let woman = n % 2 == 1
+    let b = Body { woman, tall: if woman { d.span(1.40, 1.48) } else { d.span(1.46, 1.56) }, girth: d.span(0.95, 1.18) }
+    let w = Wear { skin: skins(n / 2 + n), hair: hairs(n / 2 + n), style: if woman { her_hair(n / 2) } else { his_hair(n / 2) }, beard: if woman { .No } else { some_beard(n / 3) }, shoes: if n % 3 == 0 { CHARCOAL } else { UMBER }, glasses: n % 7 == 3, band: 0 }
+    (b, w)
+}
+
+pub fn citizen(n: u32) -> (Body, Wear) {
+    let d = dice(n * 37 + 11)
+    let (b, w) = adult(n, mut d)
+    let top = TOPS[(n * 5 % 14).to_u64()]
+    let legs = LEGS[(n * 3 % 8).to_u64()]
+    let trim = TRIMS[(n * 7 % 8).to_u64()]
+    let trim2 = if trim == top { IVORY } else { trim }
+    match (n / 2 + n) % 6 {
+        0 => (b, Wear { garb: .Shirt, under: top, legs, belt: UMBER, arms: if n % 4 < 2 { 1 } else { 0 }, collar: 5, band: trim2, ..w })
+        1 => (b, Wear { garb: .Tunic, main: top, under: top, legs, long: 1.3, flare: 0.03, band: trim2, collar: if n % 3 == 0 { 4 } else { 0 }, ..w })
+        2 => (b, Wear { garb: .Coat, main: top, under: OATMEAL, legs, long: 2.2, flare: 0.05, band: top, ..w })
+        3 => if b.woman { (b, Wear { garb: .Gown, main: top, band: trim2, long: 3.6, flare: 0.09, collar: 5, arms: 1, legs, ..w }) } else { (b, Wear { garb: .Shirt, under: OATMEAL, vest: top, legs, band: trim2, buttons: UMBER, ..w }) }
+        4 => (b, Wear { garb: .Coat, main: top, under: trim2, vest: 0, legs, long: 1.2, flare: 0.03, band: legs, ..w })
+        _ => (b, Wear { garb: .Tunic, main: top, under: trim2, legs, long: 2.0, flare: 0.05, belt: UMBER, band: trim2, arms: 1, ..w })
+    }
+}
+
+pub fn wearing(p: (Body, Wear), c: u32) -> (Body, Wear) {
+    if p.1.garb == Garb.Shirt { if p.1.vest > 0 { (p.0, Wear { vest: c, ..p.1 }) } else { (p.0, Wear { under: c, ..p.1 }) } } else { (p.0, Wear { main: c, ..p.1 }) }
+}
+
+pub fn grower(n: u32) -> (Body, Wear) {
+    let d = dice(n * 41 + 3)
+    let (b, w) = adult(n, mut d)
+    let bib = [DENIM, FOREST, OLIVE, RUST, INDIGO][(n % 5).to_u64()]
+    let shirt = [OATMEAL, MUSTARD, SAGE, TERRACOTTA, IVORY][(n / 2 % 5).to_u64()]
+    let hat: Hat = match n % 4 { 0 => .Straw, 1 => .No, 2 => .Cap, _ => if b.woman { .Kerchief } else { .Straw } }
+    (b, Wear { garb: .Shirt, under: shirt, vest: bib, legs: bib, apron: if n % 3 == 0 { KHAKI } else { 0 }, long: 3.0, arms: 1, boots: n % 2 == 0, shoes: UMBER, band: bib, hat, hat_dye: if hat == Hat.Straw { SAND } else { TERRACOTTA }, gloves: if n % 5 == 1 { KHAKI } else { 0 }, ..w })
+}
+
+pub fn maker(n: u32) -> (Body, Wear) {
+    let d = dice(n * 43 + 5)
+    let (b, w) = adult(n, mut d)
+    let suit = [INDIGO, RUST, TEAL, CHARCOAL, OCHRE, FOREST][(n % 6).to_u64()]
+    if n % 3 == 0 { return (b, Wear { garb: .Shirt, under: OATMEAL, legs: CHARCOAL, apron: CEDAR, long: 3.2, arms: 1, band: CEDAR, glasses: true, ..w }) }
+    (b, Wear { garb: .Shirt, under: suit, legs: suit, belt: UMBER, arms: if n % 2 == 0 { 1 } else { 0 }, collar: 5, band: MARIGOLD, hat: if n % 4 == 1 { .Cap } else { .No }, hat_dye: MARIGOLD, gloves: if n % 4 == 2 { UMBER } else { 0 }, shoes: CHARCOAL, ..w })
+}
+
+pub fn researcher(n: u32) -> (Body, Wear) {
+    let d = dice(n * 47 + 7)
+    let (b, w) = adult(n, mut d)
+    (b, Wear { garb: .Coat, main: if n % 3 == 0 { SAGE } else { IVORY }, under: TOPS[(n * 3 % 14).to_u64()], legs: LEGS[(n % 8).to_u64()], long: 2.8, flare: 0.05, band: TEAL, glasses: n % 2 == 0, ..w })
+}
+
+pub fn vendor(n: u32) -> (Body, Wear) {
+    let d = dice(n * 53 + 9)
+    let (b, w) = adult(n, mut d)
+    (b, Wear { garb: .Shirt, under: TOPS[(n * 3 % 14).to_u64()], legs: LEGS[(n % 8).to_u64()], apron: [OATMEAL, FOREST, BARNRED, DENIM][(n % 4).to_u64()], long: 3.4, arms: 1, band: OATMEAL, hat: if n % 3 == 0 { .Kerchief } else { .No }, hat_dye: MUSTARD, ..w })
+}
+
+pub fn kid(n: u32) -> (Body, Wear) {
+    let d = dice(n * 59 + 1)
+    let girl_ = n % 2 == 1
+    let b = Body { woman: girl_, tall: d.span(0.98, 1.14), grown: 0.32 }
+    let top = [MARIGOLD, TEAL, TERRACOTTA, CLOVER, DENIM, BARNRED, OCHRE][(n % 7).to_u64()]
+    let w = Wear { skin: skins(n + 3), hair: hairs(n + 3), style: if girl_ { [Hair.Braids, Hair.Bob, Hair.Tail, Hair.Curls][(n / 2 % 4).to_u64()] } else { [Hair.Tousled, Hair.Short, Hair.Curls][(n / 2 % 3).to_u64()] }, shoes: if n % 3 == 0 { BARNRED } else { CHARCOAL }, band: 0 }
+    if girl_ && n % 4 == 1 { return (b, Wear { garb: .Gown, main: top, band: OATMEAL, long: 3.0, flare: 0.08, hose: OATMEAL, collar: 5, ..w }) }
+    (b, Wear { garb: .Shirt, under: top, legs: LEGS[(n % 8).to_u64()], vest: if n % 3 == 0 { DENIM } else { 0 }, arms: 1, hat: if n % 5 == 2 { .Cap } else { .No }, hat_dye: DENIM, ..w })
+}
+
+pub fn elder(n: u32) -> (Body, Wear) {
+    let woman = n % 2 == 1
+    let top = [PLUM, FOREST, INDIGO, RUST, SLATEBLUE, OLIVE][(n % 6).to_u64()]
+    let b = Body { woman, tall: if woman { 1.35 } else { 1.41 }, girth: 1.14 }
+    let w = Wear { skin: skins(n), hair: SILVER, style: if woman { .Bun } else if n % 4 == 0 { .Bald } else { .Short }, beard: if woman { .No } else { .Full }, glasses: n % 3 != 0, shoes: UMBER }
+    if woman { (b, Wear { garb: .Gown, main: top, band: OATMEAL, long: 4.2, flare: 0.09, collar: 2, ..w }) } else { (b, Wear { garb: .Coat, main: top, under: OATMEAL, vest: KHAKI, legs: UMBER, long: 1.8, flare: 0.04, band: top, ..w }) }
+}
+
+pub fn Stage.person(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    s.stay(who, at, turn, what, 16, 3)
+}
+
+pub fn Stage.walker(mut s: Stage, p: (Body, Wear), y: f32, x0: f32, x1: f32, z: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(p)
+    let pause = Doing { act: .Stand, hold: what.hold, dye: what.dye }
+    s.tour(who, y, what, [stop_for(x1, z, 0.5, pause, 12, 3, 1), stop_for(x0, z, -0.5, pause, 12, 3, 1)])
+}
+
+pub fn working(act: Act, far: f32) -> Doing { Doing { act, far, dye: TEAL } }
+
+fn skins(n: u32) -> u32 { let list: [u32; 8] = [PEACH, FAIR, HONEY, PEACH, BRONZE, FAIR, EBONY, HONEY]; list[(n % 8).to_u64()] }
+
+fn hairs(n: u32) -> u32 {
+    let s = skins(n)
+    if s == EBONY || s == BRONZE { return if n % 3 == 0 { UMBER } else { RAVEN } }
+    let list: [u32; 7] = [CHESTNUT, AUBURN, BLOND, RAVEN, CHESTNUT, UMBER, RUST]
+    list[(n / 2 % 7).to_u64()]
+}
+
+pub fn Stage.dress(mut s: Stage, p: (Body, Wear)) -> u32 needs { std.tasks.Tasks } { s.who(p.0, p.1) }
+pub fn hatted(p: (Body, Wear), hat: Hat, hat_dye: u32, band: u32) -> (Body, Wear) { (p.0, Wear { hat, hat_dye, band, ..p.1 }) }
+pub fn doing(act: Act) -> Doing { Doing { act } }
+pub fn holding(act: Act, hold: Prop, dye: u32) -> Doing { Doing { act, hold, dye } }
+pub fn sitting(act: Act, high: f32, far: f32, dye: u32) -> Doing { Doing { act, high, far, dye } }

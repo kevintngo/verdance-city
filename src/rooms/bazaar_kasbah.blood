@@ -1,0 +1,294 @@
+namespace town
+
+const BZ_GALLERY: f32 = 3.3
+const BZ_ROOF: f32 = 6.3
+const BZ_KEEP: V3 = V3 { x: 6.2, y: 9.8, z: -6.3 }
+const BZ_LOOKOUT: V3 = V3 { x: 1.75, y: 3.3, z: -6.95 }
+
+fn bz_arch(x: f32, y: f32, half: f32, rise: f32) -> Vec<V2> {
+    let raw = arch(half, 1.3, 10)
+    let top = arch_rise(half, 1.3)
+    [v2(x + q.x, y + q.y / top * rise) for q in raw]
+}
+
+fn bz_door(x: f32, y0: f32, half: f32, spring: f32, rise: f32) -> Vec<V2> {
+    let out: Vec<V2> = [v2(x + half, y0)]
+    for q in bz_arch(x, spring, half, rise) { out.push(q) }
+    out.push(v2(x - half, y0))
+    out
+}
+
+fn Kit.bz_merlons(mut k: Kit, m: BzLooks, x0: f32, x1: f32, y: f32, z: f32) {
+    let n = umax(((x1 - x0) / 0.62).to_u64(), 1)
+    let w = (x1 - x0) / f(n)
+    k.use(m.earth, 0)
+    k.box(x0, y, z - 0.25, x1, y + 0.22, z)
+    for i in 0..n {
+        let x = x0 + w * (f(i) + 0.5)
+        let a = w * 0.36
+        k.prism([v2(x - a, y + 0.2), v2(x + a, y + 0.2), v2(x + a, y + 0.38), v2(x + a * 0.6, y + 0.38), v2(x + a * 0.6, y + 0.52), v2(x + a * 0.22, y + 0.52), v2(x, y + 0.68), v2(x - a * 0.22, y + 0.52), v2(x - a * 0.6, y + 0.52), v2(x - a * 0.6, y + 0.38), v2(x - a, y + 0.38)], z - 0.22, z - 0.02)
+    }
+}
+
+fn Kit.bz_screen(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, gap: f32) {
+    let w = x1 - x0
+    let h = y1 - y0
+    k.use(OAK, WALNUT)
+    let t: f32 = 0.07
+    k.box(x0, y0, z - 0.04, x1, y0 + t, z + 0.04)
+    k.box(x0, y1 - t, z - 0.04, x1, y1, z + 0.04)
+    k.box(x0, y0, z - 0.04, x0 + t, y1, z + 0.04)
+    k.box(x1 - t, y0, z - 0.04, x1, y1, z + 0.04)
+    k.use(OAK, SIENNA)
+    let n = ((w + h) / gap).to_u64()
+    for i in 1..n {
+        let c = gap * f(i)
+        let a = max(c - h, 0.0)
+        let b = min(c, w)
+        if b - a < 0.05 { continue }
+        k.timber(v2(x0 + a, y0 + c - a), v2(x0 + b, y0 + c - b), 0.028, z - 0.015, 0.025)
+        k.timber(v2(x1 - a, y0 + c - a), v2(x1 - b, y0 + c - b), 0.028, z - 0.01, 0.025)
+    }
+    let cx = (x0 + x1) * 0.5
+    let cy = (y0 + y1) * 0.5
+    let r = min(w, h) * 0.3
+    if r > 0.18 {
+        k.use(OAK, CEDAR)
+        for q in [1.0f32, 0.62] { k.bar([v2(cx + r * q, cy), v2(cx, cy + r * 1.3 * q), v2(cx - r * q, cy), v2(cx, cy - r * 1.3 * q)], z, 0.05, 0.05, true) }
+        k.prism([v2(cx + r * 0.28, cy), v2(cx, cy + r * 0.36), v2(cx - r * 0.28, cy), v2(cx, cy - r * 0.36)], z, z + 0.06)
+    }
+}
+
+fn Kit.bz_oriel(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, w: f32, h: f32, out: f32) {
+    let a = w * 0.5
+    k.use(m.dusk, 0)
+    k.box(x - a + 0.05, y + 0.1, z, x + a - 0.05, y + h - 0.05, z + 0.03)
+    k.use(m.cedar, 0)
+    k.box(x - a - 0.06, y - 0.12, z, x + a + 0.06, y + 0.05, z + out + 0.06)
+    k.box(x - a, y + 0.05, z + out - 0.05, x + a, y + 0.55, z + out)
+    for s in [-1.0f32, 1.0] { k.box(x + s * a - 0.03, y + 0.05, z, x + s * a + 0.03, y + 0.55, z + out) }
+    k.use(OAK, CEDAR)
+    let n = umax((w / 0.4).to_u64(), 2)
+    for i in 0..n { let px = x - a + w * (f(i) + 0.5) / f(n); k.prism([v2(px, y + 0.14), v2(px + 0.13, y + 0.3), v2(px, y + 0.46), v2(px - 0.13, y + 0.3)], z + out, z + out + 0.03) }
+    k.use(OAK, WALNUT)
+    for s in [-0.8f32, 0.0, 0.8] { k.strut(v3(x + s * a, y - 0.75, z), v3(x + s * a, y - 0.1, z + out - 0.05), 0.09, 0.09); k.box(x + s * a - 0.06, y - 0.9, z, x + s * a + 0.06, y - 0.1, z + 0.1) }
+    let bays: u64 = if w > 1.5 { 2 } else { 1 }
+    for i in 0..bays { k.bz_screen(x - a + w * f(i) / f(bays), y + 0.55, x - a + w * f(i + 1) / f(bays), y + h, z + out - 0.03, 0.17) }
+    for s in [-1.0f32, 1.0] {
+        let b = k.put(shift(x + s * a, 0.0, z + out).then(turn_y(PI * 0.5)))
+        k.bz_screen(0.0, y + 0.55, out, y + h, 0.0, 0.17)
+        k.at = b
+    }
+    k.use(m.cedar, 0)
+    k.box(x - a - 0.12, y + h, z, x + a + 0.12, y + h + 0.12, z + out + 0.14)
+    k.use(SHINGLE, SIENNA)
+    k.taper(x, y + h + 0.12, z + out * 0.5, w + 0.3, out + 0.36, 0.45, w * 0.6, 0.05)
+}
+
+fn Kit.bz_tent(mut k: Kit, m: BzLooks, c: V3, r: f32, h: f32, n: u64, one: u32, two: u32, trim: u32) {
+    let silk = m.silk
+    let spin = PI / f(n)
+    k.skin(n * 6, 14, { u, v =>
+        let i = bz_cell(u * f(n))
+        let q = bz_frac(u * f(n))
+        (silk, if v > 0.86 { trim } else if v > 0.79 { two } else if v < 0.2 { trim } else if v < 0.27 { two } else if q < 0.17 && i % 2 == 0 { two } else { one })
+    }, { u, v => v2(u * r * 6.0, v * h) }, { u, v => bz_tent_at(c, r, h, n, spin, u, v) })
+    k.skin(n * 8, 2, { u, _ => (silk, if bz_cell(u * f(n) * 2.0) % 2 == 0 { trim } else { one }) }, { u, v => v2(u * 6.0, v) }, { u, v =>
+        let p = bz_tent_at(c, r, h, n, spin, u, 1.0)
+        let q = bz_frac(u * f(n) * 2.0)
+        p.add(v3(0.0, -v * r * (0.08 + 0.1 * (1.0 - abs(q * 2.0 - 1.0))), 0.0))
+    })
+    k.use(OAK, WALNUT)
+    for i in 0..n {
+        let p = bz_tent_at(c, r, h, n, spin, f(i) / f(n), 1.0)
+        k.tube([bz_tent_at(c, r, h, n, spin, f(i) / f(n), f(j) / 8.0).add(v3(0.0, 0.02, 0.0)) for j in 0..9], [max(r * 0.012, 0.015)], 5)
+        k.use(COPPER, 0)
+        k.ball(p, v3(r * 0.035, r * 0.035, r * 0.035), 8)
+        k.use(OAK, WALNUT)
+    }
+    k.use(COPPER, 0)
+    let s = r * 0.5
+    k.turned(c.x, c.y + h - 0.1 * s, c.z, [v2(0.12 * s, 0.0), v2(0.16 * s, 0.12 * s), v2(0.05 * s, 0.25 * s), v2(0.1 * s, 0.36 * s), v2(0.02 * s, 0.5 * s), v2(0.0, 0.9 * s)], 14)
+}
+
+fn bz_tent_at(c: V3, r: f32, h: f32, n: u64, spin: f32, u: f32, v: f32) -> V3 {
+    let g = u * f(n)
+    let i = std.f32.floor(min(g, f(n) - 0.0001))
+    let q = g - i
+    let a0 = spin + i / f(n) * TAU
+    let a1 = spin + (i + 1.0) / f(n) * TAU
+    let e = v3(cos(a0), 0.0, sin(a0)).lerp(v3(cos(a1), 0.0, sin(a1)), q)
+    let sag = sin(PI * q)
+    let rr = r * (0.03 + 0.97 * v) * (1.0 - 0.07 * sag * v)
+    let y = h * power(1.0 - v, 1.7) - h * 0.06 * sag * sin(PI * v * 0.9) + h * 0.04 * sag * v
+    c.add(v3(e.x * rr, y, e.z * rr))
+}
+
+fn Kit.bz_frieze(mut k: Kit, m: BzLooks, x0: f32, x1: f32, y: f32, z: f32, h: f32) {
+    k.use(m.dusk, 0)
+    k.box(x0, y, z, x1, y + h, z + 0.01)
+    let n = umax(((x1 - x0) / (h * 0.9)).to_u64(), 1)
+    let w = (x1 - x0) / f(n)
+    k.use(PAINTED, SANDSTONE)
+    for i in 0..n {
+        let x = x0 + w * f(i)
+        k.prism([v2(x + 0.03, y + 0.04), v2(x + w - 0.03, y + 0.04), v2(x + w * 0.5, y + h - 0.04)], z, z + 0.05)
+    }
+    k.use(PAINTED, SAND)
+    k.box(x0, y - 0.07, z, x1, y, z + 0.07)
+    k.box(x0, y + h, z, x1, y + h + 0.07, z + 0.07)
+}
+
+fn Kit.bz_beams(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32) {
+    k.use(OAK, WALNUT)
+    let n = umax(((x1 - x0) / 0.55).to_u64(), 1)
+    for i in 0..n { let x = mix(x0, x1, (f(i) + 0.5) / f(n)); k.rod(v3(x, y, z - 0.1), v3(x, y + 0.01, z + 0.35 + 0.08 * f(i % 3)), 0.065, 8) }
+}
+
+fn Kit.bz_slit(mut k: Kit, m: BzLooks, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.use(m.dusk, 0)
+    k.prism(bz_door(x, y, w * 0.5, y + h - w * 0.5, w * 0.55), z - 0.3, z + 0.02)
+    k.use(OAK, WALNUT)
+    k.bar(bz_door(x, y, w * 0.5 + 0.04, y + h - w * 0.5, w * 0.55 + 0.04), z - 0.05, 0.09, 0.1, false)
+    for i in 1..4 { let xx = x - w * 0.5 + w * f(i) / 4.0; k.box(xx - 0.018, y, z, xx + 0.018, y + h - w * 0.3, z + 0.05) }
+    k.box(x - w * 0.5, y + h * 0.45, z, x + w * 0.5, y + h * 0.45 + 0.035, z + 0.05)
+    k.box(x - w * 0.5 - 0.15, y - 0.1, z - 0.1, x + w * 0.5 + 0.15, y, z + 0.14)
+}
+
+fn Kit.bz_bracket(mut k: Kit, x: f32, y: f32, z: f32, s: f32, r: f32) {
+    k.use(OAK, SIENNA)
+    let pts: Vec<V2> = [v2(x, y), v2(x + s * r, y)]
+    for i in 1..8 { let a = f(i) / 8.0 * PI * 0.5; let q = 1.0 - 0.12 * abs(sin(a * 4.0)); pts.push(v2(x + s * r * (1.0 - sin(a) * q), y - r * (1.0 - cos(a) * q))) }
+    pts.push(v2(x, y - r))
+    k.prism(pts, z - 0.05, z + 0.05)
+}
+
+fn Kit.bz_kasbah(mut k: Kit, m: BzLooks) {
+    let z = BZ_HALL
+    let x0: f32 = -1.7
+    let x1: f32 = 4.9
+    let g = BZ_GALLERY
+    let top = BZ_ROOF
+    let deep: f32 = 2.6
+    k.use(m.earth2, 0)
+    k.box(x0, -0.1, z - deep - 0.3, x1, top, z - deep)
+    k.box(x0, -0.1, z - deep, x0 + 0.4, top, z)
+    k.use(m.cedar, 0)
+    k.box(x0, g - 0.25, z - deep, x1, g, z + 0.1)
+    k.box(x0 - 0.05, top - 0.2, z - deep - 0.3, x1, top, z + 0.2)
+
+    let bays: u64 = 3
+    let w = (x1 - x0 - 0.4) / f(bays)
+    for i in 0..bays + 1 {
+        let x = x0 + 0.4 + w * f(i)
+        k.use(m.stone, 0)
+        k.block(x, 0.0, z - 0.15, 0.42, 0.4, 0.42)
+        k.use(OAK, SIENNA)
+        k.turned(x, 0.4, z - 0.15, [v2(0.15, 0.0), v2(0.12, 0.3), v2(0.13, 1.2), v2(0.11, 2.3), v2(0.17, 2.45), v2(0.17, 2.65)], 8)
+        k.turned(x, g, z - 0.15, [v2(0.11, 0.0), v2(0.09, 0.2), v2(0.09, 2.5), v2(0.14, 2.65), v2(0.14, 2.8)], 8)
+        for s in [-1.0f32, 1.0] {
+            if (i == 0 && s < 0.0) || (i == bays && s > 0.0) { continue }
+            k.bz_bracket(x + s * 0.08, g - 0.25, z - 0.15, s, 0.6)
+            k.bz_bracket(x + s * 0.07, top - 0.2, z - 0.15, s, 0.45)
+        }
+    }
+    for i in 0..bays {
+        let xa = x0 + 0.4 + w * f(i)
+        let x = xa + w * 0.5
+        k.bz_fill(v3(x, 2.4, z - 1.0), 2.6, 4.2)
+        k.bz_fill(v3(x, g + 2.0, z - 0.9), 2.2, 4.0)
+        let bz = z - deep
+        if i == 1 {
+            let ys = k.shelves(xa + 0.2, xa + w - 0.2, 0.3, 2.6, bz, 0.35, 4, WALNUT)
+            for j in 0..ys.len() { k.jam_row(xa + 0.25, xa + w - 0.25, ys[j], bz + 0.18, 2.0, [SAFFRON, MADDER, PERSIMMON, MULBERRY]) }
+        } else {
+            for j in 0..3 { k.bz_hanging(xa + 0.4 + 0.62 * f(j), 2.8, bz + 0.1, 0.56, 1.9, bz_weave(m, i * 2 + j), 0, BZ_CLOTHS[(i + j * 3) % 8]) }
+        }
+        k.use(m.dusk, 0)
+        if i != 1 { k.prism(bz_door(x, g, 0.5, g + 1.5, 0.5), bz, bz + 0.02) }
+        else { k.use(m.ikat, 0); k.box(x - 0.8, g + 0.3, bz, x + 0.8, g + 2.3, bz + 0.03) }
+        if i == 1 {
+            k.bz_screen(xa + 0.1, g + 0.05, xa + w - 0.1, g + 0.68, z - 0.12, 0.16)
+            for s in [0.0f32, 1.0] {
+                let ex = if s < 0.5 { xa + 0.1 } else { xa + w - 0.1 }
+                let dir: f32 = if s < 0.5 { 1.0 } else { -1.0 }
+                let silk = m.silk
+                k.skin(10, 14, { _, v => (silk, if v > 0.93 { SAFFRON } else { MADDER }) }, { u, v => v2(u, v) }, { u, v =>
+                    let wd = 0.55 - 0.4 * sin(PI * min(v * 0.8, 1.0))
+                    v3(ex + dir * u * wd, top - 0.25 - v * 2.1, z - 0.3 + 0.04 * sin(u * 14.0))
+                })
+            }
+        } else {
+            k.bz_screen(xa + 0.1, g + 0.05, xa + w * 0.5, g + 2.2, z - 0.12, 0.2)
+            k.bz_screen(xa + w * 0.5, g + 0.05, xa + w - 0.1, g + 2.2, z - 0.12, 0.2)
+        }
+    }
+    k.bz_beams(x0, x1, g - 0.12, z + 0.05)
+    k.use(m.earth, 0)
+    k.box(x0 - 0.05, top, z - deep - 0.3, x1, top + 0.25, z + 0.15)
+    k.bz_frieze(m, x0, x1, top + 0.02, z + 0.15, 0.22)
+    k.bz_merlons(m, x0 - 0.05, x1 - 0.2, top + 0.25, z + 0.15)
+
+    let tc = v3(1.9, top + 1.9, z - 1.5)
+    k.use(OAK, WALNUT)
+    for i in 0..8 { let a = PI / 8.0 + f(i) / 8.0 * TAU; k.rod(v3(tc.x + cos(a) * 2.3, top + 0.2, tc.z + sin(a) * 1.25), v3(tc.x + cos(a) * 2.3, tc.y + 0.1, tc.z + sin(a) * 1.25), 0.06, 8) }
+    k.use(m.dusk, 0)
+    k.box(tc.x - 2.0, top + 0.2, tc.z - 1.1, tc.x + 2.0, tc.y, tc.z - 1.0)
+    for i in 0..3 { k.bz_hanging(tc.x - 1.3 + 1.3 * f(i), top + 1.75, tc.z - 0.95, 0.9, 1.4, bz_weave(m, i), 0, [SAFFRON, MADDER, PERSIMMON][i]) }
+    let b = k.put(shift(tc.x, tc.y, tc.z).then(scale(1.0, 1.0, 0.62)))
+    k.bz_tent(m, V3 {}, 2.75, 2.2, 8, MADDER, SAFFRON, AUBERGINE)
+    k.at = b
+    k.bz_fill(v3(tc.x, tc.y - 0.6, tc.z + 0.8), 2.5, 4.0)
+
+    k.bz_keep(m)
+
+    for x in [-1.2f32, 4.2] { k.shrub(x, top + 0.3, z - 0.3, 0.42, GREENS, PERSIMMON) }
+    k.bz_vines(-1.5, -0.6, top + 0.3, z + 0.3, 1.6, MADDER)
+}
+
+fn Kit.bz_keep(mut k: Kit, m: BzLooks) {
+    let x = BZ_KEEP.x
+    let h = BZ_KEEP.y
+    let z = BZ_KEEP.z
+    let w0: f32 = 3.1
+    let w1: f32 = 2.5
+    let d: f32 = 3.0
+    k.use(m.earth2, 0)
+    k.prism([v2(x - w0 * 0.5, -0.1), v2(x + w0 * 0.5, -0.1), v2(x + w1 * 0.5, h), v2(x - w1 * 0.5, h)], z - d, z)
+    k.use(m.earth, 0)
+    k.prism([v2(x - w0 * 0.5 - 0.05, -0.1), v2(x + w0 * 0.5 + 0.05, -0.1), v2(x + w0 * 0.5 - 0.02, 1.0), v2(x - w0 * 0.5 + 0.02, 1.0)], z - d - 0.05, z + 0.06)
+    for s in [-1.0f32, 1.0] { k.prism([v2(x + s * w0 * 0.5, 1.0), v2(x + s * (w0 * 0.5 - 0.35), 1.0), v2(x + s * (w1 * 0.5 - 0.28), h), v2(x + s * w1 * 0.5, h)], z - 0.1, z + 0.1) }
+    k.use(m.cedar, 0)
+    k.prism(bz_door(x, 0.0, 0.65, 1.7, 0.7), z, z + 0.1)
+    k.use(m.stone, 0)
+    k.bar(bz_door(x, 0.0, 0.75, 1.7, 0.8), z, 0.2, 0.16, false)
+    k.bz_oriel(m, x, 3.9, z, 1.9, 2.1, 0.6)
+    k.bz_beams(x - 1.2, x + 1.2, 3.3, z)
+    k.bz_frieze(m, x - 1.0, x + 1.0, 7.0, z, 0.4)
+    for s in [-0.5f32, 0.5] { k.bz_slit(m, x + s, 7.8, z, 0.5, 1.1) }
+    k.bz_beams(x - 1.2, x + 1.2, 9.35, z)
+    k.use(m.earth, 0)
+    k.box(x - w1 * 0.5 - 0.1, h, z - d - 0.1, x + w1 * 0.5 + 0.1, h + 0.25, z + 0.12)
+    for s in [-1.0f32, 1.0] { for q in [0.0f32, 1.0] {
+        let px = x + s * (w1 * 0.5 - 0.15)
+        let pz = z - 0.15 - q * (d - 0.3)
+        k.use(m.earth2, 0)
+        k.taper(px, h + 0.2, pz, 0.5, 0.5, 0.8, 0.36, 0.36)
+        k.taper(px, h + 1.0, pz, 0.36, 0.36, 0.5, 0.04, 0.04)
+    } }
+    k.use(OAK, WALNUT)
+    for i in 0..6 { let a = PI / 6.0 + f(i) / 6.0 * TAU; k.rod(v3(x + cos(a) * 0.95, h + 0.2, z - 1.5 + sin(a) * 0.95), v3(x + cos(a) * 0.95, h + 1.6, z - 1.5 + sin(a) * 0.95), 0.05, 7) }
+    k.use(m.earth2, 0)
+    k.turned(x, h + 0.25, z - 1.5, [v2(1.0, 0.0), v2(1.0, 0.45), v2(0.0, 0.45)], 6)
+    k.use(m.dusk, 0)
+    k.turned(x, h + 0.6, z - 1.5, [v2(0.62, 0.0), v2(0.62, 1.0)], 6)
+    k.use(OAK, CEDAR)
+    for i in 0..12 { let a = f(i) / 12.0 * TAU; k.rod(v3(x + cos(a) * 0.7, h + 0.7, z - 1.5 + sin(a) * 0.7), v3(x + cos(a) * 0.7, h + 1.6, z - 1.5 + sin(a) * 0.7), 0.025, 5) }
+    k.bz_tent(m, v3(x, h + 1.55, z - 1.5), 1.45, 2.0, 6, PERSIMMON, OATMEAL, INDIGO)
+}
+
+fn Kit.bz_vines(mut k: Kit, x0: f32, x1: f32, y: f32, z: f32, long: f32, flower: u32) {
+    let b = k.put(shift(x0, y, z).then(scale(1.5, 1.5, 1.5)))
+    k.spill(0.0, (x1 - x0) / 1.5, 0.0, 0.0, long / 1.5, 1.1, flower)
+    k.at = b
+}

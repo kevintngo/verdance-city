@@ -1,0 +1,166 @@
+namespace town
+
+const QY_MOUND: V3 = V3 { x: -1.2, y: 1.75, z: -2.25 }
+
+fn qy_mound(x: f32, z: f32) -> f32 {
+    let dx = (x - QY_MOUND.x) / 1.75
+    let dz = (z - QY_MOUND.z) / 1.75
+    let a = std.f32.atan2(dz, dx)
+    let r = sqrt(dx * dx + dz * dz) * (1.0 + 0.05 * sin(a * 5.0 + 1.0))
+    let q = max(1.0 - r, 0.0)
+    let ex = (x - QY_MOUND.x - 0.55) / 1.0
+    let ez = (z - QY_MOUND.z - 0.75) / 0.9
+    let q2 = max(1.0 - sqrt(ex * ex + ez * ez), 0.0)
+    max(QY_MOUND.y * power(q, 1.08), 0.75 * q2) + 0.025 * noise2(x * 3.0, z * 3.0, 5) * sat(q * 4.0)
+}
+
+fn Kit.qy_hall(mut k: Kit, m: QyLooks) {
+    let y = QY_F0
+    let back = -QY_DEEP
+    let x0 = QY_H0
+    let x1 = QY_H1
+    let d = dice(88)
+
+    k.use(m.board_up, 0)
+    k.box(x0, y, back, x1, y + 1.0, back + 0.03)
+    k.box(x0, y, back, x0 + 0.03, y + 1.0, -0.05)
+    k.box(x1 - 0.03, y, back, x1, y + 1.0, -0.05)
+    k.use(m.indigo_flat, 0)
+    k.box(x0, y + 1.0, back, x1, y + 1.08, back + 0.05)
+    k.box(x0, y + 1.0, back, x0 + 0.05, y + 1.08, -0.05)
+    k.box(x1 - 0.05, y + 1.0, back, x1, y + 1.08, -0.05)
+    for x in [0.3f32, 1.95] { k.qy_beam(m, v3(x, y, back + 0.08), v3(x, QY_C0, back + 0.08), 0.14) }
+
+    k.qy_inner_door(m, 2.5, y, back + 0.03)
+
+    k.use(m.salt, 0)
+    k.sheet(30, 26, { u, v => let x = mix(x0, x0 + 2.5, u); let z = mix(-0.3, back, v); v3(x, y + qy_mound(x, z) - 0.01, z) })
+    for i in 0..14 {
+        let a = d.span(-0.1, 1.5)
+        let r0 = d.span(0.25, 0.6)
+        let line: Vec<V3> = []
+        for j in 0..5 {
+            let r = r0 + 0.07 * f(j)
+            let x = QY_MOUND.x + cos(a) * 1.75 * r
+            let z = QY_MOUND.z + sin(a) * 1.75 * r
+            line.push(v3(x, y + qy_mound(x, z) + 0.02, z))
+        }
+        k.faint_mark(line, 1.4, 28, 0.4)
+    }
+    k.use(m.salt, 0)
+    k.qy_cone(-1.25, y, -0.62, 0.3, 0.32, 2.0)
+    for i in 0..24 { k.ball(v3(d.span(-0.4, 2.2), y + 0.005, d.span(-1.8, -0.2)), v3(d.span(0.03, 0.08), 0.012, d.span(0.02, 0.06)), 6) }
+    k.qy_shovel(v3(-0.35, y + qy_mound(-0.6, -2.0) + 0.8, -1.95), v3(-0.6, y + qy_mound(-0.6, -2.0) - 0.05, -2.0), 0.0)
+
+    let c0 = v3(QY_MOUND.x + 0.45, QY_C0 + 0.1, QY_MOUND.z)
+    let c1 = v3(QY_MOUND.x + 0.02, y + QY_MOUND.y + 0.3, QY_MOUND.z)
+    k.use(m.board, 0)
+    k.strut(c0, c1, 0.32, 0.32)
+    k.use(m.indigo_flat, 0)
+    k.strut(c1, c1.lerp(c0, 0.15), 0.36, 0.36)
+    k.strut(c0.lerp(c1, 0.15), c0.lerp(c1, 0.27), 0.36, 0.36)
+    k.use(m.salt, 0)
+    k.tube([c1, v3(QY_MOUND.x, y + QY_MOUND.y - 0.05, QY_MOUND.z)], [0.07, 0.1], 8)
+
+    let g = qy_bagger()
+    let hp = g.ahead(0.48, 0.0)
+    k.qy_hopper(m, hp)
+    k.use(STEEL, SLATEBLUE)
+    k.block(hp.x, y, hp.z, 0.5, 0.12, 0.46)
+    k.use(STEEL, SILVER)
+    k.block(hp.x, y + 0.12, hp.z, 0.46, 0.015, 0.42)
+    k.qy_open_bag(hp.x, y + 0.13, hp.z, 0.17, 0.42, CHALK, WHITE)
+    k.use(STEEL, BASALT)
+    k.box(hp.x + 0.3, y, hp.z + 0.1, hp.x + 0.34, y + 0.8, hp.z + 0.14)
+    k.box(hp.x + 0.22, y + 0.8, hp.z + 0.1, hp.x + 0.42, y + 0.93, hp.z + 0.15)
+    k.use(SCREEN, 0)
+    k.box(hp.x + 0.25, y + 0.84, hp.z + 0.15, hp.x + 0.39, y + 0.89, hp.z + 0.155)
+
+    k.qy_tied_bag(0.6, y, -2.6, 1.15, OATMEAL)
+    k.qy_tied_bag(0.98, y, -2.65, 1.05, CHALK)
+    k.qy_open_bag(1.75, y, -2.55, 0.17, 0.42, OATMEAL, WHITE)
+
+    let st = qy_stacker()
+    let sp = st.ahead(0.72, 0.0)
+    k.qy_stack(sp.x, y, sp.z, 1, 3, INDIGO, 3)
+    k.qy_stack(2.62, y, -1.75, 1, 7, INDIGO, 4)
+    k.qy_stack(2.05, y, -2.2, 1, 5, PERSIMMON, 5)
+    k.qy_bag_at(1.25, y, -0.4, 0.3, 1.0, CHALK, INDIGO)
+
+    k.use(m.beam, 0)
+    k.box(0.42, y + 2.12, back, 1.86, y + 2.17, back + 0.34)
+    for x in [0.55f32, 1.73] { k.strut(v3(x, y + 1.9, back + 0.02), v3(x, y + 2.12, back + 0.28), 0.04, 0.04) }
+    k.qy_creel(0.62, y + 2.17, back + 0.17, 0.13, 0.17, true)
+    k.qy_tied_bag(0.92, y + 2.17, back + 0.17, 0.62, OATMEAL)
+    k.qy_tied_bag(1.14, y + 2.17, back + 0.18, 0.56, CHALK)
+    k.qy_creel(1.42, y + 2.17, back + 0.17, 0.12, 0.16, false)
+    k.qy_crock(1.7, y + 2.17, back + 0.17, 1.1, INDIGO, OATMEAL)
+    for i in 0..2 {
+        let yy = y + 2.28 + 0.16 * f(i)
+        k.use(CASK, ASHWOOD)
+        k.rod(v3(2.05, yy, back + 0.12), v3(2.95, yy, back + 0.12), 0.016, 5)
+        k.use(OAK, NUT)
+        k.box(2.9, yy - 0.07, back + 0.08, 2.95, yy + 0.07, back + 0.3)
+    }
+}
+
+fn Kit.qy_inner_door(mut k: Kit, m: QyLooks, x: f32, y: f32, z: f32) {
+    k.qy_tint(hex(0xcfe0dc), 0.3)
+    k.prism(hole(x, y, 1.0, 2.05, .Shallow), z, z + 0.01)
+    k.qy_tint(hex(0xe7b9b0), 0.2)
+    k.box(x - 0.5, y, z + 0.01, x + 0.5, y + 0.9, z + 0.015)
+    k.qy_tint(hex(0xf6f2ec), 0.2)
+    k.prism([v2(x - 0.4, y + 0.85), v2(x + 0.1, y + 0.85), v2(x - 0.15, y + 1.2)], z + 0.015, z + 0.02)
+    k.use(m.beam, 0)
+    k.sweep([v3(e.x, e.y, z) for e in hole(x, y, 1.0, 2.05, .Shallow)], [v2(-0.08, 0.0), v2(-0.08, 0.05), v2(0.0, 0.05), v2(0.0, 0.0)], v3(0.0, 0.0, 1.0), true)
+    let b = k.put(stand_at(x + 0.5, y, z + 0.05, -1.9))
+    k.use(m.indigo_up, 0)
+    k.box(-0.5, 0.0, 0.0, 0.0, 1.9, 0.05)
+    k.at = b
+}
+
+fn Kit.qy_inner_window(mut k: Kit, m: QyLooks, x: f32, y: f32, z: f32, w: f32, h: f32) {
+    k.qy_tint(hex(0xcfe2e6), 0.3)
+    k.box(x - w * 0.5, y, z, x + w * 0.5, y + h, z + 0.01)
+    k.qy_tint(hex(0xe9c2b4), 0.2)
+    k.box(x - w * 0.5, y, z + 0.01, x + w * 0.5, y + h * 0.3, z + 0.015)
+    k.use(m.indigo_flat, 0)
+    k.sweep([v3(e.x, e.y, z) for e in hole(x, y, w, h, .Level)], [v2(-0.06, 0.0), v2(-0.06, 0.05), v2(0.01, 0.05), v2(0.01, 0.0)], v3(0.0, 0.0, 1.0), true)
+    k.box(x - 0.02, y, z, x + 0.02, y + h, z + 0.04)
+    for s in [-1.0f32, 1.0] { k.qy_shutter(m, x + s * (w * 0.75 + 0.08), y, z + 0.01, w * 0.5, h) }
+}
+
+fn Kit.qy_hopper(mut k: Kit, m: QyLooks, p: V3) {
+    let y = p.y
+    for sx in [-1.0f32, 1.0] {
+        k.qy_beam(m, v3(p.x + sx * 0.4, y, p.z - 0.36), v3(p.x + sx * 0.4, y + 1.95, p.z - 0.36), 0.08)
+        k.qy_beam(m, v3(p.x + sx * 0.4, y + 1.5, p.z - 0.36), v3(p.x + sx * 0.4, y + 1.5, p.z + 0.36), 0.07)
+        k.qy_beam(m, v3(p.x + sx * 0.4, y + 1.0, p.z - 0.36), v3(p.x + sx * 0.4, y + 1.5, p.z + 0.1), 0.06)
+    }
+    k.qy_beam(m, v3(p.x + 0.4, y, p.z + 0.3), v3(p.x + 0.4, y + 1.5, p.z + 0.3), 0.07)
+    k.use(m.board, 0)
+    k.taper(p.x, y + 1.02, p.z, 0.16, 0.16, 0.48, 0.74, 0.66)
+    k.box(p.x - 0.37, y + 1.5, p.z - 0.33, p.x + 0.37, y + 1.85, p.z + 0.33)
+    k.use(m.indigo_flat, 0)
+    k.box(p.x - 0.39, y + 1.82, p.z - 0.35, p.x + 0.39, y + 1.89, p.z + 0.35)
+    k.box(p.x - 0.39, y + 1.5, p.z - 0.35, p.x + 0.39, y + 1.56, p.z + 0.35)
+    k.use(m.chalk, 0)
+    k.prism([v2(p.x, y + 1.6), v2(p.x + 0.12, y + 1.69), v2(p.x, y + 1.78), v2(p.x - 0.12, y + 1.69)], p.z + 0.33, p.z + 0.34)
+    k.use(STEEL, SILVER)
+    k.block(p.x, y + 0.88, p.z, 0.14, 0.16, 0.14)
+    k.use(m.salt, 0)
+    k.qy_cone(p.x, y + 1.88, p.z, 0.3, 0.18, 1.0)
+}
+
+fn Kit.qy_dryrack(mut k: Kit, m: QyLooks, w: f32, h: f32, n: u64) {
+    k.use(m.post, 0)
+    for i in 0..4 { k.block((if i & 1 == 0 { -0.5 } else { 0.5 }) * w, 0.0, (if i & 2 == 0 { -0.2 } else { 0.2 }), 0.05, h, 0.05) }
+    for i in 0..n {
+        let y = mix(0.25, h - 0.1, f(i) / f(n - 1))
+        let out = 0.06 * f(i % 2)
+        k.use(m.beam, 0)
+        k.box(-w * 0.5, y, -0.22 + out, w * 0.5, y + 0.04, 0.22 + out)
+        k.use(m.salt, 0)
+        k.box(-w * 0.5 + 0.03, y + 0.04, -0.19 + out, w * 0.5 - 0.03, y + 0.08, 0.19 + out)
+    }
+}

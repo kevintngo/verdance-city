@@ -1,0 +1,177 @@
+namespace town.music
+
+priv const RATE: f64 = 48000.0
+priv const TAPS: u64 = 16
+priv const PHASES: u64 = 2048
+pub struct Wave { pub l: Vec<f32>, pub r: Vec<f32> }
+pub fn Wave.quiet(n: u64) -> Wave { Wave { l: Vec.filled<f32>(n, 0.0), r: Vec.filled<f32>(n, 0.0) } }
+pub fn Wave.len(w: Wave) -> u64 { w.l.len() }
+priv fn short_of(v: u16) -> f32 { (v.to_f32() - (if v >= 32768 { 65536.0 } else { 0.0 })) / 32768.0 }
+
+priv fn wave_from(d: [u8]) -> Wave {
+    let r = std.bytes.Reader.new(d)
+    let n = d.len() / 4
+    let w = Wave { l: Vec.with_capacity<f32>(n), r: Vec.with_capacity<f32>(n) }
+    for _ in 0..n {
+        w.l.push(short_of(r.u16_le() ?? 0))
+        w.r.push(short_of(r.u16_le() ?? 0))
+    }
+    w
+}
+
+priv fn push_deep(mut out: Vec<u8>, x: f32) {
+    let v = (min(max(x, -1.0), 1.0) * 8388607.0 + 8388608.5).to_u32()
+    let s = v ^ 0x800000
+    out.push((s & 255).to_u8())
+    out.push(((s >> 8) & 255).to_u8())
+    out.push(((s >> 16) & 255).to_u8())
+}
+
+pub fn Wave.pack(w: Wave) -> Vec<u8> {
+    let bytes = (w.len() * 6).to_u32()
+    let out = Vec.with_capacity<u8>(w.len() * 6 + 44)
+    out.push_bytes("RIFF")
+    out.push_u32_le(bytes + 36)
+    out.push_bytes("WAVEfmt ")
+    out.push_u32_le(16)
+    out.push_u16_le(1)
+    out.push_u16_le(2)
+    out.push_u32_le(48000)
+    out.push_u32_le(288000)
+    out.push_u16_le(6)
+    out.push_u16_le(24)
+    out.push_bytes("data")
+    out.push_u32_le(bytes)
+    for i in 0..w.len() {
+        push_deep(mut out, w.l[i])
+        push_deep(mut out, w.r[i])
+    }
+    out
+}
+
+priv struct Tone { b0: f64, b1: f64, b2: f64, a1: f64, a2: f64, x1: f64 = 0.0, x2: f64 = 0.0, y1: f64 = 0.0, y2: f64 = 0.0 }
+
+priv fn hear(mut t: Tone, x: f64) -> f64 {
+    let y = t.b0 * x + t.b1 * t.x1 + t.b2 * t.x2 - t.a1 * t.y1 - t.a2 * t.y2
+    t.x2 = t.x1
+    t.x1 = x
+    t.y2 = t.y1
+    t.y1 = y
+    y
+}
+
+priv fn low_cut(hz: f64) -> Tone {
+    let w = 6.283185307179586 * hz / RATE
+    let a = std.f64.sin(w) / 1.4142135623730951
+    let c = std.f64.cos(w)
+    Tone { b0: (1.0 + c) / 2.0 / (1.0 + a), b1: -(1.0 + c) / (1.0 + a), b2: (1.0 + c) / 2.0 / (1.0 + a), a1: -2.0 * c / (1.0 + a), a2: (1.0 - a) / (1.0 + a) }
+}
+
+priv fn high_cut(hz: f64) -> Tone {
+    let w = 6.283185307179586 * hz / RATE
+    let a = std.f64.sin(w) / 1.4142135623730951
+    let c = std.f64.cos(w)
+    Tone { b0: (1.0 - c) / 2.0 / (1.0 + a), b1: (1.0 - c) / (1.0 + a), b2: (1.0 - c) / 2.0 / (1.0 + a), a1: -2.0 * c / (1.0 + a), a2: (1.0 - a) / (1.0 + a) }
+}
+
+priv fn bell_tone(hz: f64, db: f64, wide: f64) -> Tone {
+    let g = std.f64.pow(10.0, db / 40.0)
+    let w = 6.283185307179586 * hz / RATE
+    let a = std.f64.sin(w) * wide / 2.0
+    let c = std.f64.cos(w)
+    let n = 1.0 + a / g
+    Tone { b0: (1.0 + a * g) / n, b1: -2.0 * c / n, b2: (1.0 - a * g) / n, a1: -2.0 * c / n, a2: (1.0 - a / g) / n }
+}
+
+priv fn air_tone(hz: f64, db: f64) -> Tone {
+    let g = std.f64.pow(10.0, db / 40.0)
+    let w = 6.283185307179586 * hz / RATE
+    let c = std.f64.cos(w)
+    let q = std.f64.sin(w) / 1.4142135623730951 * std.f64.sqrt(g)
+    let n = (g + 1.0) - (g - 1.0) * c + q * 2.0 * 0.7071067811865476
+    let s = q * 2.0 * 0.7071067811865476
+    Tone { b0: g * ((g + 1.0) + (g - 1.0) * c + s) / n, b1: -2.0 * g * ((g - 1.0) + (g + 1.0) * c) / n, b2: g * ((g + 1.0) + (g - 1.0) * c - s) / n, a1: 2.0 * ((g - 1.0) - (g + 1.0) * c) / n, a2: ((g + 1.0) - (g - 1.0) * c - s) / n }
+}
+
+priv fn toned(mut x: Vec<f32>, tone: Tone) {
+    let t = tone.clone()
+    for i in 0..x.len() { x[i] = hear(mut t, x[i].to_f64()).to_f32() }
+}
+
+priv fn toned_both(mut w: Wave, tone: Tone) {
+    toned(mut w.l, tone)
+    toned(mut w.r, tone)
+}
+
+priv fn scaled(mut w: Wave, g: f32) {
+    for i in 0..w.len() {
+        w.l[i] *= g
+        w.r[i] *= g
+    }
+}
+
+priv fn ear(x: [f32]) -> Vec<f64> {
+    let head = Tone { b0: 1.53512485958697, b1: -2.69169618940638, b2: 1.19839281085285, a1: -1.69065929318241, a2: 0.73248077421585 }
+    let low = Tone { b0: 1.0, b1: -2.0, b2: 1.0, a1: -1.99004745483398, a2: 0.99007225036621 }
+    [hear(mut low, hear(mut head, q.to_f64())) for q in x]
+}
+
+priv fn loudness(w: Wave, from: u64, to: u64) -> f64 {
+    let sum: f64 = 0.0
+    let end = umin(to, w.len())
+    for q in ear(w.l[0..end])[umin(from, end)..end] { sum += q * q }
+    for q in ear(w.r[0..end])[umin(from, end)..end] { sum += q * q }
+    10.0 * std.f64.log10(sum / (umax(end, from + 1) - from).to_f64() + 1.0e-12) - 0.691
+}
+
+priv fn program_loudness(w: Wave) -> f64 {
+    let l = ear(w.l[0..w.len()])
+    let r = ear(w.r[0..w.len()])
+    let blocks: Vec<f64> = []
+    let at: u64 = 0
+    while at + 19200 <= w.len() {
+        let sum: f64 = 0.0
+        for i in at..at + 19200 { sum += l[i] * l[i] + r[i] * r[i] }
+        blocks.push(sum / 19200.0)
+        at += 4800
+    }
+    let gate: f64 = 1.0e-7
+    for turn in 0..2 {
+        let sum: f64 = 0.0
+        let n: f64 = 0.0
+        for b in blocks { if b > gate {
+            sum += b
+            n += 1.0
+        } }
+        let mean = sum / max64(n, 1.0)
+        if turn == 1 { return 10.0 * std.f64.log10(mean + 1.0e-12) - 0.691 }
+        gate = max64(mean * 0.1, 1.0e-7)
+    }
+    -70.0
+}
+priv fn from_db(x: f64) -> f64 { std.f64.pow(10.0, x / 20.0) }
+
+priv fn fine_steps() -> Vec<f32> {
+    let out = Vec.with_capacity<f32>((PHASES + 1) * TAPS)
+    for p in 0..PHASES + 1 {
+        let at = p.to_f64() / PHASES.to_f64()
+        for t in 0..TAPS {
+            let x = t.to_f64() - 7.0 - at
+            let u = (x + 8.0) / 16.0
+            let window = 0.35875 - 0.48829 * std.f64.cos(6.283185307179586 * u) + 0.14128 * std.f64.cos(12.566370614359172 * u) - 0.01168 * std.f64.cos(18.84955592153876 * u)
+            let s = if x * x < 1.0e-18 { 1.0 } else { std.f64.sin(3.141592653589793 * x) / (3.141592653589793 * x) }
+            out.push((s * window).to_f32())
+        }
+    }
+    out
+}
+
+@inline priv fn between(x: [f32], at: f64, steps: [f32]) -> f32 {
+    let whole = at.to_u64()
+    if whole < 7 || whole + 9 >= x.len() { return 0.0 }
+    let row = ((at - whole.to_f64()) * PHASES.to_f64() + 0.5).to_u64() * TAPS
+    let from = whole - 7
+    let sum: f32 = 0.0
+    for t in 0..TAPS { sum += x[from + t] * steps[row + t] }
+    sum
+}

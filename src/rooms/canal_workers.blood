@@ -1,0 +1,117 @@
+namespace town
+
+const CN_PART_RAKER: u32 = 34
+
+const CN_WHO_KEEPER: u64 = 0
+const CN_WHO_PAINTER: u64 = 1
+const CN_WHO_CARRIER: u64 = 3
+const CN_WHO_RAKER: u64 = 4
+const CN_WHO_FIGS: u64 = 5
+
+fn cn_tiler(n: u32, shirt: u32, apron: u32) -> (Body, Wear) {
+    let (b, w) = maker(n)
+    (b, Wear { garb: .Shirt, under: shirt, legs: if n % 2 == 0 { CHARCOAL } else { INDIGO }, apron, long: 3.2, arms: 1, band: apron, collar: 0, gloves: 0, hat: if b.woman { .Kerchief } else { .No }, hat_dye: LAPIS, ..w })
+}
+fn cn_wader(n: u32, shirt: u32) -> (Body, Wear) {
+    let (b, w) = grower(n)
+    (b, Wear { under: shirt, vest: FOREST, legs: FOREST, apron: 0, boots: true, shoes: CHARCOAL, band: SAFFRON, ..w })
+}
+
+fn Stage.cn_dress_workers(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(hatted(wearing(maker(2), PRUSSIAN), .Cap, FOREST, FOREST))
+    let _ = s.dress(cn_tiler(1, OATMEAL, LAPIS))
+    let _ = s.dress(cn_tiler(4, SAFFRON, WHITE))
+    let _ = s.dress(cn_tiler(6, TERRACOTTA, DENIM))
+    let _ = s.dress(cn_wader(0, MUSTARD))
+}
+
+fn Kit.cn_paint_tile(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    let who = stage.folk[CN_WHO_PAINTER + i]
+    let big = who.body.tall / TALL
+    let u = cn_frac(t + 0.4 * f(i))
+    let b = k.put(cn_painter(i))
+    let board = cn_easel()
+    let dip = between_(u, 0.72, 0.95, 0.08)
+    let a = u * TAU * 2.0
+    let tip = board.point(v3(0.05 * cos(a) - 0.01, 0.04 * sin(a * 1.5) + 0.01, 0.02))
+    let dish = v3(-0.2, CN_BENCH + 0.05, 0.3)
+    let aim = tip.lerp(dish, dip).add(v3(0.0, 0.05 * sin(PI * dip), 0.0))
+    let way = v3(-0.35, 0.55, -0.75).norm()
+    let hand = aim.go(way, 0.09).mul(1.0 / big)
+    let rest = board.point(v3(-0.13, -0.06, 0.05)).mul(1.0 / big)
+    let p = Pose { face: .Down, chest: v3(0.0, 0.2, 0.0), head: v3(0.05 * sin(a) - 0.15 * dip, 0.22, 0.05), ..seated(u, SEAT / big).arms(
+        arm_so(rest.x, rest.y, rest.z, v3(-0.5, 0.0, 0.8), v3(0.0, -0.6, 0.8), 2),
+        arm_so(hand.x, hand.y, hand.z, v3(0.35, -0.4, 0.8), v3(0.6, -0.6, 0.0), 1)) }
+    k.folk = true
+    let q = k.person(who, p, Xf {})
+    k.folk = false
+    let g = grip_at(q, 1).mul(big)
+    let e = aim.sub(g).norm()
+    let l = min(aim.sub(g).len(), 0.14)
+    k.use(OAK, BARNRED)
+    k.rod(g.go(e, -0.1), g.go(e, l - 0.03), 0.007, 5)
+    k.use(ENAMEL, COBALT)
+    k.tube([g.go(e, l - 0.035), g.go(e, l)], [0.011, 0.003], 6)
+    k.at = b
+}
+
+fn Kit.cn_carry_tiles(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[CN_WHO_CARRIER]
+    let big = who.body.tall / TALL
+    let b = k.put(cn_carrier())
+    let w = sin(t * TAU)
+    let p = Pose { face: .Glad, head: v3(0.25 * w, 0.12, 0.0), chest: v3(0.08 * w, -0.04, 0.0), ..stand(t, 1.0).arms(
+        arm_so(0.17, 0.66, 0.22, v3(-0.1, 0.0, 1.0), v3(-0.3, 1.0, 0.0), 2),
+        arm_so(-0.17, 0.66, 0.22, v3(0.1, 0.0, 1.0), v3(0.3, 1.0, 0.0), 2)) }
+    k.folk = true
+    let q = k.person(who, p, Xf {})
+    k.folk = false
+    let c = grip_at(q, 0).lerp(grip_at(q, 1), 0.5).mul(big)
+    let e = k.put(shift(c.x, c.y + 0.03, c.z + 0.06).then(turn_x(0.25)))
+    k.use(OAK, ASHWOOD)
+    k.box(-0.27, 0.0, -0.16, 0.27, 0.02, 0.16)
+    for i in 0..6 { k.cn_tile_at(v3(-0.17 + 0.17 * f(i % 3), 0.02, -0.08 + 0.16 * f(i / 3)), 0.145, i % 4, 0.0, PI * 0.5) }
+    k.at = e
+    k.at = b
+}
+
+fn Kit.cn_sheaf(mut k: Kit, p: V3, turn: f32, long: f32) {
+    let b = k.put(stand_at(p.x, p.y, p.z, turn))
+    for i in 0..14 {
+        let a = f(i) * 2.4
+        let r = 0.09 * sqrt(f(i) / 14.0)
+        let o = v3(0.0, 0.1 + sin(a) * r, cos(a) * r)
+        k.use(BLADE, [OLIVE, KHAKI, LICHEN, CLOVER][i % 4])
+        k.rod(o.add(v3(-long * 0.5, 0.0, 0.0)), o.per(v3(1.0, 1.3, 1.5)).add(v3(long * (0.4 + 0.1 * sin(a)), 0.0, 0.0)), 0.014, 4)
+    }
+    k.use(CASK, KHAKI)
+    for x in [-0.2f32, 0.15] { k.rod(v3(x * long - 0.02, 0.1, 0.0), v3(x * long + 0.02, 0.1, 0.0), 0.115, 10) }
+    k.at = b
+}
+
+fn Kit.cn_rake(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[CN_WHO_RAKER]
+    let big = who.body.tall / TALL
+    let b = k.put(cn_raker())
+    let g = heave(t)
+    let head = v3(-0.08, 0.1, 0.95 + 0.3 * g)
+    let hi = v3(0.08, 0.84, 0.10 + 0.12 * g).mul(big)
+    let e = head.sub(hi).norm()
+    let lo = hi.go(e, 0.26 * big)
+    let h1 = hi.mul(1.0 / big)
+    let h2 = lo.mul(1.0 / big)
+    let p = Pose { face: .Down, chest: v3(0.1, 0.12 + 0.12 * g, 0.0), head: v3(0.0, 0.12, 0.0), foot_l: v3(0.08, ANKLE, 0.1), foot_r: v3(-0.08, ANKLE, -0.1), ..planted(t).arms(arm_to(h1.x, h1.y, h1.z, 1), arm_to(h2.x, h2.y, h2.z, 1)) }
+    k.folk = true
+    let q = k.person(who, p, Xf {})
+    k.folk = false
+    let a = grip_at(q, 0).mul(big)
+    let c = grip_at(q, 1).mul(big)
+    let end = head
+    k.use(OAK, ASHWOOD)
+    let way = end.sub(a.lerp(c, 0.5)).norm()
+    k.rod(a.lerp(c, 0.5).go(way, -0.35), end, 0.026, 6)
+    k.use(STEEL, CHARCOAL)
+    k.box(end.x - 0.26, end.y, end.z - 0.03, end.x + 0.26, end.y + 0.06, end.z + 0.03)
+    for i in 0..7 { let x = end.x - 0.24 + 0.48 * f(i) / 6.0; k.rod(v3(x, end.y, end.z), v3(x, end.y - 0.1, end.z), 0.012, 4) }
+    k.at = b
+}

@@ -1,0 +1,138 @@
+namespace town
+
+@derive(Copy)
+struct VistaPuff { c: V3, r: f32, squash: f32 = 1.0, bias: f32 = 0.0, melt: f32 = 0.6, form: f32 = 1.0, cast: f32 = 0.0, grp: V3 = V3 {}, gsq: f32 = 1.0, gw: f32 = 0.0, hue: f32 = 0.0 }
+
+@derive(Copy)
+struct VistaLight { sun: V3, gain: f32 = 0.5, level: f32 = 0.5, crisp: f32 = 0.08, lim: f32 = 1.0, cut: f32 = -100.0, wobble: f32 = 0.0 }
+
+fn vista_lambert(u: f32, v: f32, sun: V3) -> f32 {
+    let l = sqrt(u * u + v * v)
+    let k = if l > 0.98 { 0.98 / l } else { 1.0 }
+    let nz = sqrt(max(1.0 - (u * u + v * v) * k * k, 0.0))
+    clamp_((u * k * sun.x + v * k * sun.y + nz * sun.z - 0.30) * 1.3, -0.8, 0.7)
+}
+
+fn vista_heap(puffs: [VistaPuff], cell: f32, kind: u32, lt: VistaLight, seed: u32) -> VistaField {
+    let leafy = kind == 1
+    let x0: f32 = 1.0e6
+    let y0: f32 = 1.0e6
+    let x1: f32 = -1.0e6
+    let y1: f32 = -1.0e6
+    for p in puffs { x0 = min(x0, p.c.x - p.r); x1 = max(x1, p.c.x + p.r); y0 = min(y0, p.c.y - p.r * p.squash); y1 = max(y1, p.c.y + p.r * p.squash) }
+    let pad = lt.lim + cell * 2.0
+    x0 -= pad; x1 += pad; y1 += pad
+    y0 = max(y0, lt.cut - lt.wobble) - pad
+    let w = ((x1 - x0) / cell).to_u64() + 2
+    let h = ((y1 - y0) / cell).to_u64() + 2
+    let n = w * h
+    let dist = Vec.filled<f32>(n, -lt.lim)
+    let light = Vec.filled<f32>(n, 0.0)
+    let have = Vec.filled<f32>(n, 0.0)
+    let hue = Vec.filled<f32>(n, 0.0)
+    let order = [p for p in puffs]
+    order.sort_by { a, b => a.c.z.cmp(b.c.z) }
+    let sun = lt.sun.norm()
+    for p in order {
+        let ry = p.r * p.squash
+        let reach = max(lt.lim, if p.cast > 0.0 { p.r * 0.45 } else { 0.0 })
+        let i0 = max((p.c.x - p.r - reach - x0) / cell, 0.0).to_u64()
+        let i1 = umin(((p.c.x + p.r + reach - x0) / cell).to_u64() + 1, w)
+        let j0 = max((p.c.y - ry - reach - y0) / cell, 0.0).to_u64()
+        let j1 = umin(((p.c.y + ry + reach - y0) / cell).to_u64() + 1, h)
+        let edge = max(lt.crisp * p.r, cell * 1.2)
+        if p.cast > 0.0 {
+            let halo = p.r * 0.45
+            for j in j0..j1 {
+                let dy = (y0 + f(j) * cell - p.c.y) / p.squash
+                for i in i0..i1 {
+                    let k = j * w + i
+                    if have[k] < 0.5 { continue }
+                    let dx = x0 + f(i) * cell - p.c.x
+                    let d = sqrt(dx * dx + dy * dy) - p.r
+                    if d > halo || d < -p.r * 0.3 { continue }
+                    let facing = sat(0.5 + (dy - dx * 0.5) / p.r)
+                    light[k] -= p.cast * facing * (1.0 - step(0.0, halo, d))
+                }
+            }
+        }
+        for j in j0..j1 {
+            let dy = (y0 + f(j) * cell - p.c.y) / p.squash
+            for i in i0..i1 {
+                let dx = x0 + f(i) * cell - p.c.x
+                let l = sqrt(dx * dx + dy * dy)
+                let d = (p.r - l) * min(p.squash, 1.0)
+                let k = j * w + i
+                if d > dist[k] { dist[k] = d }
+                if d <= 0.0 { continue }
+                let u = dx / p.r
+                let v = dy / p.r
+                let nz = sqrt(max(1.0 - u * u - v * v, 0.0))
+                let lam = u * sun.x + v * sun.y + nz * sun.z
+                let val = lt.level + p.bias + lt.gain * p.form * clamp_((lam - 0.30) * 1.3, -0.8, 0.7)
+                if p.gw > 0.0 {
+                    let gu = (x0 + f(i) * cell - p.grp.x) / p.grp.z
+                    let gv = (y0 + f(j) * cell - p.grp.y) / (p.grp.z * p.gsq)
+                    val += p.gw * vista_lambert(gu, gv, sun)
+                }
+                let under = sat(0.35 - v * 1.1)
+                let soft = edge + p.melt * under * p.r * 0.9
+                let a = step(0.0, soft, d)
+                let a2 = if have[k] < 0.5 { 1.0 } else { a }
+                light[k] = mix(light[k], val, a2)
+                if a2 > 0.5 { hue[k] = p.hue }
+                have[k] = 1.0
+            }
+        }
+    }
+    let known = have.clone()
+    let spread_l = light.clone()
+    let rr = umax((lt.lim * 0.5 / cell).to_u64(), 2)
+    vista_blur(mut known, w, h, rr)
+    vista_blur(mut spread_l, w, h, rr)
+    if leafy {
+        for pass in 0..3 {
+            for k in 1..n - 1 {
+                let q = if pass % 2 == 0 { k } else { n - 1 - k }
+                if have[q] > 0.5 { continue }
+                let o = if pass % 2 == 0 { q - 1 } else { q + 1 }
+                let o2 = if pass % 2 == 0 { if q >= w { q - w } else { q } } else { umin(q + w, n - 1) }
+                if have[o] > 0.5 { hue[q] = hue[o]; have[q] = 0.6 } else if have[o2] > 0.5 { hue[q] = hue[o2]; have[q] = 0.6 }
+            }
+        }
+    }
+    let d = Vec.filled<V3>(n, V3 {})
+    for i in 0..w {
+        let x = x0 + f(i) * cell
+        let floor_y = lt.cut + lt.wobble * (noise2(x * 0.3, 1.0, seed) + 0.4 * noise2(x * 1.2, 2.0, seed))
+        for j in 0..h {
+            let k = j * w + i
+            let y = y0 + f(j) * cell
+            let dd = min(dist[k], (y - floor_y) * 1.2)
+            let val = if have[k] > 0.9 { light[k] } else if known[k] > 0.001 { spread_l[k] / known[k] } else { lt.level }
+            d[k] = v3(max(dd, -lt.lim), val, hue[k])
+        }
+    }
+    VistaField { x0, y0, cell, w, h, kind, d, seed }
+}
+
+fn vista_blur(mut a: Vec<f32>, w: u64, h: u64, r: u64) {
+    let tmp = a.clone()
+    let inv = 1.0 / f(2 * r + 1)
+    for j in 0..h {
+        let acc: f32 = 0.0
+        for q in 0..2 * r + 1 { acc += a[j * w + umin(if q < r { 0 } else { q - r }, w - 1)] }
+        for i in 0..w {
+            tmp[j * w + i] = acc * inv
+            acc += a[j * w + umin(i + r + 1, w - 1)] - a[j * w + if i > r { i - r } else { 0 }]
+        }
+    }
+    for i in 0..w {
+        let acc: f32 = 0.0
+        for q in 0..2 * r + 1 { acc += tmp[umin(if q < r { 0 } else { q - r }, h - 1) * w + i] }
+        for j in 0..h {
+            a[j * w + i] = acc * inv
+            acc += tmp[umin(j + r + 1, h - 1) * w + i] - tmp[(if j > r { j - r } else { 0 }) * w + i]
+        }
+    }
+}

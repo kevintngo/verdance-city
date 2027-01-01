@@ -1,0 +1,184 @@
+namespace town
+
+const CM_COLX: f32 = 2.45
+const CM_COLZ: f32 = -3.30
+const CM_GDECK: f32 = 1.20
+
+const CM_SORT_A: V3 = V3 { x: -0.55, y: -2.30, z: 0.10 }
+const CM_SORT_B: V3 = V3 { x: 0.35, y: -2.30, z: -0.08 }
+const CM_SORT_C: V3 = V3 { x: 1.25, y: -3.92, z: 0.0 }
+const CM_TRADER: V3 = V3 { x: 2.05, y: -1.10, z: -0.95 }
+const CM_BUYER: V3 = V3 { x: 1.30, y: -1.05, z: 1.0 }
+const CM_PORTER: V3 = V3 { x: -1.85, y: -1.35, z: 0.9 }
+const CM_CLIMBER_X: f32 = -0.95
+const CM_TABLE1: V3 = V3 { x: -0.10, y: 0.0, z: -1.75 }
+const CM_TABLE2: V3 = V3 { x: 0.65, y: 0.0, z: -3.40 }
+
+fn cm_ex_at(q: V3) -> V3 { cm_ex(q.x, 0.0, q.y) }
+
+fn Kit.cm_exchange(mut k: Kit, m: CmLooks) {
+    let home = k.put(shift(CM_CX, CM_F1, 0.0))
+    let w = CM_LW
+    let d = CM_LD
+    let g = CM_LG
+    k.cm_exchange_shell(m)
+
+    k.cm_drawers(m, -w + 0.05, w - 0.05, 0.0, g - 0.24, -d, CEDAR, 0)
+    for s in [-1.0f32, 1.0] {
+        let b = k.put(shift(s * w, 0.0, 0.0).then(turn_y(-s * PI * 0.5)))
+        let za: f32 = -d + 0.4
+        let zb: f32 = -1.0
+        let la = if s > 0.0 { za } else { -zb }
+        let lb = if s > 0.0 { zb } else { -za }
+        k.cm_drawers(m, la, lb, 0.0, 1.9, 0.0, if s > 0.0 { NUT } else { CEDAR }, if s > 0.0 { 4 } else { 9 })
+        k.cm_jar_row(m, la + 0.05, lb - 0.05, 1.96, 0.18, 0.28)
+        k.cm_wall_shelves(m, la, lb, g + 0.1, CM_LSPRING - 0.1, 0.0)
+        k.at = b
+    }
+
+    let gz = -d + CM_GDECK
+    k.use(m.plank, 0)
+    k.box(-w, g - 0.16, -d, w, g, gz)
+    k.cm_border(m, v2(-w, g - 0.08), v2(w, g - 0.08), 0.13, gz + 0.01, CM_DEEPTEAL, CM_SAFFRON, CM_IVORY)
+    k.use(m.lam, 0)
+    for i in 0..7 {
+        let x = mix(-w + 0.5, w - 0.5, f(i) / 6.0)
+        k.cm_beam(curve([v3(x, g - 0.70, -d + 0.36), v3(x, g - 0.42, -d + 0.48), v3(x, g - 0.24, -d + 0.80), v3(x, g - 0.19, gz - 0.05)], 4), 0.09, 0.07, 0.08, v3(1.0, 0.0, 0.0))
+    }
+    k.cm_balustrade(m, v3(-1.25, g, gz - 0.04), v3(1.25, g, gz - 0.04))
+
+    k.cm_bin(m, -1.72, g, -d + 0.62, 0.86, 0.80, 3.55, 0.55, CM_WHEAT, 0.75, CM_DEEPTEAL)
+    k.cm_bin(m, -2.68, g, -d + 0.62, 0.86, 0.80, 2.75, 0.55, CM_SORGHUM, 0.55, CM_MADDER)
+    k.cm_silo(m, 1.78, g, -d + 0.62, 0.50, 3.45, 0.55, CM_PEA, 0.7, CM_COBALT)
+    k.cm_drawers(m, 2.40, 3.22, g, g + 2.3, -d, NUT, 6)
+    k.cm_drawers(m, -1.15, 1.15, g, g + 0.48, -d, CEDAR, 3)
+    k.use(m.matt, CM_DARKWOOD)
+    k.strut(v3(-0.3, 7.55, -4.8), v3(-1.72, g + 3.75, -4.8), 0.14, 0.14)
+    k.strut(v3(-1.0, 7.15, -4.95), v3(-2.68, g + 2.95, -4.85), 0.12, 0.12)
+    k.strut(v3(0.3, 7.55, -4.8), v3(1.78, g + 3.85, -4.8), 0.14, 0.14)
+
+    let b = k.put(shift(CM_CLIMBER_X, 0.0, -4.45)); k.cm_ladder(m, 2.08, 0.55); k.at = b
+
+    k.cm_tree_col(m, -CM_COLX, CM_COLZ, 1.0, 4)
+    k.cm_tree_col(m, CM_COLX, CM_COLZ - 0.3, -1.0, 11)
+    k.cm_boss(m)
+
+    k.cm_exchange_hangings(m)
+    k.cm_exchange_floor(m)
+
+    k.cm_fill_light(v3(0.0, 4.8, -1.4), 3.4, 7.0)
+    k.cm_fill_light(v3(0.0, 6.2, -4.0), 1.8, 4.5)
+    k.cm_fill_light(v3(0.0, 2.3, -2.8), 2.0, 4.5)
+    for x in [-1.6f32, 1.6] {
+        k.cm_fill_light(v3(x, 2.2, -3.9), 2.4, 4.5)
+        k.cm_fill_light(v3(x * 1.1, g + 2.0, -3.4), 2.8, 4.5)
+        k.cm_fill_light(v3(x, 3.0, 0.8), 3.2, 9.0)
+    }
+    k.at = home
+}
+
+fn Kit.cm_wall_shelves(mut k: Kit, m: CmLooks, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
+    let rows: u64 = 4
+    let rh = (y1 - y0) / f(rows)
+    k.use(m.matt, CM_DARKWOOD)
+    k.box(x0, y0, z, x1, y1, z + 0.02)
+    let bays = umax(((x1 - x0) / 1.1 + 0.5).to_u64(), 1)
+    let bw = (x1 - x0) / f(bays)
+    k.use(m.matt, CEDAR)
+    for i in 0..bays + 1 { let x = x0 + bw * f(i); k.box(x - 0.03, y0, z, x + 0.03, y1, z + 0.32) }
+    for j in 0..rows + 1 { let y = y0 + rh * f(j); k.box(x0, y - 0.04, z, x1, y, z + 0.32) }
+    for i in 0..bays { for j in 0..rows {
+        let a = x0 + bw * f(i) + 0.05
+        let y = y0 + rh * f(j)
+        match (i + j) % 3 {
+            0 => k.cm_jar_row(m, a, a + bw - 0.1, y, z + 0.2, rh - 0.06)
+            1 => { for q in 0..3 { k.cm_tied_sack(m.sack, a + 0.17 + 0.32 * f(q), y, z + 0.17, 0.62, if q % 2 == 0 { CM_SACK } else { CM_OATS }, cm_grain_of(i + j + q)) } }
+            _ => { for q in 0..2 { k.cm_store_jar(m, a + 0.25 + 0.5 * f(q), y, z + 0.17, 0.15, rh - 0.12, if q == 0 { CM_CLAYPOT } else { CM_IVORY }, if q == 0 { CM_IVORY } else { CM_COBALT }, i + q) } }
+        }
+    } }
+}
+
+fn Kit.cm_exchange_hangings(mut k: Kit, m: CmLooks) {
+    let g = CM_LG
+    let gz = -CM_LD + CM_GDECK
+    let kinds: [u64; 8] = [0, 1, 2, 4, 5, 3, 2, 1]
+    for i in 0..8 {
+        let x = if i < 3 { -2.9 + 0.62 * f(i) } else { -0.25 + 0.62 * f(i - 3) }
+        k.cm_bundle(v3(x, g - 0.16, gz + 0.10), 0.02 + 0.10 * f(i % 2), 1.25, kinds[i])
+    }
+    for s in [-1.0f32, 1.0] {
+        let z = if s < 0.0 { CM_COLZ } else { CM_COLZ - 0.3 }
+        k.use(m.matt, CM_DARKWOOD)
+        k.rod(v3(s * CM_COLX, 3.3, z), v3(s * CM_COLX, 3.3, -1.3), 0.035, 8)
+        k.rod(v3(s * CM_COLX, 3.3, -1.4), v3(s * 3.3, 3.3, -1.4), 0.035, 8)
+        for i in 0..3 { k.cm_bundle(v3(s * CM_COLX, 3.3, -1.55 - 0.6 * f(i)), 0.05 + 0.15 * f(i % 2), 1.3, (i * 3 + if s < 0.0 { 1 } else { 0 }) % 8) }
+        k.cm_maize_braid(v3(s * (CM_COLX - 0.05), 2.75, z + 0.22), 1.5, 5, if s < 0.0 { 0 } else { 3 })
+    }
+    k.cm_drying_rail(v3(2.35, g + 3.3, -4.6), v3(3.25, g + 3.0, -4.0), 2, 1.3, 2)
+    k.cm_drying_rail(v3(-3.25, g + 3.0, -3.9), v3(-2.5, g + 3.2, -3.6), 2, 1.2, 4)
+    let c = CM_VANES
+    k.use(m.matt, CM_DARKWOOD)
+    k.rod(v3(c.x, CM_MEET.y - 0.05, CM_MEET.z), v3(c.x, c.y + 1.50, c.z), 0.018, 6)
+    let h = CM_HOIST
+    k.use(m.matt, CM_DARKWOOD)
+    k.strut(v3(CM_COLX, h.y + 0.22, CM_COLZ - 0.3), v3(h.x - 0.25, h.y + 0.22, h.z + 0.3), 0.14, 0.12)
+    k.strut(v3(CM_COLX, h.y - 0.7, CM_COLZ - 0.3), v3(mix(CM_COLX, h.x, 0.6), h.y + 0.18, mix(CM_COLZ - 0.3, h.z, 0.6)), 0.09, 0.09)
+    k.use(m.matt, CHARCOAL)
+    k.rod(v3(h.x, h.y + 0.25, h.z), v3(h.x, cm_vault_y(h.x), h.z), 0.015, 6)
+    k.cm_pulley(h, 0.13)
+    k.use(m.sack, CM_SACK2)
+    k.rod(h.add(v3(0.13, 0.0, 0.0)), v3(CM_COLX - 0.22, 1.1, CM_COLZ - 0.2), 0.013, 5)
+    k.use(m.matt, CHARCOAL)
+    k.block(CM_COLX - 0.22, 1.05, CM_COLZ - 0.2, 0.06, 0.12, 0.16)
+}
+
+fn Kit.cm_pulley(mut k: Kit, c: V3, r: f32) {
+    let b = k.put(shift(c.x, c.y, c.z))
+    k.use(OAK, WALNUT)
+    k.cart_wheel(0.0, 0.0, 0.0, r, 5)
+    k.use(STEEL, CHARCOAL)
+    for s in [-0.07f32, 0.07] { k.box(-0.025, -0.03, s - 0.01, 0.025, r + 0.06, s + 0.01) }
+    k.at = b
+}
+
+fn Kit.cm_exchange_floor(mut k: Kit, m: CmLooks) {
+    k.cm_rug(-2.4, -4.3, 2.4, -0.6, 0.0, m.rug, CM_NIGHT)
+    let t = CM_TABLE1
+    let b = k.put(shift(t.x, 0.0, t.z))
+    k.cm_trestle(m, 2.3, 0.78, DESK, WALNUT)
+    k.cm_sorting_tray(m, -0.45, DESK, -0.16, 0.66, 0.36, 3, 2, 0)
+    k.cm_sorting_tray(m, 0.45, DESK, -0.16, 0.66, 0.36, 3, 2, 5)
+    for i in 0..5 { k.cm_grain_bowl(m, -0.92 + 0.46 * f(i), DESK, 0.22, 0.13, [CM_COBALT, CM_IVORY, CM_TURQ, CM_IVORY, CM_COBALT][i], [CM_MAIZE, CM_KIDNEY, CM_PEA, CM_BLACKRICE, CM_LENTIL][i]) }
+    k.cm_seed_jar(m, -1.0, DESK, -0.18, 0.08, 0.26, CM_KIDNEY, CM_DEEPTEAL)
+    k.cm_seed_jar(m, 1.0, DESK, -0.20, 0.08, 0.24, CM_BLUEMAIZE, CM_MADDER)
+    k.cm_seed_jar(m, 0.0, DESK, -0.25, 0.07, 0.22, CM_WHEAT, CM_COBALT)
+    k.at = b
+    k.cm_stool(m, CM_SORT_A.x, 0.0, CM_SORT_A.y, SEAT)
+    k.cm_stool(m, CM_SORT_B.x, 0.0, CM_SORT_B.y, SEAT)
+
+    t = CM_TABLE2
+    b = k.put(shift(t.x, 0.0, t.z))
+    k.cm_trestle(m, 2.3, 0.70, 0.62, CEDAR)
+    k.cm_sorting_tray(m, -0.68, 0.62, 0.0, 0.74, 0.52, 3, 2, 8)
+    k.cm_sieve(m, 0.60, 0.62, -0.17, 0.20, CM_LENTIL)
+    for i in 0..2 { k.cm_tipped_sample(m, -0.12 + 0.27 * f(i), 0.62, -0.12, 0.25, 0.30, cm_grain_of(i * 4 + 2), 0.4) }
+    for i in 0..4 { k.cm_cob(v3(0.40 + 0.12 * f(i), 0.67, 0.10), v3(0.4, 0.0, 1.0), 0.24, [CM_MAIZE, CM_KIDNEY, CM_BLUEMAIZE, CM_LENTIL][i], CM_AMARANTH, false) }
+    k.at = b
+
+    let sacks: [V3; 4] = [v3(-2.45, 0.42, -1.95), v3(-2.05, 0.36, -2.25), v3(-2.38, 0.32, -0.95), v3(-1.62, 0.28, -0.90)]
+    for i in 0..4 {
+        let q = sacks[i]
+        k.cm_open_sack(m, q.x, 0.0, q.z, 0.19, q.y, [CM_WHEAT, CM_KIDNEY, CM_PEA, CM_BLACKRICE][i])
+        if i % 2 == 0 { k.cm_scoop(v3(q.x, q.y + 0.12, q.z), 0.6 * f(i), 1.2) }
+    }
+    k.cm_sack_stack(m, -1.75, 0.0, -3.3, 1.0, 3, CM_COBALT)
+    k.cm_sack_stack(m, 2.45, 0.0, -2.55, 0.95, 4, CM_MADDER)
+    k.cm_barrow(m, -1.05, 0.0, -3.05, 0.4)
+    k.cm_tied_sack(m.sack, 2.5, 0.0, -1.85, 1.1, CM_SACK, CM_DEEPTEAL)
+    k.cm_stook(v3(-2.0, 0.0, -4.6), 1.5, CM_WHEAT, CM_MADDER)
+    k.cm_crate(m, -0.2, 0.0, -4.75, 0.55, 0.32, 0.38, CM_MAIZE, false)
+    k.cm_tied_sack(m.sack, 2.3, 0.0, -4.7, 1.1, CM_OATS, CM_MADDER)
+
+    k.cm_sack_stack(m, -0.65, CM_LG, -4.75, 0.8, 2, CM_MADDER)
+    k.cm_tied_sack(m.sack, 0.15, CM_LG, -4.85, 0.9, CM_SACK2, CM_COBALT)
+}

@@ -1,0 +1,15 @@
+namespace town.music.main
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        let stem = if args.len() == 3 { args[2].clone() } else { "" }
+        let names = town.music.stem_names()
+        if args.len() < 2 || args.len() > 3 || (args.len() == 3 && !names.contains(stem)) {
+            std.sys.Stdio.eprintln("usage: score NOTES_FOLDER OUT.wav [${std.text.join(names, "|")}]")
+            return 2
+        }
+        std.sys.Fs.write(args[1], town.music.render(args[0], stem)?)?
+        0
+    }
+}

@@ -1,0 +1,212 @@
+namespace town
+
+const QY_WOOD2: u32 = KHAKI
+
+fn Kit.qy_bag(mut k: Kit, long: f32, wide: f32, tall: f32, cloth_: u32, band: u32) {
+    let a = long * 0.5
+    let b = wide * 0.5
+    k.cloth(16, 10, 1.0, 0, { _, v => (FABRIC, if band > 0 && v > 0.45 && v < 0.55 { band } else { cloth_ }) }, { u, v =>
+        let ang = u * TAU
+        let e = v * 2.0 - 1.0
+        let body = sqrt(max(1.0 - power(abs(e), 3.0), 0.0))
+        let cx = cos(ang)
+        let cy = sin(ang)
+        let zz = b * (0.82 + 0.18 * body) * (if cx < 0.0 { -1.0 } else { 1.0 }) * power(abs(cx), 0.7)
+        let yy = tall * 0.5 * max(body, 0.12) * (if cy < 0.0 { -1.0 } else { 1.0 }) * power(abs(cy), 0.8)
+        v3(e * a * (1.0 - 0.06 * (1.0 - abs(cx))), tall * 0.5 + yy, zz)
+    })
+}
+
+fn Kit.qy_bag_at(mut k: Kit, x: f32, y: f32, z: f32, turn: f32, s: f32, cloth_: u32, band: u32) {
+    let b = k.put(stand_at(x, y, z, turn))
+    k.qy_bag(0.56 * s, 0.36 * s, 0.19 * s, cloth_, band)
+    k.at = b
+}
+
+fn Kit.qy_stack(mut k: Kit, x: f32, y: f32, z: f32, cols: u64, rows: u64, band: u32, seed: u32) {
+    let d = dice(seed)
+    let w = f(cols) * 0.56
+    k.qy_pallet(x, y, z, w + 0.06, 0.62)
+    for r in 0..rows {
+        let n = if r + 1 == rows && cols > 1 { cols - 1 } else { cols }
+        for c in 0..n {
+            let off = if r % 2 == 1 { 0.05 } else { -0.03 }
+            let px = x + (f(c) - f(n - 1) * 0.5) * 0.55 + off * 0.6 + d.sway(0.02)
+            k.qy_bag_at(px, y + 0.09 + f(r) * 0.165, z + 0.1 + d.sway(0.03), d.sway(0.12), 1.0, if (r + c) % 3 == 0 { OATMEAL } else { CHALK }, band)
+        }
+    }
+}
+
+fn Kit.qy_pallet(mut k: Kit, x: f32, y: f32, z: f32, w: f32, deep: f32) {
+    k.use(OAK, QY_WOOD2)
+    for i in 0..3 { k.block(x + (f(i) - 1.0) * (w * 0.5 - 0.06), y, z, 0.08, 0.06, deep) }
+    k.use(OAK, ASHWOOD)
+    k.box(x - w * 0.5, y + 0.06, z - deep * 0.5, x + w * 0.5, y + 0.095, z + deep * 0.5)
+}
+
+fn Kit.qy_open_bag(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, cloth_: u32, fill: u32) {
+    k.use(FABRIC, cloth_)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.85, 0.0), v2(r * 1.08, h * 0.25), v2(r * 1.05, h * 0.6), v2(r * 0.95, h * 0.85), v2(r * 1.08, h * 0.86), v2(r * 1.08, h), v2(r * 0.92, h)], 16)
+    k.use(FABRIC, INDIGO)
+    k.turned(x, y, z, [v2(r * 1.095, h * 0.36), v2(r * 1.085, h * 0.52)], 16)
+    k.use(PAINTED, fill)
+    k.turned(x, y, z, [v2(r * 0.95, h * 0.96), v2(r * 0.6, h + r * 0.3), v2(0.0, h + r * 0.62)], 14)
+}
+
+fn Kit.qy_tied_bag(mut k: Kit, x: f32, y: f32, z: f32, s: f32, cloth_: u32) {
+    k.use(FABRIC, cloth_)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.13 * s, 0.0), v2(0.17 * s, 0.10 * s), v2(0.16 * s, 0.26 * s), v2(0.10 * s, 0.36 * s), v2(0.035 * s, 0.41 * s), v2(0.07 * s, 0.48 * s), v2(0.0, 0.47 * s)], 14)
+    k.use(FABRIC, INDIGO)
+    k.turned(x, y, z, [v2(0.045 * s, 0.395 * s), v2(0.045 * s, 0.425 * s)], 13)
+    k.turned(x, y, z, [v2(0.174 * s, 0.13 * s), v2(0.171 * s, 0.19 * s)], 14)
+}
+
+fn Kit.qy_rake(mut k: Kit, grip: V3, foot: V3, wide: f32) {
+    let e = foot.sub(grip).norm()
+    let side = v3(e.z, 0.0, -e.x)
+    side = if side.len() < 0.05 { v3(1.0, 0.0, 0.0) } else { side.norm() }
+    k.use(CASK, NUT)
+    k.rod(grip, foot.add(v3(0.0, 0.05, 0.0)), 0.024, 6)
+    let up = v3(0.0, 1.0, 0.0)
+    let out = side.cross(up).norm()
+    let b = k.put(Xf { x: side, y: up, z: out, o: foot })
+    k.use(OAK, NUT)
+    k.box(-wide * 0.5, 0.0, -0.025, wide * 0.5, 0.15, 0.025)
+    k.at = b
+    k.use(CASK, NUT)
+    let j = foot.lerp(grip, 0.16).add(v3(0.0, 0.04, 0.0))
+    for s in [-1.0f32, 1.0] { k.rod(j, foot.go(side, s * wide * 0.32).add(v3(0.0, 0.11, 0.0)), 0.012, 4) }
+}
+
+fn Kit.qy_shovel(mut k: Kit, grip: V3, tip: V3, load: f32) {
+    let e = tip.sub(grip).norm()
+    let side = e.cross(v3(0.0, 1.0, 0.0))
+    side = if side.len() < 0.05 { v3(1.0, 0.0, 0.0) } else { side.norm() }
+    let n = side.cross(e).norm()
+    k.use(CASK, ASHWOOD)
+    k.rod(grip, tip.go(e, -0.2), 0.016, 6)
+    k.rod(grip.go(side, -0.05), grip.go(side, 0.05), 0.014, 5)
+    let b = k.put(Xf { x: side, y: n, z: e, o: tip.go(e, -0.12) })
+    k.use(OAK, NUT)
+    k.sheet(4, 3, { u, v => let q = u * 2.0 - 1.0; v3(q * 0.11 * (0.8 + 0.2 * v), 0.03 * q * q, (v - 0.5) * 0.26) })
+    if load > 0.05 { k.use(PAINTED, WHITE); k.ball(v3(0.0, 0.03, 0.0), v3(0.09, 0.06, 0.1).mul(load), 10) }
+    k.at = b
+}
+
+fn Kit.qy_barrow(mut k: Kit, paint: u32, load: f32, spin: f32, lift_: f32) {
+    let hub = v3(0.0, 0.17, 0.42)
+    let b = k.put(shift(hub.x, hub.y, hub.z).then(turn_x(lift_)).then(shift(-hub.x, -hub.y, -hub.z)))
+    let w = k.put(shift(hub.x, hub.y, hub.z).then(turn_y(PI * 0.5)).then(turn_z(spin)))
+    k.use(OAK, WALNUT)
+    k.tube([v3(cos(f(i) / 18.0 * TAU) * 0.155, sin(f(i) / 18.0 * TAU) * 0.155, 0.0) for i in 0..19], [0.025], 6)
+    k.use(OAK, NUT)
+    for i in 0..6 { let a = f(i) / 6.0 * TAU; k.rod(V3 {}, v3(cos(a) * 0.15, sin(a) * 0.15, 0.0), 0.012, 4) }
+    k.qy_disc(v3(0.0, 0.0, 0.05), 0.04, 0.1)
+    k.at = w
+    k.use(CASK, NUT)
+    for s in [-1.0f32, 1.0] {
+        k.tube([v3(s * 0.07, 0.17, 0.46), v3(s * 0.17, 0.30, 0.1), v3(s * 0.2, 0.36, -0.3), v3(s * 0.21, 0.50, -0.78)], [0.022], 6)
+        k.rod(v3(s * 0.19, 0.34, -0.22), v3(s * 0.2, 0.0, -0.28), 0.02, 5)
+    }
+    let lo: [V3; 4] = [v3(-0.17, 0.30, -0.25), v3(0.17, 0.30, -0.25), v3(0.15, 0.30, 0.18), v3(-0.15, 0.30, 0.18)]
+    let hi: [V3; 4] = [v3(-0.27, 0.56, -0.36), v3(0.27, 0.56, -0.36), v3(0.25, 0.56, 0.36), v3(-0.25, 0.56, 0.36)]
+    k.use(OAK, paint)
+    for i in 0..4 { let j = (i + 1) % 4; k.flat([lo[i], lo[j], hi[j], hi[i]]) }
+    k.flat([lo[0], lo[1], lo[2], lo[3]])
+    k.use(OAK, ASHWOOD)
+    for i in 0..4 { k.strut(hi[i], hi[(i + 1) % 4], 0.035, 0.035) }
+    if load > 0.0 {
+        k.use(PAINTED, WHITE)
+        k.sheet(14, 5, { u, v =>
+            let a = -u * TAU
+            let q = 1.0 - v
+            v3(cos(a) * 0.25 * q, 0.53 + 0.2 * load * sin(v * PI * 0.5), sin(a) * 0.34 * q)
+        })
+    }
+    k.at = b
+}
+
+fn Kit.qy_tub(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, fill: u32) {
+    k.use(CASK, QY_WOOD2)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.82, 0.0), v2(r, h), v2(r * 0.9, h), v2(r * 0.85, h * 0.7)], 16)
+    k.use(STEEL, BASALT)
+    for t in [0.25f32, 0.75] { let rr = r * mix(0.82, 1.0, t) + 0.006; k.turned(x, y + h * t, z, [v2(rr, -0.015), v2(rr, 0.015)], 16) }
+    if fill > 0 { k.use(PAINTED, fill); k.turned(x, y + h * 0.85, z, [v2(r * 0.9, 0.0), v2(0.0, 0.0)], 16) }
+}
+
+fn Kit.qy_tray(mut k: Kit, x: f32, y: f32, z: f32, w: f32, deep: f32, fill: u32, coarse: f32) {
+    k.use(OAK, INDIGO)
+    k.box(x - w * 0.5, y, z - deep * 0.5, x + w * 0.5, y + 0.02, z + deep * 0.5)
+    for s in [-1.0f32, 1.0] {
+        k.box(x - w * 0.5, y, z + s * deep * 0.5 - 0.012, x + w * 0.5, y + 0.06, z + s * deep * 0.5 + 0.012)
+        k.box(x + s * w * 0.5 - 0.012, y, z - deep * 0.5, x + s * w * 0.5 + 0.012, y + 0.06, z + deep * 0.5)
+    }
+    k.use(PAINTED, fill)
+    k.sheet(8, 6, { u, v =>
+        let a = u * 2.0 - 1.0
+        let c = v * 2.0 - 1.0
+        v3(x + a * (w * 0.5 - 0.01), y + 0.05 + 0.1 * (1.0 - a * a) * (1.0 - c * c), z - c * (deep * 0.5 - 0.01))
+    })
+    if coarse > 0.0 {
+        for i in 0..7 {
+            let a = f(i) * 2.4
+            let q = 0.3 * sqrt(f(i) / 7.0)
+            let p = v3(x + cos(a) * q * w, y + 0.14 - q * 0.2, z + sin(a) * q * deep)
+            let b = k.put(shift(p.x, p.y, p.z).then(turn_y(a)).then(turn_x(0.5)))
+            k.block(0.0, -coarse * 0.5, 0.0, coarse, coarse, coarse)
+            k.at = b
+        }
+    }
+}
+
+fn Kit.qy_sieve(mut k: Kit, c: V3, r: f32, fill: u32) {
+    k.use(CASK, ASHWOOD)
+    k.turned(c.x, c.y, c.z, [v2(r, 0.0), v2(r, 0.08), v2(r * 0.93, 0.08), v2(r * 0.93, 0.01)], 18)
+    k.use(PAINTED, fill)
+    k.turned(c.x, c.y, c.z, [v2(r * 0.93, 0.03), v2(r * 0.5, 0.06), v2(0.0, 0.075)], 14)
+}
+
+fn Kit.qy_crock(mut k: Kit, x: f32, y: f32, z: f32, s: f32, glaze: u32, cover: u32) {
+    k.use(CHINA, glaze)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(0.07 * s, 0.0), v2(0.10 * s, 0.08 * s), v2(0.10 * s, 0.15 * s), v2(0.075 * s, 0.19 * s)], 14)
+    k.use(FABRIC, cover)
+    k.turned(x, y, z, [v2(0.098 * s, 0.165 * s), v2(0.085 * s, 0.20 * s), v2(0.04 * s, 0.215 * s), v2(0.0, 0.215 * s)], 14)
+}
+
+fn Kit.qy_trestle(mut k: Kit, x: f32, y: f32, z: f32, w: f32, deep: f32, h: f32, top: u32) {
+    k.use(OAK, top)
+    k.box(x - w * 0.5, y + h - 0.05, z - deep * 0.5, x + w * 0.5, y + h, z + deep * 0.5)
+    k.use(OAK, NUT)
+    let n = umax((w / 1.3).to_u64() + 1, 2)
+    for i in 0..n {
+        let lx = mix(x - w * 0.5 + 0.15, x + w * 0.5 - 0.15, f(i) / f(n - 1))
+        for s in [-1.0f32, 1.0] { k.strut(v3(lx, y, z + s * (deep * 0.5 - 0.04)), v3(lx, y + h - 0.05, z + s * (deep * 0.5 - 0.14)), 0.05, 0.05) }
+        k.box(lx - 0.025, y + h - 0.11, z - deep * 0.5 + 0.06, lx + 0.025, y + h - 0.05, z + deep * 0.5 - 0.06)
+    }
+    k.box(x - w * 0.5 + 0.15, y + h * 0.35, z - 0.02, x + w * 0.5 - 0.15, y + h * 0.35 + 0.05, z + 0.02)
+}
+
+fn Kit.qy_faggot(mut k: Kit, long: f32, r: f32, seed: u32) {
+    let d = dice(seed)
+    k.use(CASK, LOAM)
+    k.tube([v3(-long * 0.5, 0.0, 0.0), v3(0.0, 0.0, 0.0), v3(long * 0.5, 0.0, 0.0)], [r * 0.8, r * 0.7, r * 0.85], 8)
+    for i in 0..16 {
+        let a = d.roll() * TAU
+        let o = v3(0.0, cos(a), sin(a))
+        let l0 = long * d.span(0.45, 0.62)
+        let l1 = long * d.span(0.45, 0.62)
+        k.use(CASK, if i % 3 == 0 { UMBER } else if i % 3 == 1 { LOAM } else { GRAPHITE })
+        k.tube([o.mul(r * 1.15).add(v3(-l0, 0.0, 0.0)), o.mul(r * 0.75), o.mul(r * 1.2).add(v3(l1, d.sway(0.03), 0.0))], [0.012, 0.014, 0.006], 4)
+    }
+    k.use(CASK, KHAKI)
+    for s in [-0.22f32, 0.22] { k.tube([v3(s * long, cos(f(i) / 10.0 * TAU) * r * 0.95, sin(f(i) / 10.0 * TAU) * r * 0.95) for i in 0..11], [0.014], 4) }
+}
+
+fn Kit.qy_creel(mut k: Kit, x: f32, y: f32, z: f32, r: f32, h: f32, full: bool) {
+    k.use(CASK, KHAKI)
+    k.turned(x, y, z, [v2(0.0, 0.0), v2(r * 0.65, 0.0), v2(r * 0.9, h * 0.5), v2(r, h), v2(r * 0.92, h), v2(r * 0.6, h * 0.2), v2(0.0, h * 0.2)], 16)
+    for j in 1..4 { let t = f(j) / 4.0; let rr = r * (if t < 0.5 { mix(0.65, 0.9, t * 2.0) } else { mix(0.9, 1.0, t * 2.0 - 1.0) }) + 0.005; k.faint_mark([v3(x + cos(f(i) / 8.0 * PI) * rr, y + h * t, z + sin(f(i) / 8.0 * PI) * rr) for i in 0..9], 1.2, 7, 0.6) }
+    k.use(CASK, NUT)
+    k.tube([v3(x + cos(f(i) / 20.0 * TAU) * r, y + h, z + sin(f(i) / 20.0 * TAU) * r) for i in 0..21], [0.018], 6)
+    if full { k.use(PAINTED, WHITE); k.turned(x, y + h * 0.92, z, [v2(r * 0.95, 0.0), v2(r * 0.6, r * 0.35), v2(0.0, r * 0.7)], 14) }
+}

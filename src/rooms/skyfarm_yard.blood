@@ -1,0 +1,110 @@
+namespace town
+
+fn Kit.sf_yard(mut k: Kit) {
+    let b = k.put(stand_at(SF_TX, sf_ground(SF_TX, SF_TZ), SF_TZ, SF_TTURN))
+    k.sf_tractor(VERMILION)
+    k.at = b
+    for o in [-0.4f32, 0.4] {
+        k.faint_mark([v3(x, sf_ground(x, -1.5 + o) + 0.04, -1.5 + o - (x + 5.7) * -0.05) for x in [mix(-5.7, -3.0, f(i) / 10.0) for i in 0..11]], 2.2, 7, 0.5)
+    }
+
+    k.sf_crate(-3.55, sf_ground(-3.55, -0.45), -0.45, 0.46, 0.24, 0.34, 0.2, 0)
+    k.sf_crate(-4.75, sf_ground(-4.75, -2.15), -2.15, 0.46, 0.24, 0.34, -0.3, 5)
+    k.sf_crate(-0.85, sf_ground(-0.85, -3.2), -3.2, 0.46, 0.24, 0.34, 0.15, 2)
+    k.pumpkin(-5.55, sf_ground(-5.55, -2.15), -2.15, 0.16, 0.3, ORANGE)
+    k.pumpkin(-5.25, sf_ground(-5.25, -2.2), -2.2, 0.12, 1.3, MUSTARD)
+
+    let y = SF_BY
+    k.sf_bale(-0.95, sf_ground(-0.95, -4.3), -4.3, 0.3, 1.0)
+    k.sf_bale(-0.85, sf_ground(-0.85, -4.75), -4.75, 0.1, 1.0)
+    k.sf_bale(-0.92, sf_ground(-0.92, -4.5) + 0.36, -4.5, -0.2, 0.95)
+    k.rain_barrel(1.95, sf_ground(1.95, -2.95), -2.95, 0.85)
+    k.sf_bale(-0.2, SF_BY - 0.01, -3.75, 0.3, 1.0)
+    k.sf_sack(1.3, sf_ground(1.3, -2.6), -2.6, 1.0, KHAKI)
+    k.sf_tool(v3(-0.62, y, -4.55), v3(-0.48, y + 1.35, -4.72), 0)
+    k.sf_tool(v3(-0.75, y, -4.62), v3(-0.55, y + 1.3, -4.85), 1)
+
+    k.sf_fence(1.95, -1.45, 4.1, -1.55, 0.72)
+    k.sf_fence(4.35, -1.75, 5.75, -1.8, 0.72)
+    k.sf_fence(5.75, -1.8, 5.75, -5.2, 0.72)
+    k.sheep(2.55, sf_ground(2.55, -2.2), -2.2, -1.2, 1.05, true)
+    k.sf_goat(3.6, sf_ground(3.6, -2.5), -2.5, -1.3, 1.1, IVORY, NUT, false)
+    k.sheep(3.2, sf_ground(3.2, -3.4), -3.4, 1.2, 1.0, false)
+    k.sheep(4.9, sf_ground(4.9, -2.8), -2.8, -1.4, 0.95, true)
+    let t = k.put(sf_stand(4.3, -3.9, 0.2))
+    k.sf_trough(1.0)
+    k.at = t
+    k.sf_round_bale(5.15, sf_ground(5.15, -4.7), -4.7, 0.42, -0.5)
+
+    k.hen(0.55, sf_ground(0.55, -1.75), -1.75, -1.3, RUST)
+    k.hen(0.95, sf_ground(0.95, -1.45), -1.45, -1.9, IVORY)
+    k.hen(0.75, sf_ground(0.75, -2.2), -2.2, -0.9, OCHRE)
+    k.hen(1.35, sf_ground(1.35, -1.95), -1.95, 1.2, WALNUT)
+
+    k.sf_stack(3.85, sf_ground(3.85, -1.2), -1.2, 2, 1)
+    k.sf_crate(3.35, sf_ground(3.35, -1.25), -1.25, 0.46, 0.26, 0.34, 0.3, 7)
+
+    let c = sf_on(-1.75, -2.3)
+    k.use(STEEL, COBALT)
+    k.block(c.x, c.y, c.z, 0.16, 0.95, 0.14)
+    k.use(ENAMEL, 0)
+    k.block(c.x, c.y + 0.7, c.z, 0.24, 0.36, 0.18)
+    k.use(SCREEN, 0)
+    k.box(c.x - 0.06, c.y + 0.86, c.z + 0.09, c.x + 0.06, c.y + 0.98, c.z + 0.1)
+    k.use(RUBBER, 0)
+    k.tube(curve([c.add(v3(0.1, 0.8, 0.05)), c.add(v3(0.2, 0.3, 0.1)), c.add(v3(0.12, 0.2, 0.12)), c.add(v3(0.05, 0.6, 0.1))], 5), [0.015], 5)
+}
+
+fn Kit.sf_treeline(mut k: Kit) {
+    let g = sf_ground(SF_WX, SF_WZ)
+    k.wind_turbine(SF_WX, g - 0.05, SF_WZ, 4.75, 1.75, BARNRED)
+    k.use(SF_CONC, 0)
+    k.turned(SF_WX, g - 0.2, SF_WZ, [v2(0.4, 0.0), v2(0.36, 0.25), v2(0.0, 0.25)], 18)
+
+    k.conifer(-1.05, sf_ground(-1.05, -6.2), -6.2, 4.1, 0.72, 3)
+    k.conifer(-1.65, sf_ground(-1.65, -6.9), -6.9, 3.3, 0.62, 4)
+    k.conifer(-0.35, sf_ground(-0.35, -6.9), -6.9, 3.0, 0.6, 9)
+    k.broadleaf(-4.6, sf_ground(-4.6, -6.9), -6.9, 3.2, 1.7, SF_GREENS, SCARLET, 5)
+    k.conifer(5.0, SF_BY, -6.5, 3.4, 0.60, 12)
+    k.conifer(5.3, SF_BY, -5.6, 2.3, 0.40, 13)
+
+    for i in 0..16 {
+        let x = mix(SF_DL + 0.75, SF_DR - 0.75, f(i) / 15.0) + k.dice.sway(0.1)
+        let z = sf_rim(x) + 0.25
+        let r = k.dice.span(0.35, 0.55)
+        k.foliage(v3(x, sf_ground(x, z) + r * 0.3, z), v3(r * 1.2, r * 0.8, r * 0.7), if i % 3 == 0 { [PISTACHIO, ALGAE, CLOVER, FERN] } else { [CHARTREUSE, ALGAE, CLOVER, FERN] }, 0.24)
+    }
+    for i in 0..9 {
+        let z = -2.3 - 0.55 * f(i)
+        let r = k.dice.span(0.2, 0.3)
+        k.shrub(SF_DL + r + 0.08, sf_ground(SF_DL + 0.3, z) - 0.12, z, r, SF_GREENS, if i % 3 == 0 { WHITE } else { 0 })
+    }
+    k.shrub(-0.75, SF_BY - 0.05, -5.3, 0.4, GREENS, IVORY)
+    k.shrub(2.45, SF_BY - 0.05, -3.3, 0.3, GREENS, MARIGOLD)
+}
+
+fn Kit.sf_edge(mut k: Kit) {
+    let n: u64 = 90
+    for i in 0..n {
+        let x = mix(SF_DL + 0.08, SF_NOTCH - 0.05, (f(i) + k.dice.roll()) / f(n))
+        k.tuft(x, SF_DECK - 0.03, SF_LIP - 0.02, k.dice.span(0.10, 0.22), 5)
+    }
+    k.meadow(-3.2, -1.2, SF_DECK, -0.35, 0.1, 0.16, [VERMILION, WHITE, COBALT], 1.2)
+    k.meadow(-0.9, 1.6, SF_DECK, -0.4, 0.1, 0.16, [WHITE, GINKGO, VERMILION], 1.0)
+    k.meadow(1.8, 4.1, SF_DECK, -0.3, 0.1, 0.14, [COBALT, WHITE], 0.8)
+    for i in 0..40 {
+        let x = k.dice.span(-1.2, 5.6)
+        let z = k.dice.span(-5.0, -1.6)
+        k.tuft(x, sf_ground(x, z), z, k.dice.span(0.12, 0.25), 5)
+    }
+    let z = SF_LIP + 0.2
+    let falls: [(f32, f32, f32, u32); 6] = [(SF_DL + 0.3, -4.3, 1.3, WHITE), (-3.7, -3.2, 0.6, 0), (-2.3, -1.3, 1.0, VERMILION), (-0.5, 0.15, 0.5, 0), (1.5, 2.1, 0.7, 0), (3.0, 4.15, 1.4, WHITE)]
+    for q in falls {
+        k.spill(q.0, q.1, SF_DECK, z, q.2, 1.5, q.3)
+        let n = umax(((q.1 - q.0) / 0.4).to_u64(), 1)
+        for i in 0..n {
+            let x = mix(q.0, q.1, (f(i) + 0.5) / f(n))
+            k.foliage(v3(x, SF_DECK - 0.04 - k.dice.roll() * 0.08, SF_LIP + 0.08), v3(0.28, k.dice.span(0.12, 0.2), 0.18), SF_GREENS, 0.15)
+        }
+    }
+}

@@ -1,0 +1,202 @@
+namespace town
+
+const TR_LOW_SEAT: f32 = 0.26
+const TR_LOW_TABLE: f32 = 0.42
+const TR_SORTER_TALL: [f32; 2] = [1.38, 1.48]
+
+fn tr_l_sorter(i: u64) -> TrSpot { if i == 0 { tr_spot(1.6, 0.0, -2.0, 0.2) } else { tr_spot(2.5, 0.0, -1.98, -0.3) } }
+fn tr_l_grinder() -> TrSpot { tr_spot(3.9, 0.0, -2.5, -0.2) }
+fn tr_l_child() -> TrSpot { tr_spot(0.72, 0.0, -1.0, 0.95) }
+
+fn tr_pick(i: u64) -> V3 { let s = TALL / TR_SORTER_TALL[i]; if i == 0 { v3(-0.12, TR_LOW_TABLE * s + 0.11, 0.27) } else { v3(-0.06, TR_LOW_TABLE * s + 0.12, 0.27) } }
+fn tr_drop(i: u64) -> V3 { let s = TALL / TR_SORTER_TALL[i]; if i == 0 { v3(0.12, TR_LOW_TABLE * s + 0.24, 0.25) } else { v3(0.17, TR_LOW_TABLE * s + 0.13, 0.24) } }
+fn tr_under_hand(i: u64, p: V3) -> V3 { let b = TR_SORTER_TALL[i] / TALL; tr_l_sorter(i).ahead((p.z + 0.06) * b, p.x * b) }
+
+fn Kit.tr_sort_table(mut k: Kit, w: f32, d: f32, h: f32) {
+    let a = w * 0.5
+    let b = d * 0.5
+    k.use(OAK, ASHWOOD)
+    for i in 0..5 { let z = -b + d * f(i) / 5.0; let o = k.dice.sway(0.01); k.box(-a + o, h - 0.05, z + 0.003, a + o, h, z + d / 5.0 - 0.003) }
+    k.use(POSTS, TR_SIENNA)
+    for i in 0..4 { let sx: f32 = if i & 1 == 0 { 1.0 } else { -1.0 }; let sz: f32 = if i & 2 == 0 { 1.0 } else { -1.0 }; k.block(sx * (a - 0.1), 0.0, sz * (b - 0.08), 0.07, h - 0.05, 0.07) }
+    k.tr_box(BEAMS, TR_SIENNA, -a + 0.08, h - 0.12, b - 0.1, a - 0.08, h - 0.05, b - 0.07)
+    k.tr_box(OAK, CEDAR, -a + 0.12, 0.1, -b + 0.1, a - 0.12, 0.13, b - 0.1)
+    k.hamper(-a * 0.4, 0.13, 0.0, 0.14, 0.14, false)
+    k.tr_box(OAK, TR_STRAW2, a * 0.15, 0.13, -0.15, a * 0.7, 0.27, 0.15)
+}
+
+fn Kit.tr_tray_rack(mut k: Kit, x0: f32, x1: f32, z: f32, deep: f32, rows: u64) {
+    let gap: f32 = 0.36
+    let top = 0.25 + gap * f(rows)
+    k.use(POSTS, TR_SIENNA)
+    for x in [x0, x1] { for q in [z + 0.03, z + deep] { k.block(x, 0.0, q, 0.05, top + 0.05, 0.05) } }
+    k.tr_box(OAK, CEDAR, x0 - 0.04, top + 0.03, z, x1 + 0.04, top + 0.07, z + deep + 0.04)
+    for i in 0..rows {
+        let y = 0.4 + gap * f(i)
+        let e = k.put(shift((x0 + x1) * 0.5, y, z + deep * 0.5 + 0.04 * f(i % 2)).then(turn_x(0.55)))
+        k.tr_dry_frame(x1 - x0 - 0.08, deep, [1u64, 0, 2, 4, 0, 1][i % 5])
+        k.at = e
+    }
+}
+
+fn Kit.tr_larder(mut k: Kit, m: TrLooks, cx: f32, z: f32, deep: f32) {
+    let a: f32 = 0.62
+    let f_ = z + deep
+    let top: f32 = 1.95
+    k.tr_box(PAINTED, TR_TILE, cx - a - 0.05, 0.0, z, cx - a, top, f_)
+    k.tr_box(PAINTED, TR_TILE, cx + a, 0.0, z, cx + a + 0.05, top, f_)
+    k.tr_box(PAINTED, TR_TILE, cx - a - 0.05, top, z, cx + a + 0.05, top + 0.05, f_)
+    k.tr_box(m.zellige, 0, cx - a, 0.6, z + 0.05, cx + a, 0.98, z + 0.06)
+    k.use(OAK, CEDAR)
+    k.box(cx - a - 0.07, 0.0, f_ - 0.04, cx - a + 0.01, top, f_ + 0.02)
+    k.box(cx + a - 0.01, 0.0, f_ - 0.04, cx + a + 0.07, top, f_ + 0.02)
+    k.box(cx - a - 0.1, top - 0.06, f_ - 0.05, cx + a + 0.1, top + 0.08, f_ + 0.04)
+    for s in [-1.0f32, 1.0] { k.strut(v3(cx + s * a, top - 0.3, f_), v3(cx + s * (a - 0.24), top - 0.05, f_), 0.05, 0.05) }
+    k.counter(cx - a + 0.02, cx + a - 0.02, z + 0.36, 0.34, 0.62, TR_SIENNA, ASHWOOD)
+    k.tr_preserves(cx - a + 0.08, cx - 0.1, 0.62, z + 0.16, 1.5)
+    k.tr_pot(m, cx + 0.38, 0.62, z + 0.2, 1.0, 4, TR_TILE)
+    for s in 0..2 {
+        let e = if s == 0 { k.put(shift(cx - a, 0.0, f_ - 0.06).then(turn_y(PI * 0.5))) } else { k.put(shift(cx + a, 0.0, z + 0.05).then(turn_y(-PI * 0.5))) }
+        for i in 0..3 {
+            let y = 0.95 + 0.3 * f(i)
+            k.tr_box(OAK, CEDAR, 0.0, y - 0.03, 0.0, deep - 0.12, y, 0.16)
+            if i == 1 { k.tr_pots(m, 0.0, deep - 0.12, y, 0.08, 0.7, false) } else { k.tr_preserves(0.02, deep - 0.13, y, 0.08, 1.3) }
+        }
+        k.at = e
+    }
+    k.tr_winnow(cx - 0.25, top + 0.08, f_ - 0.2, 0.17, 2)
+    k.hamper(cx + 0.25, top + 0.08, f_ - 0.2, 0.13, 0.16, false)
+    k.tr_chili_string(v3(cx - a + 0.12, top - 0.08, f_ + 0.1), 0.5, 1.1)
+    k.tr_date_bunch(v3(cx + a - 0.3, top - 0.07, f_ + 0.06), 0.9, false)
+}
+
+fn Kit.tr_living(mut k: Kit, m: TrLooks) {
+    let home = k.tr_enter(TR_LIVING)
+    let b = TR_LIVING.local()
+    let z = -b.deep
+    let wall = k.tr_plaster(hex(0xeab4a4))
+    let ceil = k.tr_plaster(hex(0xf2dccb))
+    k.tr_room(b, Shell { wall, wall_dye: 0, floor: m.deck, ceil, ceil_dye: 0, frame: 0, fill: 1.0 },
+        [Win { x: 3.78, y: 1.02, w: 0.8, h: 0.82, brow: .Round, cols: 2, rows: 2, view: 1 }], 3)
+    k.tr_dado(b, 0.75, m.adobe, 0)
+    k.tr_larder(m, 3.78, z, 0.55)
+
+    k.tr_tray_rack(0.22, 1.15, z + 0.04, 0.42, 4)
+    k.tr_pot(m, 0.45, 1.76, z + 0.25, 0.9, 0, TR_TILE)
+    k.tr_pot(m, 0.85, 1.76, z + 0.25, 0.8, 4, OATMEAL)
+
+    k.tr_box(m.blush, 0, 1.3, 0.0, z, 3.0, 0.28, z + 0.5)
+    k.tr_box(m.zellige, 0, 1.3, 0.08, z + 0.5, 3.0, 0.2, z + 0.51)
+    k.pillow(2.15, 0.27, z + 0.27, 1.64, 0.44, 0.08, FABRIC, TR_SAGE3)
+    k.bolster(2.75, 0.33, z + 0.16, 0.34, 0.12, -0.15, FABRIC, SAFFRON)
+    k.bolster(1.5, 0.33, z + 0.16, 0.32, 0.12, 0.15, m.quilt, 0)
+    k.tr_winnow(2.05, 0.35, z + 0.3, 0.17, 1)
+    k.tr_hanging(2.15, 1.72, z + 0.02, 0.95, 0.8, [MADDER, SAFFRON, TR_CREAM, TR_TILE])
+    k.use(m.wood, 0)
+    k.rod(v3(1.25, 2.12, z + 0.45), v3(3.05, 2.12, z + 0.45), 0.03, 8)
+    for x in [1.35f32, 2.95] { k.rod(v3(x, 2.12, z), v3(x, 2.12, z + 0.5), 0.025, 6) }
+    for i in 0..7 {
+        let p = v3(1.42 + 0.245 * f(i), 2.08, z + 0.47)
+        match i % 3 {
+            0 => k.tr_chili_string(p, 0.55 + 0.1 * f(i % 2), 1.25)
+            1 => k.tr_date_bunch(p, 1.2, i == 4)
+            _ => k.tr_braid(p, 6, if i == 2 { IVORY } else { MULBERRY }, 0.04)
+        }
+    }
+
+    let e = k.tr_side(b, true, -0.5)
+    let ys = k.tr_shelf(0.0, 1.5, 0.0, 1.0, 0.03, 0.3, 3, CEDAR)
+    k.tr_preserves(0.05, 1.45, ys[2], 0.18, 1.5)
+    k.tr_pots(m, 0.05, 1.45, ys[1], 0.18, 0.95, false)
+    for i in 0..3 { k.tr_winnow(0.28 + 0.47 * f(i), ys[0], 0.18, 0.14, i) }
+    k.tr_plant(m, 0.35, 1.0, 0.17, 0.6, 0)
+    k.tr_plant(m, 1.1, 1.0, 0.17, 0.6, 3)
+    k.use(m.wood, 0); k.rod(v3(0.0, 1.75, 0.12), v3(1.6, 1.75, 0.12), 0.02, 6)
+    for i in 0..4 { k.tr_chili_string(v3(0.2 + 0.4 * f(i), 1.72, 0.13), 0.32 + 0.08 * f(i % 2), 0.85) }
+    k.at = e
+
+    k.rug(0.95, -2.4, 3.3, -0.55, 0.012, m.rug, INDIGO, 16)
+    let t = TR_LOW_TABLE
+    e = k.tr_at(2.0, 0.0, -1.42, 0.0); k.tr_sort_table(1.8, 0.82, t); k.at = e
+    for i in 0..2 { e = k.tr_on(tr_l_sorter(i)); k.tr_stool(TR_LOW_SEAT, NUT); k.at = e }
+    let p0 = tr_under_hand(0, tr_pick(0))
+    k.tr_winnow(p0.x, t, p0.z + 0.03, 0.15, 0)
+    let p1 = tr_under_hand(1, tr_pick(1))
+    k.tr_winnow(p1.x, t, p1.z + 0.03, 0.14, 1)
+    let d1 = tr_under_hand(1, tr_drop(1))
+    k.bowl(d1.x, t, d1.z, 0.1, TR_TILE, 0)
+    k.tr_date_heap(v3(d1.x, t + 0.06, d1.z), 0.07, 0.07, 0.02, 10, 1.0, TR_DATES)
+    k.tr_chili_heap(v3(1.85, t, -1.22), 0.24, 0.15, 0.1, 48, 0.14)
+    k.tr_date_heap(v3(2.45, t, -1.25), 0.2, 0.14, 0.09, 50, 1.3, TR_DATES)
+    k.tr_winnow(1.33, t, -1.25, 0.17, 2)
+    for i in 0..3 { k.tr_pomegranate(v3(1.95 + 0.11 * f(i % 2), t + 0.055, -1.68 + 0.1 * f(i / 2)), 0.055, i) }
+    for j in 0..2 { for i in 0..9 { let u = f(i) / 8.0; k.tr_chili(v3(1.6 + 0.55 * f(j) + 0.04 * sin(u * 3.0), t + 0.02 - max(u - 0.4, 0.0) * 0.45, -1.22 + min(u, 0.4) * 0.6), v3(if i % 2 == 0 { 0.8 } else { -0.8 }, -0.2 - u, 0.5), 0.13, TR_CHILIS[(i + j) % 6]) } }
+
+    let g = tr_l_grinder()
+    let w = g.ahead(0.36, 0.0)
+    e = k.tr_at(w.x, 0.0, w.z - 0.02, g.turn); k.tr_table(0.9, 0.46, TR_WORK, NUT); k.at = e
+    let q = g.ahead(0.36, 0.3)
+    k.tr_winnow(q.x, TR_WORK, q.z, 0.13, 0)
+    q = g.ahead(0.38, -0.3)
+    for i in 0..2 { e = k.put(shift(q.x - 0.06 + 0.12 * f(i), TR_WORK, q.z + 0.06 * f(i))); k.jar(0.05, 0.14, if i == 0 { MAPLE } else { PERSIMMON }, true); k.at = e }
+
+    let c = tr_l_child()
+    let cp = c.ahead(0.26, 0.0)
+    k.hamper(cp.x, 0.0, cp.z, 0.17, 0.2, false)
+    k.tr_date_heap(v3(cp.x, 0.18, cp.z), 0.14, 0.14, 0.05, 24, 1.2, TR_APRICOTS)
+
+    k.tr_harvest_crate(3.4, 0.0, -1.2, 0.52, 0.28, -0.2, 0)
+    k.tr_harvest_crate(4.1, 0.0, -1.5, 0.48, 0.28, 0.1, 1)
+    k.tr_harvest_crate(4.1, 0.28, -1.52, 0.44, 0.24, -0.1, 2)
+    k.open_sack(3.95, 0.0, -0.9, 0.16, 0.32, OATMEAL, MAPLE)
+    k.tr_harvest_crate(0.6, 0.0, -2.3, 0.5, 0.3, 0.2, 1)
+    k.tr_pot(m, 1.02, 0.0, -2.45, 1.8, 0, 0)
+    k.tr_winnow(2.7, 0.02, -0.72, 0.22, 0)
+    k.tr_winnow(1.5, 0.02, -0.72, 0.2, 4)
+
+    k.tr_fill(v3(1.9, b.y1 - 0.76, -1.6), 2.2, 3.6)
+    k.tr_fill(v3(3.7, 1.5, -1.8), 1.8, 3.0)
+    k.tr_fill(v3(0.8, 1.3, -1.8), 1.4, 3.0)
+    k.at = home
+}
+
+const TR_SORTER0: u64 = 6
+fn Stage.tr_dress_sorters(mut s: Stage) needs { std.tasks.Tasks } {
+    let a = elder(3)
+    let _ = s.dress((Body { tall: TR_SORTER_TALL[0], ..a.0 }, Wear { apron: OATMEAL, ..a.1 }))
+    let b = citizen(4)
+    let _ = s.dress((Body { tall: TR_SORTER_TALL[1], ..b.0 }, Wear { garb: .Shirt, under: TEAL, vest: 0, apron: KHAKI, long: 3.0, arms: 1, style: .Short, ..b.1 }))
+}
+
+fn Kit.tr_sort(mut k: Kit, stage: Stage, i: u64, t: f32) {
+    let who = stage.folk[TR_SORTER0 + i]
+    let w = TR_LIVING.out(tr_l_sorter(i))
+    let big = who.body.tall / TALL
+    let base = seated(t, TR_LOW_SEAT / big)
+    let u = t + 0.37 * f(i)
+    u = u - std.f32.floor(u)
+    let go = step(0.08, 0.45, u) * step(0.95, 0.6, u)
+    let from = tr_pick(i)
+    let to = tr_drop(i)
+    let hand = from.lerp(to, go).add(v3(0.0, 0.07 * sin(PI * go), 0.0))
+    let right = arm_so(hand.x, hand.y, hand.z, v3(0.3, -0.35, 0.85), v3(0.2, -0.9, 0.1), 1)
+    let left = if i == 0 { arm_so(0.24, to.y + 0.08 + 0.01 * sin(t * TAU), 0.2, v3(-0.6, 0.1, 0.7), v3(-0.3, -0.2, -0.9), 1) }
+        else { arm_so(0.27, from.y - 0.04, 0.16, v3(-0.5, -0.2, 0.8), v3(0.0, -1.0, 0.0), 0) }
+    let pose = Pose { face: if i == 1 && go > 0.9 { .Glad } else { .Down }, chest: v3(0.12 * (go - 0.5), 0.16, 0.0), head: v3(0.12 * (go - 0.5), 0.12 - 0.06 * go, 0.04), ..base.arms(left, right) }
+    let place = stand_at(w.x, w.y, w.z, w.turn)
+    k.folk = true
+    let q = k.person(who, pose, place)
+    k.folk = false
+    let back = k.put(place.then(scale(big, big, big)))
+    let r = grip_at(q, 1)
+    let l = grip_at(q, 0)
+    let carrying = u > 0.06 && u < 0.58
+    if i == 0 {
+        k.tr_chili_string(l.add(v3(-0.02, -0.02, 0.04)), 0.3, 1.1)
+        if carrying { k.tr_chili(r.add(v3(0.0, -0.01, 0.03)), v3(0.5, -0.8, 0.3), 0.16, VERMILION) }
+    } else if carrying {
+        k.use(PETAL, AUBURN)
+        for j in 0..3 { k.ball(r.add(v3(0.025 * (f(j) - 1.0), -0.03, 0.02)), v3(0.03, 0.042, 0.03), 8) }
+    }
+    k.at = back
+}

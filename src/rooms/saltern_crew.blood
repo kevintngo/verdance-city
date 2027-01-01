@@ -1,0 +1,130 @@
+namespace town
+
+fn qy_worker(n: u32, shirt: u32, over: u32, hat: Hat, cap: u32) -> (Body, Wear) {
+    let (b, w) = citizen(n)
+    let style = if w.style == Hair.Long || w.style == Hair.Wavy { Hair.Tail } else { w.style }
+    let base = Wear { skin: w.skin, hair: w.hair, style, beard: w.beard, shoes: if n % 2 == 0 { UMBER } else { BASALT }, boots: true, arms: 1, hat, hat_dye: cap, band: over }
+    match n % 3 {
+        0 => (b, Wear { garb: .Shirt, under: shirt, vest: over, legs: over, long: 3.0, ..base })
+        1 => (b, Wear { garb: .Shirt, under: shirt, legs: over, apron: OATMEAL, long: 3.0, collar: 5, ..base })
+        _ => (b, Wear { garb: .Tunic, main: shirt, under: shirt, legs: over, long: 1.3, flare: 0.03, belt: UMBER, ..base })
+    }
+}
+
+const QY_CREW: u64 = 15
+
+fn qy_crew(i: u64) -> (Body, Wear) {
+    match i {
+        0 => qy_worker(3, CHALK, INDIGO, .Kerchief, PERSIMMON)
+        1 => qy_worker(4, SAFFRON, DENIM, .Cap, INDIGO)
+        2 => qy_worker(6, ROSEQUARTZ, INDIGO, .No, 0)
+        3 => qy_worker(7, CELADON, INDIGO, .Kerchief, CHALK)
+        4 => qy_worker(8, CHALK, PRUSSIAN, .No, 0)
+        5 => qy_worker(9, INDIGO, DENIM, .Straw, SAND)
+        6 => qy_worker(10, CHALK, INDIGO, .Straw, SAND)
+        7 => qy_worker(13, MADDER, INDIGO, .Straw, SAND)
+        8 => qy_worker(12, SAFFRON, PRUSSIAN, .Cap, CHALK)
+        9 => qy_worker(15, DENIM, BASALT, .Kerchief, SAFFRON)
+        10 => qy_worker(14, PERSIMMON, INDIGO, .Straw, SAND)
+        11 => qy_worker(25, PRUSSIAN, KHAKI, .Kerchief, CHALK)
+        12 => qy_worker(18, CELADON, PRUSSIAN, .Cap, INDIGO)
+        13 => qy_worker(27, OATMEAL, MULBERRY, .Kerchief, INDIGO)
+        _ => qy_worker(17, APRICOT, INDIGO, .Kerchief, INDIGO)
+    }
+}
+
+fn qy_post_of(i: u64) -> (V3, f32) {
+    match i {
+        5 => (qy_rake1(), 0.0)
+        6 => (qy_rake2(), 0.0)
+        7 => (qy_rake3(), 0.0)
+        8 => (qy_keeper(), QY_DIKE + 0.02)
+        9 => (qy_loader(), 0.0)
+        10 => (qy_barrowman(), QY_DIKE + 0.03)
+        _ => (qy_rake4(), 0.0)
+    }
+}
+fn qy_spot_of(i: u64) -> QySpot {
+    match i {
+        0 => qy_raker_in()
+        1 => qy_bagger()
+        2 => qy_stacker()
+        3 => qy_sifter()
+        4 => qy_grader()
+        12 => qy_packer()
+        13 => qy_binder()
+        _ => qy_scooper()
+    }
+}
+fn qy_afield(i: u64) -> bool { i >= 5 && i <= 11 }
+
+fn qy_moves() -> Vec<Moving> {
+    let names = ["raker", "bagger", "stacker", "sifter", "sorter", "rake1", "rake2", "rake3", "keeper", "loader", "barrowman", "rake4", "packer", "binder", "scooper"]
+    let out: Vec<Moving> = []
+    for i in 0..QY_CREW {
+        let at = if qy_afield(i) { let q = qy_post_of(i); qy_g(q.0.x, q.0.y, q.1) } else { qy_spot_of(i).at }
+        out.push(Moving { name: names[i].clone(), frames: 16, hold: if qy_afield(i) { 4 } else { 3 }, at, ppm: if qy_afield(i) { 160.0 } else { 180.0 } })
+    }
+    out.push(Moving { name: "windwheel", frames: 12, hold: 3, at: QY_HUB, ppm: 110.0 })
+    out.push(Moving { name: "linkage", frames: 16, hold: 3, at: QY_PIVOT, ppm: 140.0 })
+    out.push(Moving { name: "pumprod", frames: 16, hold: 3, at: v3(QY_ROD_X, 6.0, QY_PZ), ppm: 90.0 })
+    out.push(Moving { name: "gush", frames: 12, hold: 2, at: QY_SPOUT, ppm: 140.0 })
+    out.push(Moving { name: "outflow", frames: 12, hold: 3, at: qy_g(QY_SLUICE, QY_ROW1, 0.0), ppm: 140.0 })
+    out.push(Moving { name: "hoist", frames: 20, hold: 5, at: QY_HOIST, ppm: 140.0 })
+    out.push(Moving { name: "windstreamer", frames: 12, hold: 3, at: QY_SOCK, ppm: 140.0 })
+    out
+}
+
+fn Kit.qy_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    if i >= QY_CREW {
+        match i - QY_CREW {
+            0 => k.qy_rotor(t)
+            1 => k.qy_linkage(t)
+            2 => k.qy_pumprod(t)
+            3 => k.qy_gush(t)
+            4 => k.qy_outflow(t)
+            5 => k.qy_hoisting(t)
+            6 => k.qy_windsock(t)
+            _ => {}
+        }
+        return
+    }
+    let who = stage.folk[i]
+    let u = qy_frac(t + f(i) * 0.37)
+    if qy_afield(i) {
+        let q = qy_post_of(i)
+        let from = (k.tris.len(), k.dots.len())
+        let place = turn_y(q.0.z)
+        match i {
+            8 => k.qy_tending(who, place, u, v3(QY_FULCRUM.x - (q.0.x - QY_SLUICE), QY_FULCRUM.y - q.1, QY_FULCRUM.z), v3(QY_SLUICE - q.0.x, 1.6 - q.1, 0.04))
+            9 => k.qy_shovelling(who, place, u, 0.85, 0.7)
+            10 => k.qy_wheeling(who, place, u, INDIGO)
+            _ => k.qy_raking(who, place, u, 2.1, 0.0)
+        }
+        k.qy_warp(from, qy_gstand(q.0.x, q.0.y, q.1, 0.0))
+        return
+    }
+    let place = qy_spot_of(i).xf()
+    match i {
+        0 => k.qy_raking(who, place, u, 1.3, 0.05)
+        1 => k.qy_bagging(who, place, u)
+        2 => k.qy_stacking(who, place, u, 0.74)
+        3 => k.qy_sifting(who, place, u)
+        4 => k.qy_sorting(who, place, u)
+        12 => k.qy_packing(who, place, u)
+        13 => k.qy_binding(who, place, u)
+        _ => k.qy_scooping(who, place, u)
+    }
+}
+
+fn Stage.qy_put(mut s: Stage, p: (Body, Wear), q: QySpot, what: Doing) needs { std.tasks.Tasks } { s.person(p, q.at, q.turn, what) }
+
+fn qy_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    for i in 0..QY_CREW { let _ = s.dress(qy_crew(i)) }
+    s.qy_put(qy_worker(16, CHALK, DENIM, .Cap, PERSIMMON), qy_tender(), Doing { act: .Point, side: 1.0 })
+    s.qy_put(qy_worker(19, SAFFRON, INDIGO, .Straw, SAND), qy_lookout(), Doing { act: .Lean, far: 0.6 })
+    s.qy_put(qy_worker(21, CHALK, MULBERRY, .No, 0), qy_tester(), Doing { act: .Stir, far: 0.62, side: -1.0 })
+    s.qy_put(qy_worker(22, OATMEAL, INDIGO, .No, 0), qy_seller(), Doing { act: .Sell, far: 0.65, hold: .Jar, dye: CHALK })
+    s.qy_put(wearing(citizen(23), PERSIMMON), qy_buyer(), holding(.Listen, .Basket, OCHRE))
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.1, far: 0.0, dye: CHESTNUT, side: -1.0 }, v3(-3.0, 0.0, -0.45), 1.1, 12, 4)
+}

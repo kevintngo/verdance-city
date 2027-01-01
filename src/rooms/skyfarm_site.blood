@@ -1,0 +1,213 @@
+namespace town
+
+fn sf_lv(x: f32, h: f32, z: f32) -> V3 { v3(x, SF_PIT + h, z) }
+fn sf_on_lv(x: f32, h: f32, z: f32, turn: f32) -> Xf { stand_at(x, SF_PIT + h, z, turn) }
+
+const SF_CAR_AT: V3 = V3 { x: 1.55, y: -7.80, z: -1.72 }
+const SF_CAR_TURN: f32 = 3.60
+const SF_CAR_PAINT: u32 = CERULEAN
+const SF_PUMP_AT: V3 = V3 { x: -1.98, y: -7.61, z: -2.82 }
+fn sf_car_at() -> Xf { stand_at(SF_CAR_AT.x, SF_CAR_AT.y, SF_CAR_AT.z, SF_CAR_TURN).then(turn_z(0.07)).then(turn_x(0.05)) }
+fn sf_pump_at() -> Xf { stand_at(SF_PUMP_AT.x, SF_PUMP_AT.y, SF_PUMP_AT.z, 0.22).then(turn_z(-0.04)).then(scale(0.92, 0.92, 0.92)) }
+
+fn Kit.sf_underground(mut k: Kit) {
+    k.city_deck(PAVERS, 0, 6)
+    k.sf_terrain()
+    k.lamp(v3(-3.0, -3.2, 2.5), 24.0, 1.0, 14.0, v3(1.0, 0.95, 0.85))
+    k.lamp(v3(3.5, -3.4, 2.0), 14.0, 1.0, 12.0, v3(1.0, 0.95, 0.88))
+    k.sf_road()
+    k.sf_buried_car()
+    k.sf_forecourt()
+    k.sf_trench()
+    k.sf_sifting()
+    k.sf_survey()
+    k.sf_overgrowth()
+    k.sf_section()
+}
+
+fn sf_in_pit(p: V3) -> V3 { v3(min(p.x, 2.75), p.y, clamp_(p.z, -2.75, -0.03)) }
+
+fn Kit.sf_buried_car(mut k: Kit) {
+    let b = k.put(sf_car_at())
+    k.sf_car(SF_CAR_PAINT)
+    k.sf_car_wear()
+    k.at = b
+
+    let g = stand_at(SF_CAR_AT.x, SF_PIT, SF_CAR_AT.z, SF_CAR_TURN)
+    b = k.put(g)
+    let first = k.tris.len()
+    k.skin(30, 30, { u, v =>
+        let x = mix(0.2, -2.8, u)
+        let z = mix(-2.0, 2.2, v)
+        let h = sf_drift_h(x, z) + 0.12 * noise2(x * 3.0, z * 3.0, 79)
+        if h > 1.35 { (SF_SOILS + 8, 0) } else if h > 0.95 { (SF_SOILS + 7, 0) } else if h > 0.5 { (SF_SOILS + 6, 0) } else if h > 0.2 { (SF_SOILS + 5, 0) } else { (SF_SOILS + 4, 0) }
+    }, { u, v => v2(u * 3.0, v * 4.0) }, { u, v => let x = mix(0.2, -2.8, u); let z = mix(-2.0, 2.2, v); v3(x, sf_drift_h(x, z), z) })
+    for i in first..k.tris.len() { let t = k.tris[i]; k.tris[i] = Tri { a: sf_in_pit(t.a), b: sf_in_pit(t.b), c: sf_in_pit(t.c), ..t } }
+    let d = dice(91)
+    for i in 0..22 {
+        let x = d.span(-1.9, -0.4)
+        let z = d.span(-1.6, 0.8)
+        let h = sf_drift_h(x, z)
+        let w = g.point(v3(x, h, z))
+        if h < 0.12 || w.x > 2.62 || w.z < -2.62 || w.z > -0.1 { continue }
+        if abs(z) < 0.75 && h < 1.3 { continue }
+        k.use(ROCK, [CONCRETE, KHAKI, SANDSTONE][i % 3])
+        let s = d.span(0.05, 0.11)
+        k.ball(v3(x, h - 0.02, z), v3(s * 1.2, s * 0.8, s), 8)
+    }
+    k.at = b
+    k.sf_heap(V3 { y: SF_PIT - 0.03, ..g.point(v3(-0.2, 0.0, -0.95)) }, v3(0.40, 0.16, 0.24), SF_SOILS + 7, 0.0, 23)
+
+    k.sf_root([sf_lv(3.1, SF_LOOK + 0.0, -3.4), sf_lv(2.72, SF_LOOK - 0.02, -3.25), sf_lv(2.62, 1.95, -3.05), sf_lv(2.60, 1.55, -3.1), sf_lv(2.55, 1.2, -2.95), sf_lv(2.45, 0.9, -2.85)], 0.12, 5)
+    k.sf_root([sf_lv(2.75, SF_LOOK - 0.2, -2.55), sf_lv(2.64, SF_LOOK - 0.35, -2.5), sf_lv(2.62, 1.75, -2.62), sf_lv(2.6, 1.5, -2.55)], 0.06, 2)
+}
+
+fn Kit.sf_forecourt(mut k: Kit) {
+    let px = SF_PUMP_AT.x
+    let pz = SF_PUMP_AT.z
+    k.use(CEMENT_PLAIN, CONCRETE)
+    k.solid(rounded2(px - 0.85, pz - 0.36, px + 0.85, pz + 0.36, 0.12), SF_PIT - 0.05, SF_PIT + 0.14)
+    k.use(PAINTED, SAFFRON)
+    for i in 0..7 { let x = px - 0.70 + 0.21 * f(i); k.box(x, SF_PIT + 0.03, pz + 0.36, x + 0.1, SF_PIT + 0.12, pz + 0.368) }
+    let b = k.put(sf_pump_at())
+    k.sf_dispenser(VERMILION)
+    k.at = b
+    b = k.put(sf_on_lv(px - 0.72, 0.14, pz, 0.0).then(turn_z(0.06)))
+    k.sf_guard()
+    k.at = b
+    k.use(SF_BODY, SAFFRON)
+    k.rod(sf_lv(px + 0.72, 0.1, pz + 0.2), sf_lv(px + 0.74, 0.42, pz + 0.22), 0.04, 8)
+    k.rod(sf_lv(px + 0.72, 0.1, pz - 0.2), sf_lv(px + 0.80, 0.55, pz - 0.18), 0.04, 8)
+    b = k.put(sf_on_lv(-0.75, SF_S1, -3.05, 0.0).then(turn_z(0.08)))
+    k.sf_hydrant()
+    k.at = b
+
+    let tip = sf_reach(1, SF_DUST_TIP)
+    let head = tip.add(v3(0.16, -0.16, 0.26))
+    let foot = sf_lv(0.35, SF_S1 + 0.42, -3.0)
+    k.sf_fallen_signal(foot, head, v3(0.25, 0.5, 1.0), 1.0)
+    b = k.put(shift(head.x + 0.12, SF_PIT, head.z - 0.05).then(turn_y(0.5)).then(turn_z(0.10)))
+    k.use(CEMENT_PLAIN, CONCRETE)
+    k.block(0.0, -0.05, 0.0, 0.6, 0.30, 0.34)
+    k.at = b
+    k.sf_heap(v3(head.x + 0.35, SF_PIT - 0.03, head.z - 0.25), v3(0.5, 0.26, 0.4), SF_SOILS + 4, 0.0, 31)
+    b = k.put(shift(foot.x + 0.12, SF_PIT + SF_S1, foot.z - 0.02).then(turn_y(0.6)).then(turn_z(-0.35)))
+    k.use(CEMENT_PLAIN, CONCRETE)
+    k.taper(0.0, -0.1, 0.0, 0.46, 0.42, 0.55, 0.34, 0.32)
+    k.at = b
+    k.sf_heap(v3(foot.x + 0.2, SF_PIT + SF_S1 - 0.03, foot.z), v3(0.6, 0.32, 0.4), SF_SOILS + 7, 0.0, 32)
+    for i in 0..6 {
+        let p = v3(foot.x + 0.45 + 0.12 * f(i % 3), SF_PIT + SF_S1 + 0.05, foot.z + 0.18 - 0.1 * f(i / 3))
+        b = k.put(shift(p.x, p.y, p.z).then(turn_y(f(i) * 1.3)).then(turn_z(0.3 * sin(f(i)))))
+        k.use(CEMENT_PLAIN, CONCRETE)
+        k.block(0.0, -0.05, 0.0, 0.16, 0.10 + 0.03 * f(i % 2), 0.12)
+        k.at = b
+    }
+
+    b = k.put(sf_on_lv(0.45, 0.14, -0.28, 0.5).then(turn_z(1.35)).then(shift(0.0, -0.2, 0.0)))
+    k.sf_cone()
+    k.at = b
+    b = k.put(sf_on_lv(1.55, 0.02, -0.42, 0.3))
+    k.sf_cone()
+    k.at = b
+}
+
+fn Kit.sf_trench(mut k: Kit) {
+    k.sf_grid(-2.84, -1.86, 3, 3, 0.54, SF_PIT)
+    let tip = sf_reach(0, SF_KNEEL_TIP)
+    k.sf_heap(v3(tip.x, SF_PIT - 0.02, tip.z), v3(0.30, 0.09, 0.26), SF_SOILS + 4, 0.0, 41)
+    let b = k.put(shift(tip.x + 0.03, SF_PIT + 0.09, tip.z).then(turn_x(0.25)))
+    k.sf_steering(0.17)
+    k.at = b
+    b = k.put(sf_on_lv(-1.42, 0.0, -0.52, 0.3).then(turn_x(0.2)))
+    k.sf_wheel_trim(0.17)
+    k.at = b
+    b = k.put(sf_on_lv(-1.98, 0.01, -1.64, -0.3))
+    k.sf_numplate(GINKGO)
+    k.at = b
+    for i in 0..3 { k.sf_can(sf_lv(-1.58 + 0.13 * f(i), 0.04, -1.02 - 0.1 * f(i % 2)), 0.7 * f(i), [VERMILION, MALACHITE, CERULEAN][i]) }
+    b = k.put(sf_on_lv(-2.55, 0.0, -0.45, 0.8))
+    k.sf_trowel()
+    k.at = b
+    k.sf_brush(sf_lv(-2.65, 0.03, -1.7), v3(1.0, 0.0, 0.3), 1.0)
+    k.sf_ranging(sf_lv(-2.2, 0.03, -0.36), sf_lv(-1.78, 0.03, -0.36), 5, 0.02, CHARCOAL)
+    k.sf_flag(sf_lv(-1.27, 0.0, -0.70), 0.35, VERMILION)
+    k.sf_flag(sf_lv(-1.62, 0.0, -1.28), 0.35, GINKGO)
+    k.sf_flag(sf_lv(-2.18, 0.0, -1.84), 0.35, COBALT)
+    b = k.put(sf_frame_of(SF_KNEELER))
+    k.use(CANVAS, COBALT)
+    k.box(-0.2, 0.0, -0.3, 0.2, 0.03, 0.2)
+    k.at = b
+    k.sf_pail(-2.3, SF_PIT, -2.25, 1.2, CHARCOAL)
+    k.sf_tray(sf_lv(-0.70, 0.03, -0.40), 0.25, 2)
+    k.sf_pail(-0.15, SF_PIT + 0.02, -0.45, 1.1, VERMILION)
+}
+
+fn Kit.sf_sifting(mut k: Kit) {
+    let under = sf_reach(2, v3(0.0, 0.0, SF_SIEVE_AT.z))
+    k.sf_heap(v3(under.x, under.y - 0.02, under.z), v3(0.36, 0.26, 0.34), SF_SOILS + 9, 0.0, 51)
+    let b = k.put(sf_frame_of(SF_SIFTER))
+    k.use(OAK, CEDAR)
+    for m in [-0.17f32, 0.17] {
+        k.strut(v3(m, 0.0, 0.20), v3(m, 0.54, 0.28), 0.04, 0.04)
+        k.strut(v3(m, 0.0, 0.60), v3(m, 0.54, 0.50), 0.04, 0.04)
+        k.strut(v3(m, 0.54, 0.14), v3(m, 0.54, 0.60), 0.04, 0.04)
+    }
+    k.at = b
+    let p = sf_lv(-3.65, SF_S1, -2.75)
+    k.sf_sheerlegs(p, 1.75, 0.62)
+    k.sf_heap(p.add(v3(0.0, -0.02, 0.0)), v3(0.42, 0.28, 0.40), SF_SOILS + 5, 0.0, 52)
+    b = k.put(shift(p.x, p.y + 0.72, p.z).then(turn_y(0.3)))
+    let e = k.put(turn_z(0.08))
+    k.sf_sieve(0.62, 0.46, true)
+    for q in [v2(-0.3, -0.22), v2(0.3, -0.22), v2(0.3, 0.22), v2(-0.3, 0.22)] { k.mark([v3(q.x, 0.1, q.y), v3(0.056, 0.70, 0.0)], 1.4, 7) }
+    k.at = e
+    k.mark([v3(0.0, 0.70, 0.0), v3(0.0, 1.02, 0.0)], 1.8, 7)
+    k.at = b
+    b = k.put(sf_on_lv(-3.25, SF_S1, -0.50, 0.0)); k.sf_riddle(0.2); k.at = b
+    b = k.put(sf_on_lv(-3.22, SF_S1 + 0.09, -0.52, 0.0).then(turn_z(0.12))); k.sf_riddle(0.18); k.at = b
+    k.sf_pail(-3.75, SF_PIT + SF_S1, -0.55, 1.3, COBALT)
+    k.sf_pail(-4.05, SF_PIT + SF_S1, -0.80, 1.2, CHARCOAL)
+    k.sf_tray(sf_lv(-3.3, SF_S1, -1.95), 1.3, 1)
+    k.sf_tool(sf_lv(-4.1, SF_S1 - 0.05, -2.05), sf_lv(-4.24, SF_S1 + 1.2, -2.15), 2)
+    k.sf_pick(sf_lv(-3.0, SF_S1 + 0.75, -3.6), sf_lv(-3.5, SF_S1 + 0.25, -3.55))
+    k.sf_heap(sf_lv(-3.6, SF_S1 - 0.03, -3.6), v3(0.5, 0.35, 0.3), SF_SOILS + 9, 0.0, 53)
+}
+
+fn Kit.sf_survey(mut k: Kit) {
+    k.sf_tripod(sf_reach(3, SF_SCAN_AT), SF_SURVEYOR.3)
+    k.sf_crate(-4.05, SF_PIT + SF_S2, -4.62, 0.46, 0.26, 0.34, 0.3, 9)
+    k.use(ENAMEL, SAFFRON)
+    for i in 0..2 { k.block(-4.14 + 0.17 * f(i), SF_PIT + SF_S2 + 0.22, -4.62, 0.12, 0.08, 0.18) }
+    k.sf_target(sf_lv(0.2, SF_S2, -3.62), 0.75, -0.6)
+    k.sf_ranging(sf_lv(-4.6, SF_S3, -5.3), sf_lv(-4.6, SF_S3 + 1.5, -5.3), 8, 0.025, VERMILION)
+    k.sf_ranging(sf_lv(-2.75, 0.0, -2.3), sf_lv(-2.75, 1.5, -2.3), 6, 0.022, VERMILION)
+
+    let b = k.put(sf_on_lv(-1.45, SF_S3, -4.72, 0.0))
+    k.sf_finds_table(1.4)
+    k.at = b
+    k.sf_crate(-2.55, SF_PIT + SF_S3, -5.25, 0.46, 0.28, 0.36, 0.2, 9)
+    k.sf_tray(sf_lv(-2.55, SF_S3 + 0.26, -5.25), 0.1, 1)
+
+    k.sf_face_grid(-1.5, SF_PIT + SF_S1 + 0.07, 4, 1, 0.42, -3.26)
+    k.sf_face_grid(-2.1, SF_PIT + SF_S2 + 0.07, 6, 1, 0.42, -3.86)
+    for q in [v3(-1.3, 0.78, -3.25), v3(-0.45, 0.78, -3.25), v3(-1.05, 1.33, -3.85), v3(0.2, 1.33, -3.85), v3(-1.9, 1.33, -3.85)] { k.sf_tag(sf_lv(q.x, q.y, q.z)) }
+    k.sf_ladder(sf_lv(-2.45, SF_S1, -3.62), sf_lv(-2.45, SF_S2, -3.92), 0.42)
+    k.sf_ladder(sf_lv(-4.45, SF_S2, -4.6), sf_lv(-4.45, SF_S3, -4.92), 0.42)
+
+    b = k.put(sf_on_lv(0.15, SF_S3, -4.45, 1.45).then(scale(0.85, 0.85, 0.85)))
+    k.sf_barrow(MALACHITE)
+    k.at = b
+
+    let posts: [V3; 3] = [sf_at(4.25, -1.2), sf_at(4.45, -2.4), sf_at(4.4, -3.6)]
+    for i in 0..3 {
+        k.sf_peg(posts[i], 0.6, VERMILION)
+        if i > 0 { k.cable(posts[i - 1].add(v3(0.0, 0.55, 0.0)), posts[i].add(v3(0.0, 0.55, 0.0)), 0.1) }
+    }
+}
+
+fn Stage.sf_dig_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    s.sf_crew_folk()
+    s.sf_who((Body { woman: true, tall: 1.45 }, Wear { garb: .Shirt, under: WHITE, vest: MALACHITE, legs: KHAKI, boots: true, shoes: UMBER, arms: 1, band: MALACHITE, skin: HONEY, hair: RAVEN, style: .Bob, gloves: CHALK }), sf_lv(-1.30, SF_S3, -5.22), 0.1, Doing { act: .Lean, far: 0.62 })
+    s.rest(Doing { act: .Dog, gait: 0.0, high: 1.3, dye: CHESTNUT, side: -1.0 }, sf_at(3.95, -2.75), -0.8, 12, 3)
+}

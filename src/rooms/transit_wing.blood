@@ -1,0 +1,130 @@
+namespace town
+
+const TN_TRUNK: V3 = V3 { x: 3.55, y: 0.0, z: -4.7 }
+
+fn tn_scr(x: f32, sy: f32, z: f32) -> V3 { v3(x, sy + 0.25 * z, z) }
+
+fn tn_spline(p: [V3], t: f32) -> V3 {
+    let n = p.len()
+    let s = sat(t) * f(n - 1)
+    let i = umin(s.to_u64(), n - 2)
+    let q = s - f(i)
+    let a = p[if i > 0 { i - 1 } else { 0 }]
+    let b = p[i]
+    let c = p[i + 1]
+    let d = p[umin(i + 2, n - 1)]
+    let q2 = q * q
+    let q3 = q2 * q
+    a.mul(-0.5 * q3 + q2 - 0.5 * q).go(b, 1.5 * q3 - 2.5 * q2 + 1.0).go(c, -1.5 * q3 + 2.0 * q2 + 0.5 * q).go(d, 0.5 * q3 - 0.5 * q2)
+}
+
+const TN_BAYS: u64 = 8
+
+fn tn_wing_lead(v: f32) -> V3 { tn_spline([v3(4.05, 6.50, -4.80), v3(3.95, 8.60, -5.20), v3(2.90, 10.30, -5.50), v3(0.60, 11.25, -5.60), v3(-2.40, 11.50, -5.40), v3(-5.00, 11.75, -5.10), v3(-6.80, 12.35, -4.90)], v) }
+fn tn_wing_low(v: f32) -> V3 { tn_spline([v3(3.85, 5.75, -4.50), v3(3.60, 6.30, -4.00), v3(3.00, 6.70, -3.30), v3(2.05, 6.85, -2.50), v3(1.00, 6.92, -1.70), v3(0.00, 6.97, -1.00), v3(-1.00, 7.05, -0.40)], v) }
+fn tn_wing_tip(u: f32) -> V3 { tn_spline([v3(-6.80, 12.35, -4.90), v3(-6.60, 11.00, -4.00), v3(-6.00, 9.70, -3.10), v3(-4.90, 8.60, -2.20), v3(-3.20, 7.70, -1.30), v3(-1.00, 7.05, -0.40)], u) }
+
+fn tn_wing(u: f32, v: f32) -> V3 {
+    let base = tn_wing_lead(v).lerp(tn_wing_low(v), u)
+    let off = tn_wing_tip(u).sub(tn_wing_lead(1.0).lerp(tn_wing_low(1.0), u))
+    let p = base.go(off, v * (0.4 + 0.6 * v))
+    tn_scr(p.x, p.y + 0.25 * sin(PI * u) * sin(PI * v), p.z + 0.4 * sin(PI * u) * sin(PI * v))
+}
+
+fn tn_feather(q: f32) -> f32 { 0.985 - 0.12 * power(q, 1.4) }
+
+fn tn_cells_from(u: f32) -> f32 { 0.20 + 0.10 * (u - 0.3) * (u - 0.3) * 4.0 }
+fn tn_cells_to(u: f32) -> f32 { 0.84 - 0.10 * (1.0 - step(0.0, 0.2, u)) - 0.30 * power(u, 1.4) }
+
+fn tn_zone_v(i: u64, zone: u64, p: f32, q: f32) -> f32 {
+    let u = (f(i) + p) / f(TN_BAYS)
+    let v0: f32 = 0.10
+    let end = tn_feather(p)
+    let a = tn_cells_from(u)
+    let b = min(tn_cells_to(u) - 0.07 * p, end - 0.07)
+    match zone {
+        0 => mix(v0, a, q)
+        1 => mix(a, b, q)
+        2 => mix(b, end, q)
+        _ => mix(v0, end, q)
+    }
+}
+
+fn tn_bay_pt(i: u64, zone: u64, p: f32, q: f32) -> V3 { tn_wing((f(i) + p) / f(TN_BAYS), tn_zone_v(i, zone, p, q)) }
+
+fn Kit.tn_wing_zone(mut k: Kit, i: u64, zone: u64, look: u32, rows: u64) {
+    let um = (f(i) + 0.5) / f(TN_BAYS)
+    let len = tn_wing(um, 0.0).sub(tn_wing(um, 1.0)).len() * 1.15
+    k.skin(4, rows, { _, _ => (look, 0) }, { p, q => v2(tn_zone_v(i, zone, p, q) * len, (f(i) + p) * 0.8) }, { p, q => tn_bay_pt(i, zone, p, q) })
+}
+
+fn Kit.tn_wing_bar(mut k: Kit, i: u64, zone: u64, q: f32, r: f32) {
+    k.tube([tn_bay_pt(i, zone, f(j) / 4.0, q) for j in 0..5], [r], 5)
+}
+
+fn tn_trunk_at(y: f32) -> V3 { v3(TN_TRUNK.x + 0.42 * step(0.0, 5.2, y), y, TN_TRUNK.z) }
+
+fn Kit.tn_wing_body(mut k: Kit, m: TnLooks) {
+    for i in 0..TN_BAYS {
+        let glass = if i % 2 == 0 { m.glass } else { m.glass2 }
+        let fwd = v3(0.0, 0.0, 0.05)
+        if i < TN_BAYS - 1 {
+            k.tn_wing_zone(i, 0, glass, 5)
+            k.tn_wing_zone(i, 1, m.cells, 14)
+            k.tn_wing_zone(i, 2, glass, 8)
+            k.use(STEEL, CHARCOAL)
+            for j in 0..7 { k.tn_wing_bar(i, 1, f(j) / 6.0, if j == 0 || j == 6 { 0.022 } else { 0.013 }) }
+            for j in 1..3 { k.tn_wing_bar(i, 2, f(j) / 3.0, 0.012) }
+            k.tn_wing_bar(i, 0, 0.5, 0.012)
+            k.faint_mark([tn_bay_pt(i, 2, 0.75, 0.40).add(fwd), tn_bay_pt(i, 2, 0.25, 0.60).add(fwd)], 2.4, 1, 0.75)
+            k.faint_mark([tn_bay_pt(i, 2, 0.75, 0.50).add(fwd), tn_bay_pt(i, 2, 0.5, 0.60).add(fwd)], 1.5, 1, 0.6)
+        } else {
+            k.tn_wing_zone(i, 3, glass, 16)
+            k.use(STEEL, CHARCOAL)
+            for j in 1..7 { k.tn_wing_bar(i, 3, f(j) / 7.0, 0.012) }
+        }
+        k.use(m.lam, 0)
+        k.tn_wing_bar(i, 3, 1.0, 0.032)
+        k.tn_wing_bar(i, 3, 0.0, 0.045)
+    }
+    for i in 0..TN_BAYS + 1 {
+        let u = f(i) / f(TN_BAYS)
+        let r = tn_wing(u, 0.0)
+        let lead = tn_wing(u, 0.05).sub(r).norm()
+        let a = mix(-0.6, 3.6, u)
+        let off = v3(cos(a) * 0.2, 0.0, sin(a) * 0.2)
+        let path: Vec<V3> = []
+        let knee = min(r.y - 1.6, 3.4)
+        for j in 0..8 { path.push(tn_trunk_at(mix(0.3, knee, f(j) / 8.0)).add(off)) }
+        let s0 = tn_trunk_at(knee).add(off)
+        let stem = tn_arc(s0, s0.add(v3(0.12, 0.8, 0.0)), r.go(lead, -0.9), r, 10)
+        for j in 0..10 { path.push(stem[j]) }
+        let n: u64 = 40
+        for j in 0..n + 1 { path.push(tn_wing(u, f(j) / f(n))) }
+        let big: f32 = if i == 0 { 2.3 } else if i == TN_BAYS { 1.5 } else { 1.0 }
+        let ws: Vec<f32> = []
+        let ds: Vec<f32> = []
+        for j in 0..path.len() {
+            let t = sat((f(j) - 18.0) / f(n))
+            ws.push(0.03 + 0.18 * big * power(1.0 - t, 1.0))
+            ds.push(mix(0.15, 0.03, t) * (0.7 + 0.3 * big))
+        }
+        k.use(m.lam, 0)
+        k.tn_loft(path, ws, ds, v3(0.0, 0.3, 1.0))
+    }
+}
+
+fn Kit.tn_canopy(mut k: Kit, m: TnLooks) {
+    k.tn_wing_body(m)
+    k.use(m.lam2, 0)
+    k.tube([tn_trunk_at(f(j) * 0.5) for j in 0..10], [mix(0.30, 0.16, f(j) / 9.0) for j in 0..10], 14)
+    let t = TN_TRUNK
+    k.use(m.stone, 0)
+    k.turned(t.x, 0.0, t.z, [v2(0.62, 0.0), v2(0.62, 0.35), v2(0.55, 0.42), v2(0.0, 0.42)], 20)
+    k.use(STEEL, CHARCOAL)
+    k.turned(t.x, 0.42, t.z, [v2(0.44, 0.0), v2(0.40, 0.3), v2(0.3, 0.36)], 16)
+    for h in [1.7f32, 2.6, 3.4] {
+        let c = tn_trunk_at(h)
+        k.turned(c.x, h, c.z, [v2(0.37, 0.0), v2(0.37, 0.12)], 16)
+    }
+}

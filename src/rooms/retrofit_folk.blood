@@ -1,0 +1,209 @@
+namespace town
+
+const RF_P_BASKET: u32 = 0
+const RF_P_HEAD: u32 = 1
+const RF_P_CLIMB: u32 = 2
+const RF_P_CLIMB2: u32 = 3
+const RF_P_SKATE: u32 = 4
+const RF_P_SLIDE: u32 = 5
+const RF_P_OLLIE: u32 = 6
+const RF_P_BELAY: u32 = 7
+const RF_P_SOCK: u32 = 10
+const RF_P_ROTOR: u32 = 11
+
+fn rf_sporty(n: u32, top: u32, legs: u32, hat: u32) -> (Body, Wear) {
+    let (b, w) = citizen(n)
+    (Body { tall: 1.5, woman: b.woman, girth: 1.0 }, Wear { garb: .Shirt, under: top, legs, vest: 0, apron: 0, main: top, arms: 1, collar: 0, band: 0, belt: 0, buttons: 0, shoes: CHARCOAL, glasses: false, hat: if hat > 0 { Hat.Cap } else { Hat.No }, hat_dye: hat, ..w })
+}
+
+fn Kit.rf_figure(mut k: Kit, stage: Stage, who: u32, p: Pose, place: Xf) -> Bones {
+    k.folk = true
+    let q = k.person(stage.folk[who.to_u64()], p, place)
+    k.folk = false
+    q
+}
+
+fn rf_grips(i: u64) -> V3 { [v3(0.36, 1.10, 0.12), v3(-0.38, 0.90, 0.12), v3(0.20, 0.10, 0.10), v3(-0.24, 0.28, 0.10)][i] }
+
+fn rf_climb_pose(t: f32, flip: f32) -> Pose {
+    let g = 0.5 - 0.5 * cos(t * TAU)
+    let up = step(0.15, 0.55, t) * step(0.95, 0.7, t)
+    let sx = flip
+    let lh = rf_grips(0)
+    let rh = rf_grips(1).add(v3(0.02 * up, 0.12 * up, -0.05 * sin(up * PI)))
+    let lf = rf_grips(2)
+    let rf = rf_grips(3)
+    let a = reach(v3((lh.x - 0.03) * sx, lh.y - 0.05, lh.z), v3(1.0, -0.8, -0.2), v3(0.5 * sx, 0.85, 0.2), v3(0.0, 0.0, 1.0), 1)
+    let b = reach(v3((rh.x + 0.04) * sx, rh.y - 0.04, rh.z), v3(0.6, -1.0, -0.2), v3(-0.7 * sx, 0.7, 0.2), v3(0.0, 0.0, 1.0), 1)
+    let f1 = v3(lf.x * sx, lf.y + ANKLE, lf.z)
+    let f2 = v3(rf.x * sx, rf.y + ANKLE, rf.z)
+    Pose {
+        hips: v3(0.03 * sx * g, -0.02 + 0.07 * g, -0.02), hip_turn: v3(0.0, 0.12, 0.05 * sx), chest: v3(0.1 * sx * g, 0.05, -0.08 * sx + 0.1 * sx * g),
+        head: v3(-0.55 * sx * (0.6 + 0.4 * g), -0.10, 0.0),
+        foot_l: if sx > 0.0 { f1 } else { f2 }, foot_r: if sx > 0.0 { f2 } else { f1 },
+        knees: v3(1.0, 0.2, 0.3), out_: v2(0.8, 0.8),
+        left: if sx > 0.0 { a } else { b }, right: if sx > 0.0 { b } else { a },
+        beat: t * TAU, face: if g > 0.5 { .Glad } else { .Calm },
+    }
+}
+
+fn Kit.rf_climber(mut k: Kit, stage: Stage, who: u32, c: V3, t: f32, flip: f32, bag: u32) {
+    let r = rf_gym()
+    let o = r.at(c.x, c.y, c.z)
+    let place = shift(o.x, o.y, o.z).then(turn_y(PI))
+    let q = k.rf_figure(stage, who, rf_climb_pose(t, flip), place)
+    let b = k.put(place.then(q.hips))
+    k.use(FABRIC, CHARCOAL); k.turned(0.0, 0.0, 0.0, [v2(0.125, -0.01), v2(0.128, 0.05)], 16)
+    k.use(FABRIC, bag); k.turned(0.0, -0.08, -0.15, [v2(0.0, 0.0), v2(0.055, 0.01), v2(0.06, 0.11), v2(0.045, 0.12)], 12)
+    k.use(ENAMEL, IVORY); k.ball(v3(0.0, 0.04, -0.15), v3(0.045, 0.015, 0.045), 8)
+    k.at = b
+}
+
+fn Kit.rf_belayer(mut k: Kit, stage: Stage, t: f32) {
+    let r = rf_gym()
+    let o = r.at(RF_BELAY.x, RF_BELAY.y, RF_BELAY.z)
+    let place = shift(o.x, o.y, o.z).then(turn_y(RF_BELAY_TURN))
+    let g = 0.5 - 0.5 * cos(t * TAU)
+    let guide = RF_GUIDE.add(v3(0.0, -0.07 * g, -0.03 * g))
+    let brake = RF_BRAKE.add(v3(-0.03 * g, -0.05 * g, -0.08 * g))
+    let pose = Pose {
+        hips: v3(0.0, -0.02, -0.02), hip_turn: v3(0.0, -0.03, 0.0), chest: v3(0.06 * g, -0.06 - 0.03 * g, 0.0), head: v3(-0.25, -0.28, 0.0),
+        foot_l: v3(0.10, ANKLE, 0.10), foot_r: v3(-0.10, ANKLE, -0.09), knees: v3(0.3, 0.2, 1.0),
+        left: reach(guide, v3(0.8, -0.8, -0.2), v3(-0.2, 0.8, 0.5), v3(-1.0, 0.0, 0.0), 1),
+        right: reach(brake, v3(0.8, -0.3, -0.6), v3(0.0, -0.8, 0.4), v3(1.0, 0.0, 0.0), 1),
+        beat: t * TAU, face: .Calm,
+    }
+    let q = k.rf_figure(stage, 5, pose, place)
+    let b = k.put(place.then(q.hips))
+    k.use(FABRIC, CHARCOAL); k.turned(0.0, 0.0, 0.0, [v2(0.125, -0.01), v2(0.128, 0.05)], 16)
+    k.at = b
+    let c = k.put(shift(r.x, r.y, 0.0))
+    let h1 = rf_belay_at(grip_at(q, 0))
+    let h2 = rf_belay_at(grip_at(q, 1))
+    let dev = rf_belay_at(v3(0.0, 0.52, 0.17))
+    k.use(ENAMEL, RF_CORAL)
+    k.tube([rf_rope_hi(), h1, dev, h2, rf_rope_lo()], [0.011], 5)
+    k.use(STEEL, SILVER); k.ball(dev, v3(0.025, 0.035, 0.025), 6)
+    k.at = c
+}
+
+fn rf_skate_pose(t: f32, crouch: f32, look_: f32) -> Pose {
+    let w = sin(t * TAU)
+    let c = crouch
+    Pose {
+        hips: v3(0.0, -0.06 - 0.16 * c, -0.03 - 0.05 * c), hip_turn: v3(0.25 * look_, 0.15 + 0.3 * c, 0.0), chest: v3(0.2 * look_, 0.12 + 0.2 * c, 0.06 * w),
+        head: v3(0.55 * look_, -0.15 - 0.3 * c, 0.0),
+        foot_l: v3(0.17, ANKLE, 0.0), foot_r: v3(-0.17, ANKLE, 0.0), knees: v3(0.5, 0.1, 1.0), out_: v2(0.35, 0.35),
+        left: reach(v3(0.40, 0.80 - 0.18 * c + 0.06 * w, 0.08), v3(0.3, -1.0, -0.3), v3(1.0, 0.1, 0.2), v3(0.0, -1.0, 0.0), 2),
+        right: reach(v3(-0.40, 0.86 - 0.18 * c - 0.06 * w, 0.02), v3(0.3, -1.0, -0.3), v3(-1.0, 0.2, 0.0), v3(0.0, -1.0, 0.0), 2),
+        wind: v3(-0.05 * look_, 0.0, 0.0), beat: t * TAU, face: .Laugh,
+    }
+}
+
+const RF_RIDE: f32 = 3.42
+fn rf_slide_at(u: f32) -> V3 { rf_chute_at(u) }
+fn Kit.rf_rider(mut k: Kit, stage: Stage, t: f32) {
+    let u = RF_RIDE + 0.04 * sin(t * TAU)
+    let p = rf_slide_at(u)
+    let d = rf_slide_at(u + 0.02).sub(p)
+    let turn = std.f32.atan2(d.x, d.z)
+    let w = sin(t * TAU * 2.0)
+    let who = stage.folk[3].body
+    let hip = 0.12 - HIPS * who.leg()
+    let sh = 0.12 + SHOULDER * who.trunk_long()
+    let pose = Pose {
+        hips: v3(0.0, hip, 0.0), hip_turn: v3(0.0, -0.25, 0.0), chest: v3(0.0, -0.05, 0.05 * w), head: v3(0.0, 0.15, 0.0),
+        foot_l: v3(0.08, 0.14, 0.36), foot_r: v3(-0.08, 0.14, 0.34), tip: v2(0.9, 0.9), knees: v3(0.2, 1.0, 0.2),
+        left: reach(v3(0.30, sh + 0.24 + 0.03 * w, 0.0), v3(1.0, -0.5, 0.0), v3(0.4, 1.0, 0.0), v3(0.0, 0.0, 1.0), 2),
+        right: reach(v3(-0.30, sh + 0.24 - 0.03 * w, 0.0), v3(1.0, -0.5, 0.0), v3(-0.4, 1.0, 0.0), v3(0.0, 0.0, 1.0), 2),
+        wind: v3(0.0, 0.03, -0.08), beat: t * TAU, face: .Laugh,
+    }
+    let slope = std.f32.atan2(-d.y, sqrt(d.x * d.x + d.z * d.z))
+    let face_ = turn * 0.72
+    let place = shift(p.x, p.y + 0.12, p.z + 0.03).then(turn_y(face_)).then(turn_x(slope * 0.35))
+    let look_ = clamp_(-face_ * 0.6, -0.9, 0.9)
+    let _ = k.rf_figure(stage, 3, Pose { head: v3(look_, 0.1, 0.0), ..pose }, place)
+}
+
+fn rf_part(mut k: Kit, i: u64, t: f32, stage: Stage) {
+    match i.to_u32() {
+        RF_P_BASKET => k.rf_zip_basket(t)
+        RF_P_HEAD => { let o = rf_makers().at(RF_PRINT.x, RF_PRINT.y, RF_PRINT.z); let b = k.put(shift(o.x, o.y, o.z).then(scale(RF_PRINT_S, RF_PRINT_S, RF_PRINT_S))); k.rf_printhead(v3(0.07 * sin(t * TAU * 2.0) + 0.02 * sin(t * TAU), 0.36, 0.0), RF_MUSTARD); k.at = b }
+        RF_P_CLIMB => k.rf_climber(stage, 0, RF_CLIMBER, t, 1.0, RF_COBALT)
+        RF_P_CLIMB2 => k.rf_climber(stage, 1, RF_CLIMBER2, t, -1.0, RF_CORAL)
+        RF_P_SKATE => k.rf_skater(stage, t)
+        RF_P_SLIDE => k.rf_rider(stage, t)
+        RF_P_BELAY => k.rf_belayer(stage, t)
+        RF_P_GUITAR => k.rf_guitarist(stage, t)
+        RF_P_REST => k.rf_rester(stage, t)
+        RF_P_SOCK => k.rf_windsock(t)
+        RF_P_ROTOR => k.rf_hrotor(t)
+        _ => k.rf_carver(stage, t)
+    }
+}
+
+fn Stage.rf_put(mut s: Stage, p: (Body, Wear), at: V3, turn: f32, what: Doing) needs { std.tasks.Tasks } {
+    let who = s.dress(rf_dressed(p))
+    s.stay(who, at, turn, what, 12, 4)
+}
+
+fn Stage.rf_watch(mut s: Stage, p: (Body, Wear), i: u64, a: f32, what: Doing) needs { std.tasks.Tasks } {
+    s.rf_put(p, rf_seat(i, a), rf_seat_turn(a) * 0.7, what)
+}
+
+fn rf_folk(mut s: Stage) needs { std.tasks.Tasks } {
+    let _ = s.dress(rf_sporty(3, RF_MUSTARD, CHARCOAL, 0))
+    let _ = s.dress(rf_sporty(6, RF_COBALT, CHALK, 0))
+    let _ = s.dress(rf_sporty(8, RF_MUSTARD, RF_INK, RF_CORAL))
+    let _ = s.dress(rf_dressed(kid(5)))
+    let _ = s.dress(rf_sporty(11, VERMILION, CHARCOAL, RF_COBALT))
+    let _ = s.dress(rf_sporty(4, RF_JADE, CHARCOAL, 0))
+    let _ = s.dress(rf_sporty(15, RF_CHALK, RF_INK, 0))
+    let _ = s.dress(rf_sporty(17, RF_COBALT, RF_CHALK, 0))
+
+    let path: Vec<V3> = []
+    for i in 0..240 { let u = f(i) / 240.0; let g = step(0.08, 0.46, u) * step(0.96, 0.58, u); path.push(rf_zip(mix(0.62, 0.18, g))) }
+    s.travel(RF_P_BASKET, path, 12, 3, 160.0)
+    let mk = rf_makers()
+    s.part(RF_P_HEAD, mk.at(RF_PRINT.x, RF_PRINT.y + 0.45, RF_PRINT.z), 16, 2, 200.0)
+    let gym = rf_gym()
+    s.part(RF_P_CLIMB, gym.at(RF_CLIMBER.x, RF_CLIMBER.y, RF_CLIMBER.z), 16, 4, 200.0)
+    s.part(RF_P_CLIMB2, gym.at(RF_CLIMBER2.x, RF_CLIMBER2.y, RF_CLIMBER2.z), 16, 5, 200.0)
+    s.part(RF_P_SKATE, rf_skate_home(), 24, 3, 160.0)
+    s.part(RF_P_SLIDE, rf_slide_at(RF_RIDE), 12, 3, 200.0)
+    s.part(RF_P_OLLIE, rf_carve_home(), 24, 3, 160.0)
+    s.part(RF_P_BELAY, gym.at(RF_BELAY.x, RF_BELAY.y + 0.5, RF_BELAY.z), 12, 4, 200.0)
+    s.part(RF_P_GUITAR, RF_GUITAR.add(v3(0.0, 0.7, 0.0)), 16, 2, 180.0)
+    s.part(RF_P_REST, rf_rest_at(), 12, 5, 180.0)
+    s.part(RF_P_SOCK, rf_sock_at(), 12, 3, 160.0)
+    s.part(RF_P_ROTOR, rf_rotor_at().add(v3(0.0, 0.9, 0.0)), 16, 2, 160.0)
+
+    let tl = rf_tools()
+    s.rf_put(maker(0), tl.at(1.45, 0.0, -2.08), 0.35, Doing { act: .Chat, side: 1.0 })
+    s.rf_put(citizen(7), tl.at(2.62, 0.0, -1.25), -1.5, holding(.Stand, .Crate, 0))
+    s.rf_put(maker(5), mk.at(RF_ELEC.x - 0.15, 0.0, RF_ELEC.z - 0.45), 0.0, Doing { act: .Tinker, high: SEAT, far: DESK, dye: RF_MUSTARD })
+    s.rf_put(maker(6), mk.at(RF_WRENCH.x, 0.0, RF_WRENCH.z), 1.2, Doing { act: .Tinker, far: 0.56, dye: RF_MUSTARD })
+
+    let ap = rf_flat()
+    s.rf_put(wearing(citizen(9), RF_COBALT), ap.at(RF_SOFA.x - 0.30, 0.0, RF_SOFA.z + 0.05), 0.12, sitting(.Sew, SEAT, 0.6, RF_MUSTARD))
+    s.rf_put(wearing(citizen(14), RF_JADE), ap.at(RF_SOFA.x + 0.32, 0.0, RF_SOFA.z + 0.05), -0.45, Doing { act: .Talk, high: SEAT, side: -1.0 })
+    s.rf_put(wearing(citizen(12), RF_MUSTARD), ap.at(RF_COOK.x, 0.0, RF_COOK.z), RF_COOK_TURN, Doing { act: .Stir, far: 0.80 })
+
+    s.rf_put(rf_sporty(20, RF_MUSTARD, CHARCOAL, 0), RF_DRUMMER, -0.1, Doing { act: .Drum, high: 0.30, dye: RF_COBALT })
+    s.rf_watch(rf_sporty(13, RF_CORAL, RF_INK, RF_MUSTARD), 3, 1.30, sitting(.Cheer, RF_RISE, 0.0, 0))
+    s.rf_watch(wearing(citizen(22), RF_CHALK), 2, 2.30, sitting(.Cheer, RF_RISE, 0.0, 0))
+    s.rf_watch(wearing(citizen(25), RF_COBALT), 4, 1.85, Doing { act: .Talk, high: RF_RISE, side: 1.0 })
+    s.rf_put(rf_sporty(27, RF_MINT, RF_INK, 0), v3(4.45, RF_LOW, -0.75), -0.6, Doing { act: .Jig, side: -1.0 })
+    s.rf_watch(rf_sporty(28, VERMILION, CHALK, RF_MUSTARD), 3, 2.25, sitting(.Cheer, RF_RISE, 0.0, 0))
+
+    s.rf_put(grower(3), rf_packer(), RF_HTURN, Doing { act: .Chop, far: RF_PACK_H })
+    s.rf_put(wearing(citizen(19), RF_COBALT), rf_stocker(), RF_HTURN - 0.5, holding(.Stand, .Crate, MARIGOLD))
+    s.rf_put(grower(5), RF_ROOFER, -1.3, Doing { act: .Kneel, far: 0.30 })
+
+    s.walker(rf_dressed(grower(6)), rf_lv(2), RF_L1 + 0.45, RF_R0 - 0.75, (RF_BZ0 + RF_BZ1) * 0.5, holding(.Stroll, .Crate, SCARLET))
+    s.rf_put(wearing(citizen(16), RF_MUSTARD), RF_GARDENER, -0.9, Doing { act: .Water, dye: RF_CORAL, far: 0.30 })
+    s.rf_put(citizen(18), v3(RF_L1 - 0.42, rf_lv(2), 0.42), 0.5, holding(.Chat, .Linen, RF_COBALT))
+    s.rf_put(kid(2), v3(-0.35, 0.0, 0.45), 0.7, doing(.Wave))
+    s.rf_put(citizen(24), v3(1.85, 0.0, 0.35), -0.8, holding(.Listen, .Basket, RF_MUSTARD))
+    s.rf_put(kid(7), v3(1.15, 0.0, 0.62), 0.5, doing(.Clap))
+}

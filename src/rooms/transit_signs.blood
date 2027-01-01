@@ -1,0 +1,210 @@
+namespace town
+
+@derive(Copy)
+struct TnFlaps { cell: u32, pale: u32, gold: u32, go: u32, stop: u32, sky: u32, deep: u32, slat: u32 }
+
+fn tn_flap_ink(mut k: Kit, c: u32) -> u32 { k.stuff(Look { pale: 1.0, rough: 0.0, glow: 1.2, wash: hex(c), lined: false, edge: 0, line: 0.2 }) }
+
+fn tn_flap_inks(mut k: Kit) -> TnFlaps {
+    TnFlaps { cell: tn_flap_ink(mut k, 0x1b2c33), pale: tn_flap_ink(mut k, 0xfff4dc), gold: tn_flap_ink(mut k, 0xffb83a), go: tn_flap_ink(mut k, 0x5fe39a), stop: tn_flap_ink(mut k, 0xff5a3c), sky: tn_flap_ink(mut k, 0x4fd0d8), deep: tn_flap_ink(mut k, 0x0f3f4c), slat: tn_flap_ink(mut k, 0xf4e6c8) }
+}
+
+fn Kit.tn_dab(mut k: Kit, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    k.flat3(v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z))
+    k.flat3(v3(x0, y0, z), v3(x1, y1, z), v3(x0, y1, z))
+}
+
+const TN_FLAP_PITCH: f32 = 0.74
+fn tn_flap_count(w: f32, h: f32) -> u64 { umax((w / (h * TN_FLAP_PITCH)).to_u64(), 1) }
+
+fn Kit.tn_flaps(mut k: Kit, ink_: TnFlaps, x0: f32, y: f32, z: f32, n: u64, h: f32, tone: u32, seed: u32) {
+    let pitch = h * TN_FLAP_PITCH
+    let w = pitch * 0.86
+    let d = dice(seed)
+    k.use(ink_.cell, 0)
+    let _ = k.fresh()
+    for i in 0..n { let x = x0 + pitch * f(i); k.tn_dab(x, y, x + w, y + h, z) }
+    k.use(tone, 0)
+    let _ = k.fresh()
+    let left = 3 + (d.roll() * 4.0).to_u64()
+    let used = if n <= 3 { n } else { n - (d.roll() * f(n) * 0.3).to_u64() }
+    for i in 0..n {
+        let x = x0 + pitch * f(i)
+        let on = left > 0 && i < used
+        if left == 0 { left = 3 + (d.roll() * 4.0).to_u64() } else { left -= 1 }
+        if on { k.tn_glyph(x + w * 0.18, y + h * 0.15, w * 0.64, h * 0.70, z + 0.004, hash2(i.to_u32(), seed)) }
+    }
+}
+
+fn Kit.tn_glyph(mut k: Kit, x: f32, y: f32, w: f32, h: f32, z: f32, g: u32) {
+    let t = w * 0.32
+    let s = h * 0.24
+    let forms: [u32; 12] = [0x17, 0x0d, 0x0f, 0x1d, 0x15, 0x13, 0x0b, 0x24, 0x1f, 0x1e, 0x0f, 0x2c]
+    let bits = forms[(g % 12).to_u64()]
+    if bits & 1 != 0 { k.tn_dab(x, y, x + t, y + h, z) }
+    if bits & 2 != 0 { k.tn_dab(x + w - t, y, x + w, y + h, z) }
+    if bits & 4 != 0 { k.tn_dab(x, y + h - s, x + w, y + h, z) }
+    if bits & 8 != 0 { k.tn_dab(x, y, x + w, y + s, z) }
+    if bits & 16 != 0 { k.tn_dab(x, y + (h - s) * 0.5, x + w, y + (h + s) * 0.5, z) }
+    if bits & 32 != 0 { k.tn_dab(x + (w - t) * 0.5, y, x + (w + t) * 0.5, y + h, z) }
+}
+
+fn Kit.tn_flap_row(mut k: Kit, ink_: TnFlaps, x0: f32, x1: f32, y: f32, z: f32, h: f32, i: u64, seed: u32) {
+    let lines: [u32; 5] = [ink_.stop, ink_.sky, ink_.gold, ink_.go, ink_.pale]
+    k.use(lines[(i + seed.to_u64()) % 5], 0)
+    k.tn_disc(x0 + h * 0.45, y + h * 0.5, z + 0.004, h * 0.42, 14)
+    let a = x0 + h * 1.25
+    k.tn_flaps(ink_, a, y, z, tn_flap_count(x1 - a, h), h, if i == 0 { ink_.gold } else { ink_.pale }, seed * 31 + i.to_u32() * 7)
+}
+
+fn Kit.tn_flapboard(mut k: Kit, m: TnLooks, x: f32, y: f32, z: f32, w: f32, h: f32, rows: u64, seed: u32) {
+    let a = w * 0.5
+    let b = h * 0.5
+    k.use(m.teal, 0)
+    k.prism(rounded2(x - a, y - b, x + a, y + b, min(0.08, h * 0.2)), z - 0.08, z)
+    k.use(m.red, 0)
+    k.box(x - a + 0.04, y + b - 0.01, z - 0.09, x + a - 0.04, y + b + 0.03, z + 0.02)
+    let pad = min(0.06, h * 0.14)
+    k.use(m.board, 0)
+    k.tn_rect(x - a + pad * 0.7, y - b + pad * 0.7, x + a - pad * 0.7, y + b - pad * 0.7, z + 0.004)
+    let pitch = (h - pad * 2.0) / f(rows)
+    let ink_ = tn_flap_inks(mut k)
+    for i in 0..rows {
+        k.tn_flap_row(ink_, x - a + pad * 1.3, x + a - pad * 1.3, y + b - pad - pitch * (f(i) + 0.88), z + 0.008, pitch * 0.80, i, seed)
+    }
+}
+
+fn Kit.tn_arrow(mut k: Kit, x: f32, y: f32, z: f32, s: f32, ang: f32) {
+    let e = v2(cos(ang), sin(ang))
+    let n = v2(-e.y, e.x)
+    let pts: [V2; 7] = [v2(-0.5, -0.13), v2(0.05, -0.13), v2(0.05, -0.36), v2(0.5, 0.0), v2(0.05, 0.36), v2(0.05, 0.13), v2(-0.5, 0.13)]
+    k.tn_shape([v2(x, y).add(e.mul(p.x * s)).add(n.mul(p.y * s)) for p in pts], z)
+}
+
+fn Kit.tn_stair_sign(mut k: Kit, x: f32, y: f32, z: f32, s: f32, flip: f32) {
+    let pts: Vec<V2> = [v2(-0.5, -0.4)]
+    for i in 0..4 {
+        let a = -0.5 + 0.25 * f(i)
+        let b = -0.2 + 0.2 * f(i)
+        pts.push(v2(a, b))
+        pts.push(v2(a + 0.25, b))
+    }
+    pts.push(v2(0.5, -0.4))
+    k.tn_shape([v2(x + p.x * s * flip, y + p.y * s) for p in pts], z)
+}
+
+fn Kit.tn_train_sign(mut k: Kit, x: f32, y: f32, z: f32, s: f32, ground: u32) {
+    let look = k.look
+    let dye = k.dye
+    k.tn_shape(rounded2(x - 0.32 * s, y - 0.28 * s, x + 0.32 * s, y + 0.46 * s, 0.14 * s), z)
+    for o in [-1.0f32, 1.0] { k.tn_swash([v2(x + o * 0.14 * s, y - 0.26 * s), v2(x + o * 0.30 * s, y - 0.48 * s)], 0.09 * s, 0.09 * s, z) }
+    k.use(ground, 0)
+    k.tn_shape(rounded2(x - 0.22 * s, y + 0.04 * s, x + 0.22 * s, y + 0.32 * s, 0.05 * s), z + 0.004)
+    for o in [-1.0f32, 1.0] { k.tn_disc(x + o * 0.16 * s, y - 0.13 * s, z + 0.004, 0.055 * s, 10) }
+    k.use(look, dye)
+}
+
+fn Kit.tn_wayfind(mut k: Kit, m: TnLooks, x: f32, y: f32, z: f32, w: f32, h: f32, kind: u64) {
+    let a = w * 0.5
+    let b = h * 0.5
+    k.use(m.red, 0)
+    k.box(x - a - 0.05, y - b - 0.05, z, x + a + 0.05, y + b + 0.05, z + 0.03)
+    k.use(m.teal, 0)
+    k.tn_rect(x - a, y - b, x + a, y + b, z + 0.034)
+    let f_ = z + 0.04
+    let rows: u64 = 3
+    let rh = h / 3.0
+    let flip: f32 = if kind % 2 == 0 { 1.0 } else { -1.0 }
+    for i in 0..rows {
+        let cy = y + b - rh * (f(i) + 0.5)
+        let s = rh * 0.68
+        let lead = x - flip * (a - rh * 0.55)
+        let end = x + flip * (a - rh * 0.55)
+        k.use(ENAMEL, [TN_RED, SAFFRON, CREAM][(i + kind) % 3])
+        k.tn_shape(rounded2(lead - s * 0.5, cy - s * 0.5, lead + s * 0.5, cy + s * 0.5, s * 0.18), f_)
+        k.use(m.teal, 0)
+        k.tn_digits(lead - s * 0.17, cy - s * 0.30, s * 0.60, f_ + 0.004, [(i + kind * 2) % 9 + 1])
+        k.use(ENAMEL, IVORY)
+        let px = lead + flip * rh * 0.95
+        if (i + kind) % 2 == 0 { k.tn_train_sign(px, cy, f_, s, m.teal) } else { k.tn_stair_sign(px, cy, f_, s, flip) }
+        let t0 = min(px, end) + rh * 0.55
+        let t1 = max(px, end) - rh * 0.55
+        k.tn_words(t0, t1, cy - rh * 0.12, rh * 0.26, f_, 50 + (i + kind * 5).to_u32())
+        k.use(ENAMEL, SAFFRON)
+        k.tn_arrow(end, cy, f_, s, if flip > 0.0 { if i == 1 { 0.785 } else { 0.0 } } else { if i == 1 { 2.356 } else { PI } })
+        if i > 0 {
+            k.use(ENAMEL, CELADON)
+            k.tn_rect(x - a + 0.05, cy + rh * 0.5 - 0.006, x + a - 0.05, cy + rh * 0.5 + 0.006, f_)
+        }
+    }
+}
+
+fn Kit.tn_sector(mut k: Kit, x: f32, y: f32, z: f32, r0: f32, r1: f32, a0: f32, a1: f32) {
+    let n = umax((abs(a1 - a0) * 8.0).to_u64(), 2)
+    let inner: Vec<V2> = [v2(x + cos(mix(a0, a1, f(i) / f(n))) * r0, y + sin(mix(a0, a1, f(i) / f(n))) * r0) for i in 0..n + 1]
+    let outer: Vec<V2> = [v2(x + cos(mix(a0, a1, f(i) / f(n))) * r1, y + sin(mix(a0, a1, f(i) / f(n))) * r1) for i in 0..n + 1]
+    k.tn_band(inner, outer, z)
+}
+
+fn Kit.tn_slice(mut k: Kit, x: f32, y: f32, z: f32, r: f32, y0: f32, y1: f32, wave: f32) {
+    let n: u64 = 20
+    let lo: Vec<V2> = []
+    let hi: Vec<V2> = []
+    for i in 0..n + 1 {
+        let u = mix(-1.0, 1.0, f(i) / f(n))
+        let px = u * r
+        let lim = sqrt(max(r * r - px * px, 0.0))
+        let wv = wave * sin(u * PI * 1.5)
+        lo.push(v2(x + px, y + clamp_(y0 + wv, -lim, lim)))
+        hi.push(v2(x + px, y + clamp_(y1 + wv, -lim, lim)))
+    }
+    k.tn_band(lo, hi, z)
+}
+
+fn Kit.tn_medallion(mut k: Kit, m: TnLooks, x: f32, y: f32, z: f32, r: f32, bar: f32) {
+    k.use(m.teal, 0)
+    k.tn_coin(x, y, z - 0.10, r * 1.06, 0.10, 48)
+    let n: u64 = 24
+    for i in 0..n {
+        let a0 = f(i) / f(n) * TAU
+        let a1 = f(i + 1) / f(n) * TAU
+        if i % 2 == 0 { k.use(m.cream, 0) } else { k.use(ENAMEL, SAFFRON) }
+        k.tn_sector(x, y, z + 0.006, r * 0.86, r * 1.0, a0 + 0.02, a1 - 0.02)
+    }
+    for i in 0..10 {
+        let a0 = (f(i) + 0.5) / 10.0 * TAU
+        let a1 = (f(i) + 1.5) / 10.0 * TAU
+        k.use(m.red, 0)
+        k.tn_sector(x, y, z + 0.010, r * 0.56, r * 0.82, a0 + 0.018, a1 - 0.018)
+    }
+    k.use(m.cream, 0)
+    k.tn_disc(x, y, z + 0.010, r * 0.53, 40)
+    k.use(m.teal, 0)
+    k.tn_leafmark(x - r * 0.13, y + r * 0.33, z + 0.016, r * 0.30, 2.3)
+    k.tn_leafmark(x + r * 0.13, y + r * 0.33, z + 0.016, r * 0.30, 0.84)
+    k.use(ENAMEL, MALACHITE)
+    k.tn_slice(x, y, z + 0.016, r * 0.53, -r * 0.60, -r * 0.30, r * 0.03)
+    k.use(m.teal, 0)
+    k.prism(rounded2(x - r * bar, y - r * 0.19, x + r * bar, y + r * 0.19, r * 0.06), z + 0.012, z + 0.07)
+    k.use(m.letter, 0)
+    let _ = k.fresh()
+    for i in 0..3 {
+        let cx = x + (f(i) - 1.0) * r * 0.42 * bar / 1.2
+        let s = r * 0.13
+        k.tn_shape([v2(cx - s, y + s), v2(cx - s * 0.2, y + s), v2(cx + s, y), v2(cx - s * 0.2, y - s), v2(cx - s, y - s), v2(cx + s * 0.2, y)], z + 0.075)
+    }
+}
+
+fn Kit.tn_script(mut k: Kit, x0: f32, x1: f32, y: f32, h: f32, z: f32, seed: u32) {
+    let d = dice(seed)
+    let cw = h * 0.66
+    let pitch = cw * 1.38
+    let room = ((x1 - x0) / pitch).to_u64()
+    let n = room - (d.roll() * 2.5).to_u64()
+    let gap = 3 + (d.roll() * 2.0).to_u64()
+    let _ = k.fresh()
+    for i in 0..n {
+        if i == gap { continue }
+        k.tn_glyph(x0 + pitch * f(i), y, cw, h, z, d.seed())
+    }
+}

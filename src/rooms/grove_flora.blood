@@ -1,0 +1,176 @@
+namespace town
+
+fn Kit.gr_grass(mut k: Kit, p: V3, tall: f32, n: u64, tone: f32) {
+    k.use(GR_LEAF, gr_tone(GR_MEADOW, tone + k.dice.sway(0.15)))
+    let _ = k.fresh()
+    let o = v2(0.0, 0.0)
+    let nn = v3(0.0, 0.6, 0.8)
+    for i in 0..n {
+        let a = k.dice.roll() * TAU
+        let out = v3(cos(a), 0.0, sin(a) * 0.6)
+        let l = tall * k.dice.span(0.55, 1.15)
+        let b = p.go(out, tall * 0.15).add(v3(0.0, -0.02, 0.0))
+        let lean = k.dice.span(0.2, 0.7)
+        let m = b.go(out, l * lean * 0.3).add(v3(0.0, l * 0.6, 0.0))
+        let tip = b.go(out, l * lean).add(v3(0.0, l * (1.0 - lean * 0.3), 0.0))
+        let w = v3(max(l * 0.06, 0.012), 0.0, 0.004)
+        if i % 3 == 0 { k.dye = gr_tone(if i % 2 == 0 { GR_MEADOW } else { GR_RUSSETS }, tone + k.dice.sway(0.2)) }
+        k.tri(b.sub(w), b.add(w), m.add(w.mul(0.7)), nn, nn, nn, o, o, o)
+        k.tri(b.sub(w), m.add(w.mul(0.7)), m.sub(w.mul(0.7)), nn, nn, nn, o, o, o)
+        k.tri(m.sub(w.mul(0.7)), m.add(w.mul(0.7)), tip, nn, nn, nn, o, o, o)
+    }
+}
+
+fn Kit.gr_stemline(mut k: Kit, a: V3, b: V3) { k.mark([a, a.lerp(b, 0.5).add(v3(0.02, 0.0, 0.0)), b], 1.4, 7) }
+
+fn Kit.gr_daisy(mut k: Kit, p: V3, up: V3, r: f32, petal: u32, heart: u32, n: u64, droop: f32) {
+    let s = any_square(up)
+    let t = up.cross(s)
+    let o = v2(0.0, 0.0)
+    let spin = k.dice.roll() * TAU
+    k.use(PETAL, petal)
+    let _ = k.fresh()
+    for i in 0..n {
+        let a = spin + f(i) / f(n) * TAU
+        let e = s.mul(cos(a)).go(t, sin(a))
+        let c = up.cross(e)
+        let w = r * 2.6 / f(n) + r * 0.08
+        let m = p.go(e, r * 0.6).go(up, -droop * r * 0.4)
+        let tip = p.go(e, r).go(up, -droop * r)
+        k.tri(p, m.go(c, -w), m.go(c, w), up, up, up, o, o, o)
+        k.tri(m.go(c, w), m.go(c, -w), tip, up, up, up, o, o, o)
+    }
+    k.dye = heart
+    let _ = k.fresh()
+    let h = p.go(up, r * 0.08)
+    let q = r * (0.28 + droop * 0.15)
+    for i in 0..6 {
+        let a = f(i) / 6.0 * TAU
+        let b = f(i + 1) / 6.0 * TAU
+        k.tri(h.go(up, q * (0.6 + droop)), h.go(s, cos(a) * q).go(t, sin(a) * q), h.go(s, cos(b) * q).go(t, sin(b) * q), up, up, up, o, o, o)
+    }
+}
+
+fn Kit.gr_flowers(mut k: Kit, p: V3, tall: f32, n: u64, kind: u64) {
+    k.gr_grass(p, tall * 0.6, 7, 0.45)
+    for i in 0..n {
+        let a = f(i) * 2.4 + k.dice.roll()
+        let spread_ = tall * 0.35 * sqrt((f(i) + 0.5) / f(n))
+        let foot = p.add(v3(cos(a) * spread_ * 0.5, 0.0, sin(a) * spread_ * 0.4))
+        let h = tall * k.dice.span(0.7, 1.15)
+        let tip = foot.add(v3(cos(a) * spread_ * 0.7, h, sin(a) * spread_ * 0.5))
+        let face = v3(cos(a) * 0.4 + k.dice.sway(0.2), 0.8, 0.8).norm()
+        k.gr_stemline(foot, tip)
+        k.use(GR_LEAF, gr_tone(GR_SAGES, k.dice.span(0.4, 0.8)))
+        k.leaf(foot.lerp(tip, 0.3), v3(cos(a), 0.6, 0.3).norm(), v3(0.0, 0.6, 0.8).norm(), tall * 0.35, tall * 0.12)
+        let r = clamp_(tall * 0.17, 0.045, 0.10)
+        match kind % 7 {
+            0 => k.gr_daisy(tip, face, r * 1.15, if i % 3 == 0 { MAUVE } else { GR_CONE }, RUST, 11, 0.7)
+            1 => {
+                let c = [GR_LUPIN, GR_LUPIN2, HEATHER, WISTERIA][(i + (abs(p.x) * 3.0).to_u64()) % 4]
+                for j in 0..7 {
+                    let g = f(j) / 7.0
+                    k.use(PETAL, if j > 4 { GR_LUPIN2 } else { c })
+                    let q = tip.lerp(foot, 0.42 * (1.0 - g)).add(v3(0.012 * gr_sign(j), 0.0, 0.0))
+                    let s = r * 0.55 * (1.0 - g * 0.6)
+                    k.ball(q, v3(s, s * 0.8, s), 6)
+                }
+            }
+            2 => k.gr_daisy(tip, face, r * 0.85, IVORY, MUSTARD, 10, 0.1)
+            3 => k.gr_daisy(tip, face, r, if i % 2 == 0 { MUSTARD } else { MARIGOLD }, UMBER, 10, 0.3)
+            4 => k.gr_daisy(tip, face, r * 1.05, if i % 3 == 0 { MULBERRY } else { MADDER }, MUSTARD, 12, 0.2)
+            5 => {
+                k.use(PETAL, if i % 2 == 0 { OATMEAL } else { BUTTER })
+                for j in 0..6 { let b = f(j) * 1.05; k.ball(tip.add(v3(cos(b) * r * 0.6, 0.01 * f(j % 2), sin(b) * r * 0.5)), v3(r * 0.45, r * 0.2, r * 0.45), 6) }
+            }
+            _ => k.gr_daisy(tip, face, r * 0.9, if i % 2 == 0 { GR_LUPIN } else { GR_LUPIN2 }, MUSTARD, 12, 0.0)
+        }
+    }
+}
+fn Kit.gr_hosta(mut k: Kit, p: V3, s: f32, colors: [u32]) {
+    let spin = k.dice.roll() * TAU
+    for i in 0..11 {
+        let a = spin + f(i) * 2.4
+        let g = f(i) / 11.0
+        let out = v3(cos(a), 0.0, sin(a))
+        let e = out.add(v3(0.0, 0.35 + g * 1.1, 0.0)).norm()
+        let n = v3(0.0, 1.0, 0.4).go(out, -0.4).norm()
+        k.use(GR_LEAF, gr_tone(colors, 0.75 - g * 0.6 + k.dice.sway(0.1)))
+        let _ = k.fresh()
+        k.gr_leaf(p.add(v3(0.0, s * 0.1 * g, 0.0)), e, n.go(e, -n.dot(e)).norm(), s * (1.0 - g * 0.3), s * 0.26)
+    }
+}
+
+fn Kit.gr_bush(mut k: Kit, p: V3, r: f32, colors: [u32]) {
+    k.gr_cloud(p.add(v3(0.0, r * 0.6, 0.0)), v3(r, r * 0.75, r * 0.8), colors, 0.08, clamp_(r * 0.28, 0.06, 0.13), 2.6)
+}
+
+fn Kit.gr_berries(mut k: Kit, p: V3, r: f32, one: u32, two: u32, colors: [u32]) {
+    k.gr_cloud(p.add(v3(0.0, r * 0.6, 0.0)), v3(r, r * 0.75, r * 0.8), colors, 0.15, clamp_(r * 0.26, 0.06, 0.12), 3.0)
+    let c = p.add(v3(0.0, r * 0.6, 0.0))
+    let n = (r * 40.0).to_u64() + 6
+    for i in 0..n {
+        let o = v3(k.dice.sway(1.2), k.dice.span(-0.4, 0.9), k.dice.span(0.2, 1.0)).norm()
+        let q = c.add(o.per(v3(r, r * 0.75, r * 0.8)).mul(1.12))
+        k.use(GR_FRUIT, if i % 4 == 0 { two } else { one })
+        let s = clamp_(r * 0.075, 0.022, 0.036)
+        for j in 0..4 { k.ball(q.add(v3((f(j % 2) - 0.5) * s * 1.8 + f(j / 2) * s * 0.5, -f(j / 2) * s * 1.6 - f(j % 2) * s * 0.4, 0.0)), v3(s, s, s), 6) }
+    }
+}
+
+fn Kit.gr_fruit(mut k: Kit, p: V3, r: f32, c: u32, kind: u64) {
+    k.use(GR_FRUIT, c)
+    if kind == 1 {
+        k.ball(p, v3(r * 0.9, r * 0.95, r * 0.9), 8)
+        k.ball(p.add(v3(0.0, r * 0.8, 0.0)), v3(r * 0.55, r * 0.7, r * 0.55), 7)
+    } else { k.ball(p, v3(r, r * 0.92, r), 8) }
+    if r > 0.045 { k.touch([p.add(v3(-r * 0.45, r * 0.35, r * 0.85)), p.add(v3(-r * 0.3, r * 0.5, r * 0.85))], 2.2, 1, 1, 0.8) }
+}
+
+fn Kit.gr_orchard(mut k: Kit, p: V3, tall: f32, wide: f32, colors: [u32], one: u32, two: u32, kind: u64, seed: u32) {
+    let d = dice(seed)
+    let r = 0.07 + tall * 0.025
+    let fork = p.add(v3(d.sway(0.12), tall * 0.36, 0.0))
+    k.use(GR_BARK, 0)
+    let _ = k.gr_bough([p.add(v3(0.0, -0.15, 0.0)), p.add(v3(0.03, tall * 0.15, 0.0)), fork, fork.add(v3(0.0, 0.2, 0.0))], r * 1.35, r * 0.8, 12)
+    let crown = p.add(v3(fork.x - p.x, tall * 0.66, 0.0))
+    let cr = v3(wide * 0.5, tall * 0.30, wide * 0.36)
+    let lobes: Vec<(V3, f32)> = [(crown.add(v3(0.0, cr.y * 0.45, -0.1)), 0.55)]
+    for i in 0..6 {
+        let a = f(i) / 6.0 * TAU + d.sway(0.25) + 0.3
+        lobes.push((crown.add(v3(cos(a) * cr.x * 0.62, sin(a) * cr.y * 0.42 - cr.y * 0.1, d.sway(0.5) * cr.z)), d.span(0.40, 0.52)))
+    }
+    for i in 0..lobes.len() {
+        let e = lobes[i].0
+        k.use(GR_BARK, 0)
+        let mid = fork.lerp(e, 0.5).add(v3((e.x - fork.x) * 0.15, 0.05, 0.0))
+        k.gr_limb([fork.add(v3(0.0, -0.1, 0.0)), mid, e], r * 0.7, r * 0.2, 4, 8)
+    }
+    for i in 0..lobes.len() {
+        let e = lobes[i].0
+        let s = lobes[i].1
+        let lr = v3(cr.x * s * 1.05, cr.y * s * 1.25, cr.z * s * 1.2)
+        let tone = 0.12 - (e.y - crown.y) / cr.y * 0.25 + (e.x - crown.x) / cr.x * 0.12
+        k.gr_cloud(e, lr, colors, tone, clamp_(wide * 0.04, 0.09, 0.14), 2.6)
+        if one == 0 { continue }
+        let fr = clamp_(wide * 0.024, 0.05, 0.085) * (if kind == 2 { 0.8 } else { 1.0 })
+        for j in 0..7 {
+            let o = v3(d.sway(0.95), d.span(-0.85, 0.6), d.span(0.45, 1.0)).norm()
+            k.gr_fruit(e.add(o.per(lr).mul(1.15)), fr * d.span(0.9, 1.1), if j % 3 == 0 { two } else { one }, kind)
+        }
+    }
+}
+
+fn Kit.gr_fallen(mut k: Kit, p: V3, s: f32, c: u32) {
+    let a = k.dice.roll() * TAU
+    let e = v3(cos(a), k.dice.span(0.0, 0.25), sin(a)).norm()
+    let n = v3(k.dice.sway(0.3), 1.0, 0.35).norm()
+    k.use(GR_LEAF, c)
+    let _ = k.fresh()
+    k.gr_leaf(p.go(e, -s * 0.6), e, n, s * 1.3, s * 0.42)
+}
+
+fn gr_litter_hue(x: f32, r: f32) -> u32 {
+    let h = if x > 4.6 { (r * 1.99).to_u64() } else { [0u64, 1, 2, 3, 3, 2, 1, 4, 7][umin((r * 9.0).to_u64(), 8)] }
+    gr_hue(h)[1 + umin((gr_fract(r * 17.3) * 4.0).to_u64(), 3)]
+}

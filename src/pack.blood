@@ -1,0 +1,202 @@
+namespace town
+
+const PATCH: u64 = 256
+pub const FINE: f32 = 4.0
+pub const EDGE: f32 = 64.0
+pub const WIDE: f32 = 6.0
+pub const PATCH_HEAD: u64 = 16
+pub const STROKE_HEAD: u64 = 8
+pub fn put16(mut b: Vec<u8>, v: u64) { b.push((v & 255).to_u8()); b.push(((v >> 8) & 255).to_u8()) }
+pub fn put32(mut b: Vec<u8>, v: u64) { put16(mut b, v & 65535); put16(mut b, (v >> 16) & 65535) }
+
+@inline(always)
+pub fn get16(b: [u8], at: u64) -> u64 { b[at].to_u64() | (b[at + 1].to_u64() << 8) }
+pub fn get32(b: [u8], at: u64) -> u64 { get16(b, at) | (get16(b, at + 2) << 16) }
+fn whole(x: f32, most: f32) -> u64 { min(max(x + 0.5, 0.0), most).to_u64() }
+struct Piles { notes: Vec<u8>, parts: Vec<Vec<u8>>, x: i64 = 0, y: i64 = 0, patches: u64 = 0, strokes: u64 = 0, steps: u64 = 0 }
+
+fn Piles.fold(mut b: Piles, dabs: [Dab], s: Stroke, when: u64) -> u64 {
+    let xs: Vec<i64> = []
+    let ys: Vec<i64> = []
+    let ws: Vec<u64> = []
+    for q in dabs {
+        let x = whole((q.x + EDGE) * FINE, 65535.0).to_i64()
+        let y = whole((q.y + EDGE) * FINE, 65535.0).to_i64()
+        let w = whole(q.w * WIDE, 255.0)
+        if xs.len() > 0 {
+            let n = xs.len() - 1
+            let ax = xs[n]
+            let ay = ys[n]
+            let aw = ws[n].to_i64()
+            let far = std.num.max(std.num.max(x - ax, ax - x), std.num.max(y - ay, ay - y))
+            let hops = (far + 126) / 127
+            for h in 1..hops {
+                xs.push(ax + (x - ax) * h / hops)
+                ys.push(ay + (y - ay) * h / hops)
+                ws.push((aw + (w.to_i64() - aw) * h / hops).to_u64())
+            }
+        }
+        xs.push(x)
+        ys.push(y)
+        ws.push(w)
+    }
+    let at: u64 = 0
+    let made: u64 = 0
+    while at + 1 < xs.len() {
+        let n = umin(xs.len() - at, 255)
+        let dx = (xs[at] - b.x + 65536).to_u64() & 65535
+        let dy = (ys[at] - b.y + 65536).to_u64() & 65535
+        b.x = xs[at]
+        b.y = ys[at]
+        b.parts[0].push(n.to_u8())
+        b.parts[1].push(s.ink.to_u8())
+        b.parts[2].push((whole(s.strong * 255.0, 255.0) / 8 * 8).to_u8())
+        b.parts[3].push((when / 4 * 4).to_u8())
+        b.parts[4].push((dx & 255).to_u8())
+        b.parts[4].push((dy & 255).to_u8())
+        b.parts[5].push((dx >> 8).to_u8())
+        b.parts[5].push((dy >> 8).to_u8())
+        for i in 1..n {
+            b.parts[6].push((xs[at + i] - xs[at + i - 1] + 128).to_u8())
+            b.parts[7].push((ys[at + i] - ys[at + i - 1] + 128).to_u8())
+        }
+        for i in 0..n { b.parts[8].push(ws[at + i].to_u8()) }
+        b.strokes += 1
+        b.steps += n - 1
+        made += 1
+        at += n - 1
+    }
+    made
+}
+
+pub fn unfold_lines(b: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    if b.len() < 12 { return out }
+    let patches = get32(b, 0)
+    let n = get32(b, 4)
+    let m = get32(b, 8)
+    if b.len() != 12 + patches * 12 + n * 8 + m * 3 + n { return out }
+    let ns = 12 + patches * 12
+    let inks = ns + n
+    let strongs = inks + n
+    let whens = strongs + n
+    let low = whens + n
+    let high = low + n * 2
+    let sx = high + n * 2
+    let sy = sx + m
+    let ws = sy + m
+    out.reserve(patches * PATCH_HEAD + n * (STROKE_HEAD + 1) + m * 3)
+    let i: u64 = 0
+    let step_: u64 = 0
+    let wide: u64 = 0
+    let x: u64 = 0
+    let y: u64 = 0
+    for p in 0..patches {
+        let head = 12 + p * 12
+        let from = out.len()
+        put32(mut out, 0)
+        for q in 0..8 { out.push(b[head + q]) }
+        put32(mut out, get16(b, head + 8))
+        for _ in 0..get16(b, head + 10) {
+            let count = b[ns + i].to_u64()
+            x = (x + b[low + i * 2].to_u64() + (b[high + i * 2].to_u64() << 8)) & 65535
+            y = (y + b[low + i * 2 + 1].to_u64() + (b[high + i * 2 + 1].to_u64() << 8)) & 65535
+            put16(mut out, x)
+            put16(mut out, y)
+            out.push(b[ns + i])
+            out.push(b[inks + i])
+            out.push(b[strongs + i])
+            out.push(b[whens + i])
+            for q in 0..count - 1 { out.push(b[sx + step_ + q]); out.push(b[sy + step_ + q]) }
+            for q in 0..count { out.push(b[ws + wide + q]) }
+            step_ += count - 1
+            wide += count
+            i += 1
+        }
+        let long = out.len() - from - PATCH_HEAD
+        for q in 0..4 { out[from + q] = ((long >> (q * 8)) & 255).to_u8() }
+    }
+    out
+}
+
+fn moment(kind: u64, y: f32, h: f32, chance: f32) -> u64 {
+    let climb = 1.0 - sat(y / h)
+    let t = match kind {
+        0 => 0.24 + climb * 0.42 + chance * 0.20
+        1 => climb * 0.44 + chance * 0.10
+        2 => 0.10 + climb * 0.44 + chance * 0.12
+        3 => 0.30 + climb * 0.44 + chance * 0.14
+        _ => 0.84 + chance * 0.15
+    }
+    whole(t * 255.0, 255.0)
+}
+
+pub fn fold_lines(d: Drawn) -> Vec<u8> {
+    let b = Piles { notes: [], parts: [] }
+    for i in 0..9 { b.parts.push([]) }
+    let across = d.fr.w / PATCH + 1
+    let down = d.fr.h / PATCH + 1
+    let dabs = d.lines.dabs
+    let some: Vec<Dab> = []
+    for kind in 0..5 {
+        let from = d.kinds[kind]
+        let to = if kind == 4 { d.lines.strokes.len() } else { d.kinds[kind + 1] }
+        let piles: Vec<Vec<u32>> = []
+        for i in 0..across * down { piles.push([]) }
+        for i in from..to {
+            let s = d.lines.strokes[i]
+            let m = dabs[(s.from + s.count / 2).to_u64()]
+            let px = umin(max(m.x, 0.0).to_u64() / PATCH, across - 1)
+            let py = umin(max(m.y, 0.0).to_u64() / PATCH, down - 1)
+            piles[py * across + px].push(i.to_u32())
+        }
+        let luck = dice(77 + kind.to_u32())
+        for pile in piles {
+            if pile.len() == 0 { continue }
+            let x0: f32 = 1.0e9
+            let y0: f32 = 1.0e9
+            let x1: f32 = -1.0e9
+            let y1: f32 = -1.0e9
+            let made: u64 = 0
+            for i in pile {
+                let s = d.lines.strokes[i.to_u64()]
+                for q in s.from.to_u64()..(s.from + s.count).to_u64() {
+                    let a = dabs[q]
+                    x0 = min(x0, a.x - a.w)
+                    y0 = min(y0, a.y - a.w)
+                    x1 = max(x1, a.x + a.w)
+                    y1 = max(y1, a.y + a.w)
+                }
+                lean(dabs, s, 0.30, 0.45, mut some)
+                made += b.fold(some, s, moment(kind, dabs[s.from.to_u64()].y, f(d.fr.h), luck.roll()))
+            }
+            put16(mut b.notes, whole(x0 + EDGE - 1.0, 65535.0))
+            put16(mut b.notes, whole(y0 + EDGE - 1.0, 65535.0))
+            put16(mut b.notes, whole(x1 + EDGE + 1.0, 65535.0))
+            put16(mut b.notes, whole(y1 + EDGE + 1.0, 65535.0))
+            put16(mut b.notes, kind)
+            put16(mut b.notes, made)
+            b.patches += 1
+        }
+    }
+    let out: Vec<u8> = []
+    put32(mut out, b.patches)
+    put32(mut out, b.strokes)
+    put32(mut out, b.steps)
+    for q in b.notes { out.push(q) }
+    for part in b.parts { for q in part { out.push(q) } }
+    out
+}
+
+pub fn wash_picture(w: Wash) -> image.Image needs { std.tasks.Tasks } {
+    let out = Vec.filled<u8>(w.d.len() * 4, 255)
+    std.tasks.par_for_chunks_mut(mut out, 65536, { b, mut run =>
+        for i in 0..run.len() / 4 {
+            let d = w.d[b * 16384 + i]
+            run[i * 4] = (to_screen(std.f32.exp(-d.x)) * 255.0 + 0.5).to_u8()
+            run[i * 4 + 1] = (to_screen(std.f32.exp(-d.y)) * 255.0 + 0.5).to_u8()
+            run[i * 4 + 2] = (to_screen(std.f32.exp(-d.z)) * 255.0 + 0.5).to_u8()
+        }
+    })
+    image.Image { w: w.w.to_u32(), h: w.h.to_u32(), pixels: out }
+}

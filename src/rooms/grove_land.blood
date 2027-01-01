@@ -1,0 +1,118 @@
+namespace town
+
+const GR_YARD_Y: f32 = 0.34
+const GR_GATE: f32 = 0.55
+
+fn gr_land(x: f32, z: f32) -> f32 {
+    let back = max(-z - 0.4, 0.0)
+    let rise = 0.32 + 0.10 * back + 0.08 * max(back - 7.0, 0.0)
+    let hills = 1.6 * gr_hump(x, z, -10.0, -15.0, 6.0, 4.5) + 1.4 * gr_hump(x, z, 14.0, -17.0, 5.0, 4.5) + 0.75 * gr_hump(x, z, 1.1, -9.6, 2.6, 2.2)
+    let wild = rise + hills + 0.05 * step(0.3, 2.5, back) * noise2(x * 0.5, z * 0.6, 31)
+    let yard = GR_YARD_Y + 0.025 * noise2(x * 0.7, z * 0.8, 31) * step(0.2, 1.0, back)
+    mix(yard, wild, step(5.5, 10.5, -z))
+}
+
+fn gr_ways() -> Vec<Vec<V3>> {
+    [
+        curve([v3(GR_GATE, 0.0, 0.1), v3(0.5, 0.0, -0.8), v3(0.3, 0.0, -1.6), v3(0.2, 0.0, -2.6)], 6)
+    ]
+}
+
+fn gr_off(way: [V3], x: f32, z: f32) -> f32 {
+    let best: f32 = 99.0
+    for i in 0..way.len() - 1 {
+        let a = way[i]
+        let e = way[i + 1].sub(a)
+        let q = v3(x - a.x, 0.0, z - a.z)
+        let u = sat(q.dot(e) / max(e.dot(e), 0.0001))
+        best = min(best, q.sub(e.mul(u)).len())
+    }
+    best
+}
+fn gr_off_ways(ways: [Vec<V3>], x: f32, z: f32) -> f32 {
+    let best: f32 = 99.0
+    for w in ways { best = min(best, gr_off(w, x, z)) }
+    best
+}
+
+fn Kit.gr_trail(mut k: Kit, way: [V3], half: f32, seed: u32) {
+    k.use(GR_PATH, 0)
+    let last = way.len() - 1
+    k.sheet(6, last * 2, { u, v =>
+        let p = through3(way, v)
+        let e = through3(way, v + 0.01).sub(through3(way, v - 0.01)).norm()
+        let w = half * (1.0 - 0.6 * step(0.88, 1.0, v)) + 0.08 * noise2(v * 11.0, u * 3.0, seed)
+        let q = p.add(v3(-e.z, 0.0, e.x).mul((u * 2.0 - 1.0) * w))
+        let z = min(q.z, -0.02)
+        v3(q.x, gr_land(q.x, z) + 0.02, z)
+    })
+}
+
+fn gr_litter(x: f32, z: f32) -> f32 {
+    let under = 0.5 * gr_hump(x, z, -4.3, -1.6, 1.8, 1.3) + 0.4 * gr_hump(x, z, -1.5, -2.6, 2.5, 0.6)
+    under + 0.7 * noise2(x * 0.6 + 11.0, z * 0.9, 431) + 0.25 * noise2(x * 2.2, z * 3.0, 432) - 0.22 - 0.5 * step(10.0, 13.0, -z)
+}
+
+fn Kit.gr_terrain(mut k: Kit) {
+    let first = k.tris.len()
+    k.use(GR_LAWN, 0)
+    k.sheet(200, 160, { u, v =>
+        let z = -0.02 - 24.0 * power(v, 1.8)
+        let x = mix(-6.4, 6.4, u) / gr_size(z)
+        v3(x, gr_land(x, z), z)
+    })
+    for i in first..k.tris.len() {
+        let t = k.tris[i]
+        let x = (t.a.x + t.b.x + t.c.x) / 3.0
+        let z = (t.a.z + t.b.z + t.c.z) / 3.0
+        let n = noise2(x * 0.45, z * 0.7, 421) + 0.35 * noise2(x * 1.5, z * 2.2, 422)
+        let l = gr_litter(x, z)
+        let m = noise2(x * 0.9 + 4.0, z * 1.3, 433)
+        let dye = if z < -13.0 + 2.0 * n { GR_FARGRASS }
+            else if l > 0.0 { if x > 4.6 + m { GR_LITTER_C } else if m > 0.25 { GR_LITTER_C } else if m < -0.3 { GR_LITTER_D } else if l > 0.3 { GR_LITTER_B } else { GR_LITTER_A } }
+            else if n > 0.22 { GR_GRASS_A } else if n < -0.25 { GR_GRASS_C } else { GR_GRASS_B }
+        k.tris[i] = Tri { dye, ..t }
+    }
+    k.gr_kerb()
+    let ways = gr_ways()
+    k.gr_trail(ways[0], 0.46, 5)
+}
+
+fn Kit.gr_kerb(mut k: Kit) {
+    k.use(GR_HUMUS, GR_SOIL2)
+    k.box(-6.0, -0.05, -0.30, 6.0, 0.29, -0.03)
+    let d = dice(77)
+    let x: f32 = -5.8
+    while x < 5.8 {
+        let big = d.roll() < 0.18
+        let w = if big { d.span(0.40, 0.55) } else { d.span(0.24, 0.42) }
+        let c = x + w * 0.5
+        x += w * 0.95
+        if abs(c - GR_GATE) < 0.66 + w * 0.3 { continue }
+        let rows: u64 = if big { 1 } else if d.roll() < 0.3 { 3 } else { 2 }
+        let y: f32 = 0.0
+        for r in 0..rows {
+            let h = 0.34 / f(rows) * d.span(0.9, 1.1)
+            k.use(GR_STONE, d.pick([0u32, 0, KHAKI, CONCRETE, 0, ASHWOOD]))
+            k.gr_rock(v3(c + d.sway(0.03), y + h * 0.5, 0.0 - 0.015 * f(r)), v3(w * 0.54 * d.span(0.9, 1.05), h * 0.62, 0.12), d.seed())
+            y += h * 0.95
+        }
+        if noise2(c * 0.9, 3.0, 14) > 0.15 {
+            k.use(GR_MOSS, 0)
+            k.ball(v3(c + d.sway(0.05), y - 0.01, 0.01), v3(w * 0.42, 0.05, 0.12), 8)
+        }
+    }
+    k.use(GR_STONE, KHAKI)
+    k.gr_rock(v3(GR_GATE, 0.07, 0.22), v3(0.66, 0.10, 0.24), 3)
+    k.gr_rock(v3(GR_GATE + 0.03, 0.22, 0.0), v3(0.60, 0.11, 0.18), 4)
+    for q in [(-4.4f32, 0.45f32, GR_LUPIN2), (-2.7, 0.3, 0), (1.5, 0.35, 0), (3.4, 0.4, GR_LUPIN2), (4.9, 0.3, 0)] {
+        for i in 0..40 {
+            let u = d.sway(1.0)
+            let drop = (1.0 - u * u) * d.span(0.05, 0.24)
+            let at = v3(q.0 + u * q.1, 0.37 - drop, 0.06 + min(drop * 1.5, 0.09))
+            k.use(GR_LEAF, gr_tone(if q.2 == 0 { GR_MAPLES } else if q.0 > 2.0 { GR_PINES } else { GR_FLAMES }, 0.2 + drop * 2.0 + d.sway(0.1)))
+            k.leaf(at, v3(d.sway(1.0), -0.7, 0.2).norm(), v3(0.0, 0.6, 1.0).norm(), 0.09, 0.06)
+            if q.2 > 0 && d.roll() < 0.25 { k.use(PETAL, q.2); k.ball(at.add(v3(0.0, -0.02, 0.03)), v3(0.022, 0.022, 0.015), 6) }
+        }
+    }
+}

@@ -1,0 +1,182 @@
+namespace town
+
+fn gr_yard(x: f32, z: f32) -> V3 { v3(x, GR_PRESS_Y, z) }
+
+const GR_TABLE_H: f32 = 0.62
+fn gr_sort_table(i: u64) -> Xf {
+    if i == 0 { gr_place(gr_yard(2.2, -1.15), -0.12) } else { gr_place(gr_yard(-4.15, -1.75), 0.35) }
+}
+fn gr_sort_len(i: u64) -> f32 { if i == 0 { 1.9 } else { 1.6 } }
+
+fn Kit.gr_sorting(mut k: Kit, i: u64) {
+    let b = k.put(gr_sort_table(i))
+    let w = gr_sort_len(i)
+    let h = GR_TABLE_H
+    k.gr_trestle(w, 0.62, h)
+    k.use(GR_OAKW, 0)
+    for s in [-1.0f32, 1.0] { k.box(-w * 0.5, h, s * 0.3 - 0.02, w * 0.5, h + 0.07, s * 0.3 + 0.02); k.box(s * w * 0.5 - 0.02, h, -0.3, s * w * 0.5 + 0.02, h + 0.07, 0.3) }
+    let lots: u64 = if i == 0 { 3 } else { 2 }
+    for j in 1..lots { let x = mix(-w * 0.5, w * 0.5, f(j) / f(lots)); k.box(x - 0.015, h, -0.3, x + 0.015, h + 0.07, 0.3) }
+    for j in 0..lots {
+        let x0 = mix(-w * 0.5, w * 0.5, f(j) / f(lots)) + 0.07
+        let x1 = mix(-w * 0.5, w * 0.5, f(j + 1) / f(lots)) - 0.07
+        let n = ((x1 - x0) * 34.0).to_u64()
+        for m in 0..n {
+            let crop = if i == 0 { [0u64, 2, 1][j] } else { [1u64, 3][j] }
+            k.gr_crop_fruit(v3(k.dice.span(x0, x1), h + 0.05 + (if m % 4 == 0 { 0.06 } else { 0.0 }), k.dice.span(-0.24, 0.24)), 0.052, if m % 7 == 0 { 0 } else { crop })
+        }
+    }
+    k.gr_crop_crate(v3(-w * 0.2, 0.0, 0.05), 0.05, i)
+    let c = k.put(shift(w * 0.22, 0.0, 0.0).then(turn_y(-0.1)))
+    k.gr_crate(0.5, 0.26, 0.36)
+    k.at = c
+    k.use(GR_CLOTH, GR_CLOTHW)
+    k.sheet(6, 4, { u, v => v3(w * 0.5 - 0.25 + 0.3 * u, h + 0.08 - 0.32 * v, 0.33 + 0.02 * sin(u * 12.0) + 0.01) })
+    k.at = b
+}
+
+fn Kit.gr_cask_rows(mut k: Kit, m: Xf, cols: u64, rows: u64) {
+    let b = k.put(m)
+    let r: f32 = 0.30
+    let pitch_ = r * 2.08
+    let len = pitch_ * f(cols)
+    k.use(GR_TIMBER, 0)
+    for z in [-0.25f32, 0.25] { k.box(-len * 0.5 - 0.1, 0.0, z - 0.06, len * 0.5 + 0.1, 0.14, z + 0.06) }
+    for j in 0..rows {
+        let n = cols - j
+        for i in 0..n {
+            let x = (f(i) - f(n - 1) * 0.5) * pitch_
+            let y = 0.12 + r + f(j) * r * 1.78
+            k.gr_lying_cask(v3(x, y, k.dice.sway(0.04)), r, 0.78, k.dice.sway(0.05), j == 0 && i % 2 == 0)
+            for t in 0..(i + j) % 4 + 1 { k.faint_mark([v3(x - 0.08 + 0.04 * f(t), y + 0.02, 0.40), v3(x - 0.07 + 0.04 * f(t), y + 0.12, 0.40)], 1.6, 1, 0.8) }
+        }
+    }
+    k.use(GR_OAKW, 0)
+    for s in [-1.0f32, 1.0] { k.prism([v2(s * len * 0.5 - 0.1 * s, 0.14), v2(s * len * 0.5 + 0.08 * s, 0.14), v2(s * len * 0.5 + 0.08 * s, 0.34)], 0.2, 0.3) }
+    k.at = b
+}
+
+fn Kit.gr_cake(mut k: Kit, c: V3, hx: f32, hz: f32, th: f32, seed: u64) {
+    k.use(GR_CAKE, GR_POMACE[1 + seed % 3])
+    k.gr_pillow(c.add(v3(0.0, th * 0.5, 0.0)), v3(hx, th * 0.56, hz), f(seed) * 1.3)
+    for q in 0..9 {
+        let u = k.dice.sway(hx * 0.85)
+        let y = th * k.dice.span(0.25, 0.8)
+        k.use(GR_FRUIT, [GR_APPLES[1], GR_POMACE[0], GR_QUINCE[3], GR_APPLES[3], GR_JUICE[2]][(q + seed) % 5])
+        k.ball(c.add(v3(u, y, hz * 0.97)), v3(0.03, 0.016, 0.015), 5)
+    }
+    for q in 0..4 {
+        k.use(GR_FRUIT, if q % 2 == 0 { GR_APPLES[2] } else { GR_POMACE[0] })
+        k.ball(c.add(v3(hx * 0.97 * gr_sign(q), th * 0.5, k.dice.sway(hz * 0.8))), v3(0.015, 0.016, 0.03), 5)
+    }
+}
+
+fn Kit.gr_pomace(mut k: Kit, p: V3, turn: f32, n: u64) {
+    let b = k.put(gr_place(p, turn))
+    k.use(GR_OAKW, 0)
+    for i in 0..3 { k.box(-0.4, 0.0, -0.36 + 0.32 * f(i), 0.4, 0.07, -0.28 + 0.32 * f(i)) }
+    k.use(GR_PALEW, NUT)
+    k.box(-0.42, 0.07, -0.38, 0.42, 0.11, 0.38)
+    for i in 0..n {
+        let y = 0.11 + GR_CAKE_H * f(i)
+        let m = k.put(shift(k.dice.sway(0.035), y, k.dice.sway(0.03)).then(turn_y(k.dice.sway(0.1))))
+        k.gr_cake(V3 {}, 0.34, 0.32, GR_CAKE_H - 0.025, i + n)
+        if i % 2 == 1 && i + 1 < n {
+            k.use(GR_PALEW, 0)
+            k.box(-0.37, GR_CAKE_H - 0.025, -0.35, 0.37, GR_CAKE_H, 0.35)
+        }
+        k.at = m
+    }
+    k.at = b
+}
+
+fn Kit.gr_pomace_heap(mut k: Kit, c: V3, r: f32, h: f32) {
+    k.skin(20, 8, { u, v => (GR_MASH, gr_tone(GR_POMACE, 0.25 + 0.5 * (1.0 - v) + 0.3 * sin(u * 20.0 + v * 9.0))) }, { u, v => v2(u * 4.0, v * 2.0) }, { u, v =>
+        let a = -u * TAU
+        let q = (1.0 - v) * gr_wob(a, 0.15, 8)
+        c.add(v3(cos(a) * r * q, h * sin(v * PI * 0.5) * (1.0 - 0.3 * (1.0 - v)) - 0.03, sin(a) * r * 0.8 * q))
+    })
+    for i in 0..30 {
+        let a = k.dice.roll() * TAU
+        let v = k.dice.span(0.05, 0.8)
+        let q = 1.0 - v
+        k.use(GR_MASH, gr_tone(GR_POMACE, k.dice.roll()))
+        k.ball(c.add(v3(cos(a) * r * q, h * sin(v * PI * 0.5) * (1.0 - 0.3 * q), sin(a) * r * 0.8 * q)), v3(0.06, 0.04, 0.06), 6)
+    }
+}
+
+const GR_BAR: f32 = 0.86
+fn gr_press_frame() -> Xf { gr_place(v3(GR_SMALLPRESS.x, GR_YARD_Y, GR_SMALLPRESS.z), -0.25) }
+const GR_SMALLPRESS: V3 = V3 { x: 2.15, y: 0.0, z: -1.6 }
+fn Kit.gr_press(mut k: Kit) {
+    let b = k.put(gr_press_frame())
+    k.use(CASK, NUT)
+    for i in 0..4 { k.block(0.3 * gr_sign(i), -0.08, 0.25 * gr_sign(i / 2), 0.08, 0.45, 0.08) }
+    for s in [-1.0f32, 1.0] { k.block(s * 0.40, 0.3, -0.12, 0.09, 1.05, 0.10) }
+    k.block(0.0, 1.28, -0.06, 1.0, 0.12, 0.22)
+    k.use(GR_PLANK, 0)
+    k.box(-0.45, 0.34, -0.36, 0.45, 0.40, 0.36)
+    k.box(-0.06, 0.35, 0.36, 0.06, 0.39, 0.52)
+    for i in 0..16 {
+        let a = f(i) / 16.0 * TAU
+        let m = k.put(shift(sin(a) * 0.25, 0.40, cos(a) * 0.25).then(turn_y(a)))
+        k.use(CASK, if i % 2 == 0 { CEDAR } else { 0 })
+        k.box(-0.035, 0.0, -0.015, 0.035, 0.36, 0.015)
+        k.at = m
+    }
+    k.use(GR_HUMUS, CEDAR)
+    k.turned(0.0, 0.40, 0.0, [v2(0.23, 0.0), v2(0.23, 0.33), v2(0.0, 0.33)], 16)
+    k.use(STEEL, CHARCOAL)
+    for h in [0.48f32, 0.68] { k.tube(gr_ring(v3(0.0, h, 0.0), 0.27, 24), [0.012], 5) }
+    k.rod(v3(0.0, 0.78, 0.0), v3(0.0, 1.55, 0.0), 0.022, 8)
+    for i in 0..8 { k.tube(gr_ring(v3(0.0, 0.96 + 0.038 * f(i), 0.0), 0.026, 8), [0.007], 4) }
+    k.use(GR_PLANK, NUT)
+    k.turned(0.0, 0.74, 0.0, [v2(0.0, 0.0), v2(0.23, 0.0), v2(0.23, 0.05), v2(0.0, 0.05)], 18)
+    k.use(CASK, 0)
+    k.block(0.0, 0.79, 0.0, 0.14, 0.03, 0.14)
+    k.use(PETAL, OCHRE)
+    k.tube([v3(0.0, 0.38, 0.52), v3(0.0, 0.34, 0.57), v3(0.0, 0.15, 0.59)], [0.008], 5)
+    k.strand([v3(0.0, 0.37, 0.55), v3(0.0, 0.3, 0.595), v3(0.0, 0.16, 0.605)], 2.0, 19)
+    k.gr_bucket(v3(0.0, -0.02, 0.62), 0.13, AMBER)
+    k.at = b
+}
+
+fn Kit.gr_apron(mut k: Kit) {
+    k.use(GR_COBBLE, 0)
+    let c = v3(0.0, GR_PRESS_Y + 0.025, -2.8)
+    let pts: Vec<V2> = []
+    for i in 0..40 { let a = f(i) / 40.0 * TAU; let w = gr_wob(a, 0.06, 21); pts.push(v2(c.x + cos(a) * 3.9 * w, c.z + sin(a) * 1.7 * w)) }
+    k.solid(pts, GR_PRESS_Y - 0.1, c.y)
+}
+
+const GR_CAKE_H: f32 = 0.13
+const GR_POMACE_N: u64 = 4
+fn gr_pomace_at() -> V3 { gr_yard(4.4, -1.2) }
+
+fn Kit.gr_press_yard(mut k: Kit) {
+    k.gr_apron()
+    k.gr_cask_rows(gr_place(gr_yard(-3.9, -4.0), 0.35), 3, 3)
+    k.gr_cask_rows(gr_place(gr_yard(4.6, -4.3), -0.4), 3, 2)
+    k.gr_cask_rows(gr_place(gr_yard(-1.3, -4.4), 0.1), 3, 2)
+    k.gr_sorting(0)
+    k.gr_sorting(1)
+    k.gr_pomace(gr_pomace_at(), -0.2, GR_POMACE_N)
+    k.gr_pomace(gr_yard(4.6, -2.35), -0.35, 8)
+    k.gr_pomace_heap(gr_yard(4.05, -3.15), 0.4, 0.3)
+    for q in [(-0.9f32, -1.4f32, 0.24f32), (0.8, -1.55, 0.22)] {
+        let b = k.put(gr_place(gr_yard(q.0, q.1), q.0))
+        k.gr_cask(q.2, q.2 * 2.6)
+        k.at = b
+    }
+    k.gr_jug(gr_yard(0.45, -1.05), 1.3, OATMEAL)
+    k.gr_jug(gr_yard(0.68, -1.15), 1.1, DENIM)
+    k.gr_jug(gr_yard(-0.9, -1.4).add(v3(0.0, 0.61, 0.0)), 1.0, TERRACOTTA)
+    k.gr_jug(gr_yard(0.8, -1.55).add(v3(0.0, 0.56, 0.0)), 1.0, CELADON)
+    k.gr_jug(gr_yard(-1.25, -1.25), 1.2, CELADON)
+    k.gr_crop_crate(gr_yard(-3.2, -0.95), 0.2, 0)
+    k.gr_crop_crate(gr_yard(1.0, -0.7), 0.3, 2)
+    k.gr_crate_stack(gr_yard(-2.2, -3.5), 0.2, 3, 0)
+    k.gr_basket(gr_yard(-2.7, -0.8), 0.17, GR_APPLES[1], GR_PEARS[1])
+    k.gr_windfalls(gr_yard(-1.6, -0.65), 0.6, 0.15, 6, 0)
+    k.gr_windfalls(gr_yard(2.6, -0.55), 0.6, 0.1, 5, 0)
+}

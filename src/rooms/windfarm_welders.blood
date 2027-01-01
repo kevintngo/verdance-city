@@ -1,0 +1,85 @@
+namespace town
+
+fn wf_closing(t: f32) -> f32 { between_(t, 0.12, 0.78, 0.16) }
+
+fn Kit.wf_pressing(mut k: Kit, t: f32, stage: Stage) {
+    let g = wf_closing(t)
+    let px = WF_PRESS_X
+    let z = WF_BENCH_Z
+    let h = WF_BENCH_H
+    let hw = WF_PRESS_HALF - 0.07
+    let b = k.put(shift(0.0, WF_LOFT, 0.0))
+    let y = mix(h + 0.36, h + 0.03, g)
+    k.use(STEEL, SILVER)
+    for s in [-0.18f32, 0.18] { k.rod(v3(px + s, y + 0.12, z), v3(px + s, WF_PRESS_TOP - 0.12, z), 0.028, 8) }
+    k.use(ENAMEL, SAFFRON)
+    k.box(px - hw, y + 0.06, z - 0.20, px + hw, y + 0.16, z + 0.20)
+    k.use(STEEL, CHARCOAL)
+    k.box(px - hw + 0.02, y + 0.025, z - 0.19, px + hw - 0.02, y + 0.06, z + 0.19)
+    k.use(COPPER, 0)
+    k.box(px - hw + 0.03, y, z - 0.18, px + hw - 0.03, y + 0.025, z + 0.18)
+    k.use(STEEL, CHARCOAL)
+    for i in 0..5 { let x = px - 0.2 + 0.10 * f(i); k.box(x - 0.012, y + 0.08, z + 0.20, x + 0.012, y + 0.14, z + 0.21) }
+    k.at = b
+
+    let who = stage.folk[WF_WHO_PRESSER]
+    let big = who.body.tall / TALL
+    let place = wf_frame(wf_up(WF_PRESSER), WF_PRESSER_TURN)
+    let grip = wf_up(wf_lever_grip(g))
+    let h = wf_local(place, big, grip)
+    let _ = k.wf_posed(who, Pose {
+        hips: v3(0.0, -0.03 * g, 0.03 * g), chest: v3(0.0, 0.02 + 0.16 * g, 0.0), head: v3(0.45, 0.06 * g, 0.0), face: .Calm,
+        foot_l: v3(0.08, ANKLE, 0.10), foot_r: v3(-0.08, ANKLE, -0.10),
+        ..stand(t, 1.0).arms(
+            arm_so(h.x + 0.08, h.y + 0.01, h.z - 0.05, v3(-0.2, 0.0, 1.0), v3(0.0, -1.0, 0.0), 1),
+            arm_so(h.x - 0.08, h.y + 0.01, h.z - 0.05, v3(0.2, 0.0, 1.0), v3(0.0, -1.0, 0.0), 1))
+    }, place)
+    let pivot = wf_up(wf_lever_pivot())
+    k.use(STEEL, SILVER)
+    k.rod(pivot, grip, 0.022, 6)
+    k.use(STEEL, CHARCOAL)
+    k.ball(pivot, v3(0.045, 0.045, 0.045), 8)
+    k.use(ENAMEL, MADDER)
+    let across = place.x
+    k.rod(grip.go(across, -0.15), grip.go(across, 0.15), 0.028, 8)
+    k.dye = 0
+}
+
+fn Kit.wf_welding(mut k: Kit, t: f32, stage: Stage) {
+    let who = stage.folk[WF_WHO_WELDER]
+    let big = who.body.tall / TALL
+    let place = wf_frame(wf_up(WF_WELDER), WF_WELDER_TURN)
+    let s = sin(t * TAU)
+    let top = (WF_BENCH_H + 0.015) / big
+    let reach_ = 0.27
+    let q = k.wf_posed(who, Pose {
+        hips: v3(0.03 * s, -0.02, 0.0), chest: v3(0.15 * s, 0.26, 0.0), head: v3(0.15 * s, 0.12, 0.0), face: .Down,
+        foot_l: v3(0.09, ANKLE, 0.04), foot_r: v3(-0.09, ANKLE, -0.04),
+        ..stand(t, 1.0).arms(
+            arm_so(0.13 + 0.07 * s, top + 0.13, reach_ - 0.04, v3(-0.2, -0.5, 0.8), v3(-1.0, 0.0, 0.0), 1),
+            arm_so(-0.10 + 0.07 * s, top + 0.15, reach_ - 0.06, v3(0.3, -0.3, 0.9), v3(1.0, 0.0, 0.0), 1))
+    }, place)
+    let b = k.put(place.then(scale(big, big, big)))
+    let l = grip_at(q, 0)
+    let wheel = v3(l.x - 0.02, top + 0.045, l.z + 0.12)
+    k.use(OAK, NUT)
+    k.rod(l, l.lerp(wheel, 0.5), 0.018, 6)
+    k.use(STEEL, SILVER)
+    k.rod(l.lerp(wheel, 0.5), wheel, 0.008, 4)
+    k.use(ENAMEL, MALACHITE)
+    k.wf_drum(wheel.add(v3(0.0, 0.0, -0.05)), wheel.add(v3(0.0, 0.0, 0.05)), 0.045, 10)
+    let r = grip_at(q, 1)
+    let nozzle = v3(r.x + 0.08, top + 0.02, r.z + 0.13)
+    let e = nozzle.sub(r).norm()
+    k.use(ENAMEL, CERULEAN)
+    k.wf_drum(r.go(e, -0.10).add(v3(0.0, 0.03, 0.0)), r.go(e, 0.06).add(v3(0.0, 0.03, 0.0)), 0.045, 10)
+    k.use(STEEL, CHARCOAL)
+    k.rod(r.add(v3(0.0, -0.05, 0.0)), r.add(v3(0.0, 0.03, 0.0)), 0.018, 6)
+    k.use(STEEL, SILVER)
+    k.tube([r.go(e, 0.06).add(v3(0.0, 0.03, 0.0)), nozzle], [0.02, 0.012], 6)
+    k.use(RUBBER, 0)
+    let tail = r.go(e, -0.10).add(v3(0.0, 0.03, 0.0))
+    k.tube(curve([tail, tail.add(v3(-0.15, -0.05, -0.05)), v3(-0.40, top + 0.01, 0.12), v3(-0.45, 0.05, 0.0)], 4), [0.01], 4)
+    k.at = b
+    k.dye = 0
+}

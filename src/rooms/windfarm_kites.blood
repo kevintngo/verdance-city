@@ -1,0 +1,153 @@
+namespace town
+
+fn Kit.wf_windsock(mut k: Kit, p: V3, long: f32, r: f32, t: f32, one: u32, two: u32) {
+    let b = k.put(shift(p.x, p.y, p.z).then(turn_y(-0.30)))
+    k.use(STEEL, CHARCOAL)
+    k.wf_hoop(V3 {}, v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), r, 0.014)
+    for i in 0..3 { let a = f(i) * TAU / 3.0; k.mark([v3(-r * 0.9, 0.0, 0.0), v3(0.0, cos(a) * r, sin(a) * r)], 1.2, 0) }
+    let ph = t * TAU
+    k.skin(12, 20, { _, v => (CANVAS, if (v * 5.0).to_u64() % 2 == 0 { one } else { two }) }, { u, v => v2(u, v * long) }, { u, v =>
+        let a = u * TAU
+        let q = r * mix(1.0, 0.48, v) * (1.0 + 0.10 * v * sin(v * 11.0 - ph * 2.0 + a))
+        let cy = -0.10 * long * v * v + 0.07 * long * v * sin(v * 6.0 - ph)
+        let cz = 0.08 * long * v * sin(v * 5.0 - ph + 1.0)
+        v3(v * long, cy + cos(a) * q, cz + sin(a) * q)
+    })
+    k.at = b
+    k.dye = 0
+}
+
+fn wf_sock(i: u64) -> (V3, f32, f32) {
+    if i == 0 { (wf_sock_pole(0).add(v3(0.16, 0.0, 0.05)), 1.25, 0.17) } else { (wf_sock_pole(1).add(v3(0.14, 0.0, 0.04)), 1.0, 0.14) }
+}
+fn wf_sock_pole(i: u64) -> V3 {
+    if i == 0 { wf_on(WF_SOCK_X, WF_SOCK_Z).add(v3(0.0, 4.6, 0.0)) } else { v3(WF_CX - 0.9, WF_PEAK + 1.2, -3.6) }
+}
+const WF_SOCK_X: f32 = -3.35
+const WF_SOCK_Z: f32 = -10.2
+
+fn Kit.wf_diamond_kite(mut k: Kit, s: f32, t: f32, a: u32, b: u32, c: u32) {
+    let top = v3(0.0, 0.55 * s, 0.0)
+    let bot = v3(0.0, -0.80 * s, 0.0)
+    let mid = v3(0.0, 0.12 * s, 0.10 * s)
+    for i in 0..4 {
+        let sx: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+        let tip = v3(sx * 0.52 * s, 0.12 * s, -0.06 * s)
+        let end = if i < 2 { top } else { bot }
+        let one = if i == 0 || i == 3 { a } else { b }
+        k.skin(6, 6, { u, v => (CANVAS, if u > 0.33 && u < 0.67 && v > 0.33 && v < 0.67 { c } else { one }) }, { u, v => v2(u, v) }, { u, v =>
+            let e = tip.lerp(end, u)
+            let sag = e.lerp(mid, 0.10 * sin(u * PI))
+            mid.lerp(sag, v).add(v3(0.0, 0.0, -0.05 * s * sin(u * PI) * sin(v * PI)))
+        })
+    }
+    k.use(BAMBOO, 0)
+    k.rod(top.add(v3(0.0, 0.0, 0.02)), mid.add(v3(0.0, 0.0, 0.02)), 0.012 * s + 0.004, 4)
+    k.rod(mid.add(v3(0.0, 0.0, 0.02)), bot.add(v3(0.0, 0.0, 0.02)), 0.012 * s + 0.004, 4)
+    k.tube([v3(-0.52 * s, 0.12 * s, -0.04 * s), mid.add(v3(0.0, 0.0, 0.02)), v3(0.52 * s, 0.12 * s, -0.04 * s)], [0.012 * s + 0.004], 4)
+    k.wf_kite_tail(bot, 1.5 * s, s, t, a, c)
+}
+
+fn Kit.wf_kite_tail(mut k: Kit, p: V3, long: f32, s: f32, t: f32, a: u32, c: u32) {
+    let line: Vec<V3> = [wf_tail_at(p, long, f(i) / 16.0, t) for i in 0..17]
+    k.mark(line, 1.6, 7)
+    for i in 1..6 {
+        let q = line[i * 3]
+        let w = 0.11 * s
+        k.use(CANVAS, if i % 2 == 0 { a } else { c })
+        let _ = k.fresh()
+        k.flat([q, q.add(v3(w, w * 0.7, 0.0)), q.add(v3(w, -w * 0.5, 0.0))])
+        k.flat([q, q.add(v3(-w, -w * 0.7, 0.0)), q.add(v3(-w, w * 0.5, 0.0))])
+    }
+}
+fn wf_tail_at(p: V3, long: f32, u: f32, t: f32) -> V3 {
+    p.add(v3(long * (0.55 * u + 0.12 * u * sin(u * 8.0 - t * TAU)), -long * (0.85 * u - 0.25 * u * u) + long * 0.08 * u * cos(u * 7.0 - t * TAU), 0.0))
+}
+
+fn Kit.wf_hex_kite(mut k: Kit, s: f32, t: f32, a: u32, b: u32) {
+    let rim = [v3(0.0, 0.75, 0.0), v3(0.48, 0.38, -0.08), v3(0.48, -0.38, -0.08), v3(0.0, -0.75, 0.0), v3(-0.48, -0.38, -0.08), v3(-0.48, 0.38, -0.08)]
+    let c = v3(0.0, 0.0, 0.08 * s)
+    for i in 0..6 {
+        let p = rim[i].mul(s)
+        let q = rim[(i + 1) % 6].mul(s)
+        k.skin(4, 6, { _, v => (CANVAS, if v < 0.5 { b } else if v < 0.67 { CREAM } else { a }) }, { u, v => v2(u, v) }, { u, v => c.lerp(p.lerp(q, u), v) })
+    }
+    k.use(BAMBOO, 0)
+    let o = v3(0.0, 0.0, 0.02)
+    k.tube([rim[0].mul(s).add(o), c.add(o), rim[3].mul(s).add(o)], [0.012], 4)
+    for i in [1u64, 2] { k.tube([rim[i].mul(s).add(o), v3(0.0, rim[i].y * s, 0.06 * s), rim[6 - i].mul(s).add(o)], [0.012], 4) }
+    k.wf_kite_tail(rim[3].mul(s), 1.2 * s, s, t, a, b)
+}
+
+fn Kit.wf_box_kite(mut k: Kit, s: f32, t: f32, a: u32, b: u32) {
+    let o = k.put(turn_y(0.6).then(scale(s, s, s)))
+    let w: f32 = 0.30
+    let corners = [v3(-w, 0.0, -w), v3(w, 0.0, -w), v3(w, 0.0, w), v3(-w, 0.0, w)]
+    for cell_ in 0..2 {
+        let y0: f32 = if cell_ == 0 { 0.22 } else { -0.72 }
+        for i in 0..4 {
+            let p = corners[i]
+            let q = corners[(i + 1) % 4]
+            let mid = p.lerp(q, 0.5)
+            k.skin(4, 4, { _, v => (CANVAS, if v > 0.75 { CREAM } else if (i + cell_) % 2 == 0 { a } else { b }) }, { u, v => v2(u, v) }, { u, v =>
+                p.lerp(q, u).sub(mid.mul(0.12 * sin(u * PI) * sin(v * PI))).add(v3(0.0, y0 + 0.5 * v, 0.0))
+            })
+        }
+    }
+    k.use(BAMBOO, 0)
+    for p in corners { k.rod(p.add(v3(0.0, -0.76, 0.0)), p.add(v3(0.0, 0.76, 0.0)), 0.016, 4) }
+    for y in [-0.47f32, 0.47] { k.rod(corners[0].add(v3(0.0, y, 0.0)), corners[2].add(v3(0.0, y, 0.0)), 0.012, 4); k.rod(corners[1].add(v3(0.0, y, 0.0)), corners[3].add(v3(0.0, y, 0.0)), 0.012, 4) }
+    k.at = o
+    k.wf_kite_tail(v3(0.0, -0.74 * s, 0.0), 1.1 * s, 0.85 * s, t, a, b)
+}
+
+fn wf_toy(i: u64) -> (V3, f32, f32) {
+    match i {
+        0 => (wf_sky(-4.95, 16.85, -5.0), 1.0, -0.35)
+        1 => (wf_sky(-3.45, 15.95, -5.5), 0.75, -0.40)
+        _ => (wf_sky(4.35, 10.85, -0.5), 0.95, -0.30)
+    }
+}
+fn wf_toy_frame(i: u64) -> Xf { let (c, _, a) = wf_toy(i); shift(c.x, c.y, c.z).then(turn_z(a)).then(turn_x(-0.25)) }
+
+fn wf_toy_hold(i: u64) -> V3 {
+    match i {
+        0 => wf_on(-5.55, -11.0).add(v3(0.0, 2.6, 0.0))
+        1 => wf_on(-5.55, -11.0).add(v3(0.0, 2.3, 0.0))
+        _ => v3(WF_CX, WF_PEAK + 0.55, 0.40)
+    }
+}
+
+fn Kit.wf_toy_kite(mut k: Kit, i: u64, t: f32) {
+    let s = wf_toy(i).1
+    let b = k.put(wf_toy_frame(i).then(turn_z(0.07 * sin(t * TAU))).then(turn_y(0.18 * cos(t * TAU))))
+    match i {
+        0 => k.wf_diamond_kite(s, t, MADDER, SAFFRON, CREAM)
+        1 => k.wf_hex_kite(s, t, MULBERRY, SAFFRON)
+        _ => k.wf_box_kite(s, t, MULBERRY, SAFFRON)
+    }
+    k.at = b
+    k.dye = 0
+}
+
+fn Kit.wf_skyworks(mut k: Kit) {
+    k.use(CASK, SIENNA)
+    let foot = wf_on(WF_SOCK_X, WF_SOCK_Z)
+    k.tube([foot.add(v3(0.0, -0.2, 0.0)), wf_sock_pole(0)], [0.06, 0.035], 7)
+    k.tube([v3(WF_CX - 0.9, WF_PEAK - 1.4, -3.6), wf_sock_pole(1)], [0.05, 0.03], 7)
+    k.use(WF_BRONZE, 0)
+    for i in 0..2 { k.ball(wf_sock_pole(i).add(v3(0.0, 0.04, 0.0)), v3(0.06, 0.06, 0.06), 8) }
+    let o = WF_MAST.add(wf_spar(3.9))
+    k.use(WF_IRONWORK, 0)
+    k.rod(o, o.add(v3(0.25, 0.0, 0.1)), 0.012, 4)
+    k.wf_windsock(o.add(v3(0.34, 0.0, 0.12)), 0.75, 0.11, 0.3, PERSIMMON, CREAM)
+    let st = wf_on(-5.55, -11.0)
+    k.use(WF_HEWN, 0)
+    k.wf_pole(st.add(v3(0.0, -0.2, 0.0)), st.add(v3(0.0, 2.7, 0.0)), 0.06, 0.04)
+    for i in 0..3 {
+        let a = wf_toy_hold(i)
+        let b = wf_toy_frame(i).point(v3(0.0, 0.05, 0.08))
+        k.faint_mark([slung(a, b, 0.35, f(j) / 20.0) for j in 0..21], 1.3, 7, 0.85)
+    }
+    k.dye = 0
+}
